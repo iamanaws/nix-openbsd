@@ -95,12 +95,16 @@ let
     # Avoid writing zeros across the unused filesystem space.
     buildCommand = builtins.replaceStrings [ "/bin/makefs " ] [ "/bin/makefs -Z " ] old.buildCommand;
   });
-  data = import (source + "/lib/make-disk-image.nix") {
+  dataPartition = import (source + "/lib/make-disk-image.nix") {
     inherit pkgs lib;
     partitions = [ (root // { tooLargeIntermediate = false; }) ];
     format = "raw";
     partitionTableType = "bsd";
   };
+  data = dataPartition.overrideAttrs (old: {
+    # Relocate the nested label after the outer GPT layout is known.
+    buildCommand = builtins.replaceStrings [ "-r 34 " ] [ "-r 0 " ] old.buildCommand;
+  });
   efi = import (source + "/lib/make-partition-image.nix") {
     inherit pkgs lib;
     label = "ESP";
@@ -113,16 +117,19 @@ let
       }
     ];
   };
-  raw = import (source + "/lib/make-disk-image.nix") {
-    inherit pkgs lib;
-    partitions = [
-      data
-      efi
-    ];
-    format = "raw";
-    partitionTableType = "efi";
-    name = "openbsd-native-system";
-  };
+  raw =
+    pkgs.runCommand "openbsd-native-system"
+      {
+        nativeBuildInputs = [ pkgs.freebsd.mkimg ];
+        passthru.filename = "openbsd-native-system.img";
+      }
+      ''
+        mkdir -p $out/nix-support
+        # Leave root last for offline growth; align EFI to 1 MiB.
+        mkimg -y -s gpt -f raw -o $out/openbsd-native-system.img \
+          -p efi/ESP:=${efi}:1m \
+          -p openbsd-data/nixbsd-disk-image:=${data}/${data.filename}
+      '';
   image = raw.overrideAttrs (old: {
     nativeBuildInputs = old.nativeBuildInputs ++ [
       pkgs.python3

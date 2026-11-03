@@ -90,11 +90,11 @@ Build the native amd64 UEFI disk as a raw image:
 nix build .#native-raw-image --out-link result-raw
 ```
 
-The output contains `disk.img` with GPT, an OpenBSD root partition and an EFI
-system partition. It has the same system and fixed 12 GiB root filesystem as
+The output contains `disk.img` with GPT, an EFI system partition followed by
+the OpenBSD root partition. It has the same system and 12 GiB root filesystem as
 `native-system-image`. [Personal configurations](configuration.md#build-images)
 can export their own images and choose a root filesystem size. Physical hardware
-boot and disk expansion are untested.
+boot remains untested. A larger target disk does not automatically enlarge root.
 
 Before booting or writing a private copy to media, fill its reserved random-seed
 sector with fresh host entropy. On Linux:
@@ -114,6 +114,72 @@ nix run .#test-native-vm -- --raw-image
 
 The test boots a private overlay backed by `disk.img` and supplies a fresh seed
 before first boot.
+
+## Disk expansion
+
+For a new disk, choose `rootSize` in your
+[image configuration](configuration.md#build-images). Changing it does not resize
+an installed system.
+
+New images place EFI before root, leaving room for root to grow. Older images
+with EFI after root need a new image and data migration to use this procedure.
+Check the actual layout with `fdisk` first.
+
+To grow an existing image's root, back up its data and boot another OpenBSD
+system with `fdisk`, `disklabel`, `growfs` and `fsck_ffs` available.
+Keep the target filesystems unmounted throughout the changes. The
+following example assumes the target is `sd1`; verify its DUID and partitions:
+
+```sh
+disklabel sd1
+fdisk -v sd1
+fsck_ffs -fp /dev/rsd1a
+fsck_ffs -fn /dev/rsd1a
+disklabel sd1 > disklabel.before
+fdisk -v sd1 | sed '/^Secondary GPT:/,$d' > gpt.primary
+```
+
+The preen pass also normalizes the final cylinder-group summary from `makefs`.
+The read-only check must then report no errors.
+Resolve any filesystem errors before changing partitions. Keep these backups on
+another disk. Restore the primary GPT description so
+[`fdisk`](https://man.openbsd.org/OpenBSD-8.0/fdisk.8) writes both GPT copies for
+the larger disk, retaining the partition UUIDs:
+
+```sh
+fdisk -f /dev/zero -R sd1 gpt.primary
+fdisk -f /dev/zero -e sd1
+```
+
+The zero bootcode is suitable for this UEFI disk. In the editor, use `edit 1`
+for the OpenBSD partition in a new export. Preserve
+its type, starting offset and name; set its size to `*`, then `write` and `quit`.
+Verify the partition number before editing. Leave the EFI partition unchanged.
+
+Enlarge partition `a` with [`disklabel`](https://man.openbsd.org/OpenBSD-8.0/disklabel.8):
+
+```sh
+disklabel -E sd1
+```
+
+Use `b` to set the OpenBSD bounds to the starting offset and size printed by
+`fdisk` for the enlarged OpenBSD partition. Then use `c a`, enter `*` for its
+size, followed by `w` and `q`. Keep partition `a`'s starting offset,
+the disk's DUID and partition `i` unchanged. Check the resulting label before
+growing the filesystem:
+
+```sh
+disklabel sd1
+growfs -N /dev/rsd1a
+growfs /dev/rsd1a
+fsck_ffs -fp /dev/rsd1a
+fsck_ffs -fn /dev/rsd1a
+```
+
+[`growfs`](https://man.openbsd.org/OpenBSD-8.0/growfs.8) supports unmounted
+filesystems only and requires a filesystem check afterwards. Repair any reported
+errors before mounting. Reboot from the target, check `df -h /` and verify data,
+root/EFI mounts and retained generations.
 
 ## Binary cache
 

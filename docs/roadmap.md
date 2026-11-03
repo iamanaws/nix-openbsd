@@ -40,5 +40,5 @@ service ordering and checks have separate validation.
 
 ## Physical hardware
 
-Validate physical UEFI boot and disk expansion using the native
+Validate physical UEFI boot using the native
 [`disk.img` export](vm.md#raw-disk-export).

@@ -45,6 +45,7 @@ final: prev:
         buildInputs = (old.buildInputs or [ ]) ++ [ openbsdFinal.libutil ];
       });
       find = openbsdFinal.callPackage ../pkgs/openbsd/find.nix { };
+      growfs = openbsdFinal.callPackage ../pkgs/openbsd/growfs.nix { };
       httpd = openbsdFinal.callPackage ../pkgs/openbsd/httpd.nix { };
       install = openbsdFinal.callPackage ../pkgs/openbsd/install.nix { };
       ikectl = openbsdFinal.callPackage ../pkgs/openbsd/ikectl.nix { };
