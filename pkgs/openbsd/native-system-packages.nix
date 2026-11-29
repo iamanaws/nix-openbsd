@@ -35,6 +35,13 @@ import base.path {
           openbsdFinal: openbsdPrev: {
             mklocale = openbsdFinal.callPackage ./mklocale.nix { };
             localeData = openbsdFinal.callPackage ./locale-data.nix { };
+            libcurses = openbsdPrev.libcurses.overrideAttrs (old: {
+              # Debug header paths otherwise bring the compiler into the runtime closure.
+              postInstall = (old.postInstall or "") + ''
+                find "$out/lib" -type f \( -name '*.a' -o -name '*.so.*' \) \
+                  -exec "''${STRIP:-strip}" --strip-debug {} +
+              '';
+            });
             # Updating runtime Python must not invalidate the BSD source trees through rsync.
             mkDerivation = openbsdPrev.mkDerivation.override { rsync = base.rsync; };
             boot-config = (openbsdPrev.boot-config.override { compatHook = null; }).overrideAttrs (old: {
