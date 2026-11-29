@@ -37,6 +37,7 @@ releases and experimental ARM Linux/macOS launchers.
 | --- | --- |
 | [VM](docs/vm.md) | Hosts, releases, resources and persistent state. |
 | [Configuration](docs/configuration.md) | Personal systems, live updates and rollback. |
+| [Installation](docs/installation.md) | Existing OpenBSD hosts, conversion and base maintenance. |
 | [Networking](docs/networking.md) | DHCP, SLAAC, DNS proposals, routing and VPNs. |
 | [Services](docs/services.md) | Directories, doas, local mail and maintenance. |
 | [Modules](modules/README.md) | Module integration and service handlers. |

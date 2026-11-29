@@ -158,6 +158,14 @@
         }
       );
       nativeVM = nativeVMs.${system};
+      nativeNixTarballs = forAllHosts (
+        hostSystem:
+        import ./pkgs/openbsd/binary-tarball.nix {
+          pkgs = hostPackages.${hostSystem};
+          nix = nativeNix;
+          cacert = nativeSystemPackages.cacert;
+        }
+      );
 
       openbsdBase = nixbsd.nixosConfigurations.openbsd-base.extendModules {
         modules = [
@@ -381,6 +389,7 @@
           native-system-image = nativeVMs.${hostSystem}.image;
           native-raw-image = nativeVMs.${hostSystem}.rawImage;
           native-nix = nativeNix;
+          native-nix-binary-tarball = nativeNixTarballs.${hostSystem};
           native-system = openbsdNative.config.system.build.toplevel;
         })
         // {
@@ -415,6 +424,7 @@
             native-system-image = nativeVM.image;
             native-raw-image = nativeVM.rawImage;
             native-nix = nativeNix;
+            native-nix-binary-tarball = nativeNixTarballs.${system};
             native-system = openbsdNative.config.system.build.toplevel;
             inherit (openbsdWebserver.pkgs.openbsd)
               acme-client

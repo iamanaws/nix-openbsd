@@ -1,0 +1,145 @@
+# Install on an existing OpenBSD system
+
+There are two intended paths: keep the stock kernel and base while using Nix
+for packages and selected services, or explicitly convert the installation to
+a Nix-managed system. Both start with Nix itself. The bootstrap below installs
+packages for one user; declarative stock-host services and full conversion are
+not implemented yet.
+
+## Install Nix alongside the stock system
+
+The bootstrap targets OpenBSD 8.0/amd64. It packages the project's native Nix
+closure with Nix's own single-user installer, using OpenBSD's `cp` flags and
+a gzip archive that the base system can extract. The tested archive is 47 MiB.
+It does not install a daemon, build users, a kernel, boot files or system
+activation scripts.
+
+On a [supported image host](vm.md#hosts), build the archive:
+
+```sh
+nix build .#native-nix-binary-tarball -o result-installer
+```
+
+Copy `result-installer/nix-2.35.2-x86_64-openbsd.tar.gz` to the OpenBSD host
+through a trusted connection. As the regular user who will own the store:
+
+```sh
+uname -sr
+uname -m
+df -h /
+tar -xzf nix-2.35.2-x86_64-openbsd.tar.gz
+```
+
+As root, create an empty `/nix` owned by that user, replacing `alice`:
+
+```sh
+install -d -m 0755 -o alice -g "$(id -gn alice)" /nix
+```
+
+Do not change ownership of an existing Nix installation. Prepare storage before
+installing: stock installations often have a small root filesystem. Even
+evaluating the native package set fetches sources and compiler inputs, so the
+bootstrap archive's size is not a useful storage estimate. Use several GiB for
+initial package use and more for builds and retained outputs. Prefer a separate
+`/nix` filesystem when root is small; it must permit executing programs. The
+installer does not partition disks or change mounts.
+
+Back as the regular user:
+
+```sh
+sh nix-2.35.2-x86_64-openbsd/install --no-daemon \
+  --no-channel-add --no-modify-profile
+. "$HOME/.nix-profile/etc/profile.d/nix.sh"
+nix --version
+```
+
+The installer rejects other releases, root execution, `--daemon` and an already
+initialized store. It skips the generic Nixpkgs channel because this project
+supplies the native package set. Add the following to `~/.config/nix/nix.conf`,
+creating its parent directory if needed:
+
+```ini
+experimental-features = nix-command flakes
+sandbox = false
+build-users-group =
+extra-substituters = https://nix-openbsd.cachix.org
+extra-trusted-public-keys = nix-openbsd.cachix.org-1:IbN25q8l3NyIq8L16AWaJ1MNTxZRiYdzO5eYFQv1J+4=
+```
+
+Then use the native packages:
+
+```sh
+nix run github:iamanaws/nix-openbsd#hello
+```
+
+Source `nix.sh` in future shells, or add the source command to your login
+profile. Single-user installation runs builds as the store owner, without the
+root-operated [sandbox](build-isolation.md). Use a separate test host when
+evaluating untrusted build recipes.
+
+To remove this bootstrap, first stop its builds, remove the Nix source command
+from your login profile if added, and remove the user profiles/configuration
+and `/nix` after checking for data you want to retain. It creates no system
+daemon or boot selection to undo.
+
+## Keep the stock base
+
+The stock system continues to own `/bsd`, the base directories, bootloader and
+native service startup. Apply base errata with
+[`syspatch`](https://man.openbsd.org/OpenBSD-8.0/syspatch.8), and follow the
+release's [upgrade guide](https://www.openbsd.org/faq/upgrade80.html) and
+[`sysupgrade`](https://man.openbsd.org/OpenBSD-8.0/sysupgrade.8) for release
+upgrades. Handle configuration merges and `pkg_add -u` as directed by OpenBSD.
+Nix updates its own packages and profiles separately.
+
+The bootstrap passed package/cache commands, an unprivileged build and store
+verification on a stock 8.0 VM with a separate `/nix`. All five available
+official syspatches installed successfully; Nix and its packages still worked
+after reboot. This covers errata within 8.0, not an upgrade between releases.
+
+`syspatch` does not update copies of OpenBSD libraries inside `/nix/store`.
+Those need rebuilt Nix packages too. After a stock release upgrade, use a
+package set validated for that kernel; old Nix packages are not guaranteed to
+work across OpenBSD releases.
+
+Declarative services on a stock host need a separate activation target that
+owns only the selected service files. It should use standard `rc.d` and
+`rcctl`, retain the stock boot process, detect conflicts with existing services
+and record enough state to remove its changes. The current full-system module
+activation is not suitable for this path.
+
+## Convert an existing installation
+
+Conversion would preserve the disk layout, DUIDs and user data while assigning
+kernel, boot, accounts, `/etc` and service management to Nix. It needs an
+inventory of mounts, accounts, existing configuration and services, backups,
+a verified rescue path and an explicit initial boot selection.
+
+There is no supported conversion command yet. Do not run
+`switch-to-configuration` or the inherited `nixos-install` against a stock
+installation: current activation assumes ownership of system files. Use a
+[separate USB image](vm.md#physical-usb-boot) to evaluate the managed system.
+
+## Maintain a Nix-managed base
+
+The project currently pins OpenBSD release sources. It does not yet track and
+apply every upstream erratum. A release tag records a tested package set; it
+does not imply that later errata have been incorporated. Check the current
+[OpenBSD errata](https://www.openbsd.org/errata80.html).
+
+Maintenance needs verified source errata added to the pinned recipes, rebuilds
+of the affected packages and kernel, closure testing, and a new system
+generation. Kernel updates require reboot. Stock `syspatch` cannot patch these
+store outputs and is designed for official OpenBSD releases.
+
+Major upgrades need a separately validated transition for the kernel,
+userland, package set, configuration and persistent data. Stock `sysupgrade`
+replaces conventional base files and uses `/bsd.upgrade`; it is not integrated
+with the project's generation bootloader. OpenBSD also
+[does not support release upgrades by rebuilding source alone](https://www.openbsd.org/faq/faq5.html).
+The managed upgrade design must account for that installation transition;
+changing the source version is insufficient.
+
+Full-system release upgrades remain unimplemented. Generation rollback
+restores code and configuration, not filesystem formats or application data
+migrations.
