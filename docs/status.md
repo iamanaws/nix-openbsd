@@ -55,6 +55,8 @@ A cached test can reuse their outputs.
 | Isolation | Sandboxing is opt-in and disabled by default. Process/IPC namespaces and TCP state remain shared; see [platform limits](build-isolation.md#limits). |
 | Hosts | ARM Linux and Apple Silicon launcher runtime checks are pending. |
 | Nix | Full upstream suites have not run. BLAKE3 uses its non-TBB implementation. On a stock host with a full root filesystem, a single-user cache import reported ENOSPC and then crashed; this error path remains unresolved. |
+| Installation | Stock-host declarative services and conversion to a Nix-managed base are not implemented. See [installation](installation.md). |
+| Base updates | Release sources are pinned; errata ingestion and managed release upgrades are not implemented. Stock `syspatch` cannot patch store outputs. |
 | Toolchains | Go `cmd`, race and non-short standard tests have not run. Compiler-rt coverage is limited to builtins, excluding sanitizers. |
 | libc++ | OpenBSD has C-locale formatting and UTF-8 conversion; regional locale and missing `quick_exit` tests are unsupported. |
 | Networking | DHCP renewals record DNS changes but refresh proposals on reacquisition. SLAAC ignores advertised search domains. See [networking](networking.md). |
