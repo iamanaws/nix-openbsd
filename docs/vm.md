@@ -91,10 +91,10 @@ nix build .#native-raw-image --out-link result-raw
 ```
 
 The output contains `disk.img` with GPT, an EFI system partition followed by
-the OpenBSD root partition. It has the same system and 12 GiB root filesystem as
+the OpenBSD root partition. It has the same system and 4 GiB root filesystem as
 `native-system-image`. [Personal configurations](configuration.md#build-images)
-can export their own images and choose a root filesystem size. Physical hardware
-boot remains untested. A larger target disk does not automatically enlarge root.
+can export their own images and choose a root filesystem size. A larger target
+disk does not automatically enlarge root.
 
 Before booting or writing a private copy to media, fill its reserved random-seed
 sector with fresh host entropy. On Linux:
@@ -115,15 +115,50 @@ nix run .#test-native-vm -- --raw-image
 The test boots a private overlay backed by `disk.img` and supplies a fresh seed
 before first boot.
 
+## Physical USB boot
+
+The raw image contains an installed amd64 UEFI system. By default it has a
+4 GiB root filesystem and a 64 MiB EFI partition. Set `rootSize` to change
+the root capacity.
+
+Create a [personal configuration](configuration.md#build-images), select `pc0`
+for a keyboard and display, and configure root and EFI by DUID. Set your own
+account credentials. The template uses DHCP and resolvd for DNS; Ethernet is
+the simplest first test. Wireless firmware and configuration need separate
+preparation.
+
+Build `result-raw`, make a private copy and fill its seed as above. On Linux,
+identify the USB stick, unmount its mounted partitions, and write the image to
+the **whole device**. This erases the selected stick:
+
+```sh
+lsblk -o NAME,SIZE,MODEL,TRAN,MOUNTPOINTS
+sudo dd if=disk.img of=/dev/disk/by-id/usb-REPLACE_WITH_YOUR_DEVICE \
+  bs=4M status=progress conv=fsync
+```
+
+On OpenBSD, use the corresponding whole-disk raw device, such as `/dev/rsd2c`,
+after checking `sysctl hw.disknames` and `disklabel sd2`:
+
+```sh
+doas dd if=disk.img of=/dev/rsd2c bs=1m
+sync
+```
+
+This follows OpenBSD's [USB writing procedure](https://www.openbsd.org/faq/faq4.html#Download).
+Select the stick in the firmware's UEFI boot menu. After login, check `dmesg`,
+`mount`, `df -h /`, network connectivity and `nix --version`. Create a file,
+reboot, and check that it persists. Keep the machine's existing installation
+untouched while testing from USB.
+
 ## Disk expansion
 
 For a new disk, choose `rootSize` in your
 [image configuration](configuration.md#build-images). Changing it does not resize
 an installed system.
 
-New images place EFI before root, leaving room for root to grow. Older images
-with EFI after root need a new image and data migration to use this procedure.
-Check the actual layout with `fdisk` first.
+Check the layout with `fdisk` first. The root partition must have free space
+after it to grow.
 
 To grow an existing image's root, back up its data and boot another OpenBSD
 system with `fdisk`, `disklabel`, `growfs` and `fsck_ffs` available.

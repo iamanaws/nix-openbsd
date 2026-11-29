@@ -100,7 +100,7 @@
         {
           configuration,
           system ? "x86_64-linux",
-          rootSize ? "12g",
+          rootSize ? "4g",
         }:
         let
           # macOS uses its matching Linux builder for image assembly.

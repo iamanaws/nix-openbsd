@@ -18,7 +18,7 @@
               let
                 images = nix-openbsd.lib.mkNativeImages {
                   inherit configuration system;
-                  rootSize = "24g";
+                  rootSize = "4g";
                 };
               in
               {

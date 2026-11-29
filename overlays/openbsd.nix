@@ -46,6 +46,7 @@ final: prev:
       });
       find = openbsdFinal.callPackage ../pkgs/openbsd/find.nix { };
       growfs = openbsdFinal.callPackage ../pkgs/openbsd/growfs.nix { };
+      hexdump = openbsdFinal.callPackage ../pkgs/openbsd/hexdump.nix { };
       httpd = openbsdFinal.callPackage ../pkgs/openbsd/httpd.nix { };
       install = openbsdFinal.callPackage ../pkgs/openbsd/install.nix { };
       ikectl = openbsdFinal.callPackage ../pkgs/openbsd/ikectl.nix { };
@@ -107,6 +108,7 @@ final: prev:
       });
       tcpdump = openbsdFinal.callPackage ../pkgs/openbsd/tcpdump.nix { };
       traceroute = openbsdFinal.callPackage ../pkgs/openbsd/traceroute.nix { };
+      whereis = openbsdFinal.callPackage ../pkgs/openbsd/whereis.nix { };
       unwind = openbsdFinal.callPackage ../pkgs/openbsd/unwind.nix { };
       w = openbsdFinal.callPackage ../pkgs/openbsd/w.nix { };
     }

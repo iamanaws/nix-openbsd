@@ -40,5 +40,5 @@ service ordering and checks have separate validation.
 
 ## Physical hardware
 
-Validate physical UEFI boot using the native
-[`disk.img` export](vm.md#raw-disk-export).
+Verify networking, persistence, generation updates and rollback on hardware.
+Test both offline and network updates.

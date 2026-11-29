@@ -4,7 +4,7 @@
   nativeSystem,
   hostPkgs,
   pkgs ? cross.buildPackages,
-  rootSize ? "12g",
+  rootSize ? "4g",
   console ? "com0",
   diskId ? null,
 }:

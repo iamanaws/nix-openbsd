@@ -32,8 +32,10 @@ shutdown -r now
 
 The template exports `native-system-image` (QCOW2) and `native-raw-image`
 (`disk.img`) on the supported hosts. Set `rootSize` in `flake.nix` to choose the
-root filesystem size; the template uses `"24g"`. This sets the size of a new
-image. Existing disks retain their size.
+root filesystem size; the template uses `"4g"`. This sets the size of a new
+image. Existing disks retain their size. Choose a larger root for local builds
+or many retained generations. Package evaluation can fetch additional sources
+and compiler inputs beyond the initial image.
 
 For a new image, generate a disk ID (DUID) once:
 
@@ -78,11 +80,11 @@ the host. macOS uses a matching Linux builder as described in the
 [random-seed instructions](vm.md#raw-disk-export).
 
 For an existing configuration, `lib.mkNativeImages` takes the result of
-`lib.mkNativeSystem`, a host `system` and an optional `rootSize` (default `"12g"`).
+`lib.mkNativeSystem`, a host `system` and an optional `rootSize` (default `"4g"`).
 It returns `image` and `rawImage`, as used in the
 [template](../templates/native-system/flake.nix).
-`rootSize` applies when creating an image; installed disks need
-[offline expansion](vm.md#disk-expansion).
+Set `rootSize = null` to size the root filesystem from its contents.
+Installed disks use [offline expansion](vm.md#disk-expansion).
 
 Images use the reference VM's serial console by default. For a keyboard and
 display, uncomment this setting in `configuration.nix`, then rebuild the system
