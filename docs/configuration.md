@@ -100,6 +100,9 @@ in [`/etc/ttys`](https://man.openbsd.org/OpenBSD-8.0/ttys.5). Use `"com0"` for
 serial boot output and login. Console changes require a reboot. Boot selection
 and rollback use each generation's console setting.
 
+Set `console.keyMap` to apply a [`kbd(8)` encoding](https://man.openbsd.org/OpenBSD-8.0/kbd.8)
+at boot.
+
 ## Update
 
 After the first boot, run from your configuration directory:

@@ -60,6 +60,12 @@ in
     ../services/dhcpleased.nix
     ../services/slaacd.nix
   ];
+  options.console.keyMap = lib.mkOption {
+    type = lib.types.nullOr (lib.types.strMatching "[a-z0-9]+([.][a-z0-9]+)*");
+    default = null;
+    example = "us";
+    description = "OpenBSD console keyboard encoding, as accepted by kbd(8).";
+  };
   # A null password becomes an empty field in the BSD account writer.
   # Accounts without an explicit password must start locked.
   options.users.users = lib.mkOption {
@@ -153,6 +159,17 @@ in
     system.build.openbsdNetworkOptions = networkOptions;
     # NixBSD configures the addresses; apply the missing options afterward.
     init.services = lib.mkMerge [
+      (lib.mkIf (config.console.keyMap != null) {
+        console-keymap = {
+          description = "Set the console keyboard layout";
+          dependencies = [ "FILESYSTEMS" ];
+          startType = "oneshot";
+          startCommand = [
+            "${lib.getExe pkgs.openbsd.kbd}"
+            config.console.keyMap
+          ];
+        };
+      })
       {
         network_interfaces.postStart =
           lib.mkIf (mtuInterfaces != [ ] || hasGateway || hasStaticIPv6)

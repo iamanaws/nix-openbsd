@@ -61,6 +61,7 @@ in
   });
   openbsd = prev.openbsd.overrideScope (
     openbsdFinal: openbsdPrev: {
+      kbd = openbsdFinal.callPackage ../pkgs/openbsd/kbd.nix { };
       inherit (final.callPackage ../pkgs/openbsd/source.nix { }) source version;
       dhcpleased = openbsdPrev.dhcpleased.overrideAttrs (old: {
         # OpenBSD 8.0 re-executes the daemon through libutil's getexecpath.
