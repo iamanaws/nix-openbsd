@@ -45,7 +45,10 @@ let
           }
           ;;
       esac
-      ${ifconfig} "$interface" inet autoconf up
+      # Keep configuring other interfaces if a device cannot come up.
+      if ! ${ifconfig} "$interface" inet autoconf up; then
+        continue
+      fi
       dhcp_interfaces="$dhcp_interfaces $interface"
     done
     # Match netstart's bounded wait for an autoconfigured default route.

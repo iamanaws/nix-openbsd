@@ -46,9 +46,11 @@ let
           }
           ;;
       esac
-      ${ifconfig} "$interface" inet6 autoconf ${
+      if ! ${ifconfig} "$interface" inet6 autoconf ${
         lib.optionalString (network.tempAddresses == "disabled") "-temporary"
-      } up
+      } up; then
+        continue
+      fi
       slaac_interfaces="$slaac_interfaces $interface"
     done
     # Match netstart's bounded wait for an autoconfigured default route.
