@@ -135,6 +135,15 @@ one for the softraid root (`.a`) and one for EFI on the physical disk (`.i`).
 For a plain root, use the same ID for both. The default plain layout uses
 `/dev/sd0a` and `/dev/sd0i`.
 
+To set a user's login password during installation, declare a password file
+for that user in the host configuration before building the image. For example:
+
+```nix
+{
+  users.users.alice.hashedPasswordFile = "/var/db/alice.hash";
+}
+```
+
 From your flake directory, build the installer:
 
 ```sh
@@ -166,8 +175,21 @@ sh /mnt/install
 ```
 
 Choose the target disk and confirm its name. For an encrypted root, enter
-the passphrase when prompted. After installation, run `halt -p`, remove the USB
-and boot the installed disk.
+the passphrase when prompted.
+
+If you configured a password file, run these commands after `sh /mnt/install`
+finishes. Enter the user's login password at the prompt.
+
+```sh
+cd /mnt2/var/db
+umask 077
+encrypt -b a -p > alice.hash.new && mv alice.hash.new alice.hash
+```
+
+The system reads the hash on first boot and at each activation. To manage the
+password with `passwd` later, remove `hashedPasswordFile` from the configuration.
+
+Run `halt -p`, remove the USB and boot the installed disk.
 
 ### Using stock OpenBSD media
 
@@ -245,7 +267,8 @@ umask 022
 ```
 
 Run `installboot -cr /mnt sd0` for plain root or `installboot -cr /mnt sd1`
-for the encrypted volume. After it succeeds, run `reboot`.
+for the encrypted volume. If you configured a password file, follow the
+password step above in `/mnt/var/db`. Then run `reboot`.
 
 ## Maintain a Nix-managed base
 
