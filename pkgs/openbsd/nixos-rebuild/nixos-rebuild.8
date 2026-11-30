@@ -1,0 +1,96 @@
+.Dd November 30, 2026
+.Dt NIXOS-REBUILD 8
+.Os
+.Sh NAME
+.Nm nixos-rebuild
+.Nd reconfigure a Nix-managed OpenBSD system
+.Sh SYNOPSIS
+.Nm
+.Cm switch | boot | test | build | dry-activate
+.Op Fl -file Ar file | Fl -flake Ar flake#name
+.Nm
+.Cm switch | boot | test | dry-activate
+.Fl -store-path Ar path
+.Nm
+.Cm switch | boot
+.Fl -rollback
+.Nm
+.Cm list-generations
+.Sh DESCRIPTION
+.Nm
+builds the system described by
+.Pa /etc/nixos/configuration.nix
+in the Nix store and links the result to
+.Pa result-system
+in the current directory.
+The operation determines when the configuration takes effect:
+.Bl -tag -width list-generations
+.It Cm switch
+Activate the new configuration, update affected services and make it the
+default for subsequent boots.
+.It Cm boot
+Make the new configuration the boot default.
+It takes effect at the next reboot.
+Use this for changes to the kernel or filesystems.
+.It Cm test
+Activate the new configuration for the current boot.
+The next reboot uses the existing boot default.
+.It Cm build
+Print the store path of the new system.
+This operation can be run by an ordinary user.
+.It Cm dry-activate
+Check the new configuration and show which services would change during
+live activation.
+.It Cm list-generations
+List the generations in the system profile and mark the selected generation.
+May be abbreviated to
+.Cm list .
+.El
+.Pp
+.Cm switch , boot , test
+and
+.Cm dry-activate
+require root.
+For
+.Cm switch
+and
+.Cm boot ,
+.Nm
+selects the system profile before running the generation's activation script.
+If activation fails, the selected generation can differ from the running one.
+.Sh OPTIONS
+.Bl -tag -width Ds
+.It Fl -file Ar file
+Build the configuration in the specified Nix module.
+.It Fl -flake Ar flake#name
+Build the host named
+.Ar name
+from the flake's
+.Sy nixosConfigurations .
+For example, use
+.Li .#my-openbsd
+for a host defined in the current directory.
+.It Fl -store-path Ar path
+Use a previously built system, such as
+.Pa ./result-system .
+.It Fl -rollback
+Select the preceding retained generation in the system profile.
+Use with
+.Cm switch
+to activate it now or with
+.Cm boot
+to use it at the next reboot.
+.It Fl h , Fl -help
+Print a usage summary.
+.El
+.Sh FILES
+.Bl -tag -width Ds
+.It Pa /etc/nixos/configuration.nix
+Default system configuration.
+.It Pa /nix/var/nix/profiles/system
+Link to the selected generation.
+.It Pa /run/current-system
+Link to the running configuration.
+.It Pa /boot/nixos/default.conf
+Boot loader entry for the next boot.
+.El

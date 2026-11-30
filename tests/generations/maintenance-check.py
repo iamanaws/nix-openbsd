@@ -141,33 +141,35 @@ def live(a, b, fixtures):
     assert hashlib.sha256(b'42').hexdigest() in output
 
     before = Path('/etc/monthly.local').read_bytes()
-    run('openbsd-rebuild', 'dry-activate', '--store-path', b)
+    run('nixos-rebuild', 'dry-activate', '--store-path', b)
     assert Path('/etc/monthly.local').read_bytes() == before
     selected = Path('/boot/nixos/default.conf').read_bytes()
     for name in ('invalid', 'invalid-schedule', 'failed-activation'):
-        run('openbsd-rebuild', 'switch', '--store-path', fixtures / name, success=False)
+        run('nixos-rebuild', 'switch', '--store-path', fixtures / name, success=False)
         assert Path('/run/current-system').resolve() == a
+        assert Path('/nix/var/nix/profiles/system').resolve() == (fixtures / name).resolve()
         assert Path('/boot/nixos/default.conf').read_bytes() == selected
         assert process('cron') == cron
+    run('nixos-rebuild', 'boot', '--store-path', a)
 
     marker = 'native-a-monthly-' + token()
     eventually(lambda: report('monthly', marker), timeout=150)
     delivered(marker)
-    run('openbsd-rebuild', 'test', '--store-path', b)
+    run('nixos-rebuild', 'test', '--store-path', b)
     marker = 'native-b-monthly-' + token()
     eventually(lambda: report('monthly', marker), timeout=150)
     delivered(marker)
     job('weekly', 'b')
     assert process('cron') == cron
-    run('openbsd-rebuild', 'test', '--store-path', fixtures / 'without-monthly')
+    run('nixos-rebuild', 'test', '--store-path', fixtures / 'without-monthly')
     assert not any(line.endswith('/etc/monthly') for line in Path('/etc/crontab').read_text().splitlines())
     saved = Path('/var/log/weekly.out').read_bytes()
-    run('openbsd-rebuild', 'test', '--store-path', fixtures / 'disabled')
+    run('nixos-rebuild', 'test', '--store-path', fixtures / 'disabled')
     assert not Path('/etc/daily').exists()
     assert Path('/var/log/weekly.out').read_bytes() == saved
-    run('openbsd-rebuild', 'test', '--store-path', a)
-    run('openbsd-rebuild', 'switch', '--store-path', b)
-    run('openbsd-rebuild', 'switch', '--rollback')
+    run('nixos-rebuild', 'test', '--store-path', a)
+    run('nixos-rebuild', 'switch', '--store-path', b)
+    run('nixos-rebuild', 'switch', '--rollback')
     marker = job('weekly', 'a')
     Path('/root/maintenance-persistence').write_text(marker)
     assert process('cron') == cron and process('sshd') == ssh

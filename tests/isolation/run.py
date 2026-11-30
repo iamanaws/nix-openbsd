@@ -20,7 +20,8 @@ def run_managed(args, fixtures, work):
     clone_state(args.vm_state, state)
     print('Managed daemon tests: ' + str(directory), flush=True)
     with Guest(args.launcher, state, directory / 'select-boot.log') as guest:
-        guest.run(str(fixtures / 'managedSystems/a/bin/switch-to-configuration') + ' boot', args.timeout)
+        system = fixtures / 'managedSystems/a'
+        guest.run(shlex.join(['nixos-rebuild', 'boot', '--store-path', str(system)]), args.timeout)
     phases = {}
     for phase in ['live', 'boot-b', 'boot-rollback']:
         log = directory / (phase + '.log')

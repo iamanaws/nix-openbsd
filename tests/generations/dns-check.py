@@ -176,8 +176,8 @@ def live(a, b, fixtures, server):
     assert current.resolve() == a and profile.resolve() == a
     check_generation('a')
     pids = {name: process(name) for name in ['resolvd', 'unwind']}
-    run('openbsd-rebuild', 'dry-activate', '--store-path', b)
-    run('openbsd-rebuild', 'test', '--store-path', a)
+    run('nixos-rebuild', 'dry-activate', '--store-path', b)
+    run('nixos-rebuild', 'test', '--store-path', a)
     assert pids == {name: process(name) for name in pids}
 
     # A copy failure must leave the running resolver file intact.
@@ -196,8 +196,8 @@ def live(a, b, fixtures, server):
 
     for failure in ['invalid', 'failed-activation', 'failed-resolvd-start', 'failed-unwind-start']:
         before = {name: process(name) for name in pids}
-        run('openbsd-rebuild', 'switch', '--store-path', fixtures / failure, success=False)
-        assert current.resolve() == a and profile.resolve() == a
+        run('nixos-rebuild', 'switch', '--store-path', fixtures / failure, success=False)
+        assert current.resolve() == a and profile.resolve() == (fixtures / failure).resolve()
         assert default.read_bytes() == selected
         check_generation('a')
         if failure == 'invalid':
@@ -206,16 +206,17 @@ def live(a, b, fixtures, server):
     for name in ['resolvd', 'unwind']:
         before = {name: process(name) for name in pids}
         Path('/run/dns-fail-' + name + '-reload').touch()
-        run('openbsd-rebuild', 'switch', '--store-path', b, success=False)
-        assert current.resolve() == a and profile.resolve() == a
+        run('nixos-rebuild', 'switch', '--store-path', b, success=False)
+        assert current.resolve() == a and profile.resolve() == b
         assert default.read_bytes() == selected
         check_generation('a')
         assert before == {name: process(name) for name in pids}
+    run('nixos-rebuild', 'boot', '--store-path', a)
 
     pids = {name: process(name) for name in pids}
     assert lookup('cached.dns.example.com') == '192.0.2.99'
     requests = server.queries['cached.dns.example.com', 1]
-    run('openbsd-rebuild', 'test', '--store-path', b)
+    run('nixos-rebuild', 'test', '--store-path', b)
     check_generation('b')
     assert query('blocked-a.dns.example.com') == 0
     assert pids == {name: process(name) for name in pids}
@@ -223,21 +224,21 @@ def live(a, b, fixtures, server):
     assert server.queries['cached.dns.example.com', 1] == requests
     assert current.resolve() == b and profile.resolve() == a
     assert default.read_bytes() == selected
-    run('openbsd-rebuild', 'test', '--store-path', b)
+    run('nixos-rebuild', 'test', '--store-path', b)
     assert pids == {name: process(name) for name in pids}
 
     for name in ['resolvd', 'unwind']:
         run('/etc/rc.d/' + name, 'stop')
         eventually(lambda: stopped(name))
-    run('openbsd-rebuild', 'test', '--store-path', a)
+    run('nixos-rebuild', 'test', '--store-path', a)
     for name in pids:
         stopped(name)
     for name in ['unwind', 'resolvd']:
         run('/etc/rc.d/' + name, 'start')
     check_generation('a')
-    run('openbsd-rebuild', 'switch', '--store-path', b)
+    run('nixos-rebuild', 'switch', '--store-path', b)
     check_generation('b')
-    run('openbsd-rebuild', 'switch', '--rollback')
+    run('nixos-rebuild', 'switch', '--rollback')
     assert current.resolve() == a and profile.resolve() == a
     check_generation('a')
 

@@ -20,7 +20,7 @@ See [runner options](../../docs/testing.md) for resources, prepared VMs and logs
 | `doas` | Passwords, command/argument restrictions, environment handling and rule rollback, with sudo disabled. |
 | `mail` | Regular-user submission, aliases, mbox modes, service-account cron output, offline queues and delivery across reboot. Requires no port-25 listener. |
 | `maintenance` | Daily/weekly/monthly execution, reports, mail, hook modes, calendar, locate/manual databases, disabled schedules, persistence and console recovery. |
-| `workflow` | Personal configuration template and `openbsd-rebuild` against project inputs. |
+| `workflow` | Personal configuration template and `nixos-rebuild` against project inputs. |
 
 Service suites also check stopped daemons, failed updates and rollback.
 NTP does not measure clock accuracy; DNS does not check DNSSEC.

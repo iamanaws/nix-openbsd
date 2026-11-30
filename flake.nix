@@ -61,6 +61,10 @@
         inherit nativeNix;
         nixbsdSource = nixbsd.outPath;
       };
+      nixpkgsModule = import ./modules/system/nixpkgs.nix {
+        inherit nixbsd;
+        project = self.outPath;
+      };
       nativeModule = {
         imports = [
           ./modules/system/generations.nix
@@ -176,7 +180,7 @@
       openbsdBase = nixbsd.nixosConfigurations.openbsd-base.extendModules {
         modules = [
           ./modules/system/openbsd.nix
-          (import ./modules/system/nixpkgs.nix { inherit nixbsd; })
+          nixpkgsModule
           {
             nixpkgs.buildPlatform = system;
           }
@@ -324,7 +328,7 @@
           modules = [
             (nixbsd.outPath + "/configurations/openbsd-base")
             ./modules/system/openbsd.nix
-            (import ./modules/system/nixpkgs.nix { inherit nixbsd; })
+            nixpkgsModule
             ./modules/profiles/common.nix
             nativeModule
             { system.stateVersion = "25.05"; }

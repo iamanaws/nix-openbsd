@@ -1,7 +1,5 @@
 """Exercise live-switch recovery with controlled service and activation failures."""
 import json
-from pathlib import Path
-import re
 import shutil
 import unittest
 import test_boot
@@ -18,10 +16,6 @@ class LiveTests(test_boot.BootTests):
         (self.b / 'kernel').symlink_to(self.a / 'kernel')
         (self.a / 'init').touch()
         (self.b / 'init').symlink_to(self.a / 'init')
-        live = (Path(__file__).parents[2] / 'modules/system/live.sh').read_text()
-        live = re.sub(r'(?<![\w/])/(?:nix|boot|run)\b',
-                      lambda match: str(self.root) + match[0], live)
-        self.script.write_text(live + '\n' + self.script.read_text())
         for system in (self.a, self.b):
             (system / 'etc/rc.d').mkdir(parents=True)
             (system / 'etc/rc.order').mkdir()
@@ -55,37 +49,44 @@ test ! -f {system}/fail-activate
                                     'files': ['app.conf'], 'check': ''}},
             }))
 
+    def test_switch_selects_profile_before_activation(self):
+        activate = self.b / 'activate'
+        activate.write_text(activate.read_text().replace(
+            'set -e', f'set -e\ntest "$(readlink -f {self.profile})" = {self.b}'))
+        self.run_rebuild('switch', '--store-path', self.b)
+        self.assertEqual(self.profile.resolve(), self.b)
+
     def test_temporary_activation_keeps_boot_selection(self):
-        self.run_manager('test', self.b)
+        self.run_rebuild('test', '--store-path', self.b)
         self.assertEqual((self.root / 'run/current-system').resolve(), self.b)
         self.assertEqual(self.profile.resolve(), self.a)
         self.assertTrue(self.running.exists())
 
     def test_failed_start_restores_old_system_and_service(self):
         (self.b / 'fail-start').touch()
-        self.run_manager('switch', self.b, success=False)
+        self.run_rebuild('switch', '--store-path', self.b, success=False)
         self.assertEqual((self.root / 'run/current-system').resolve(), self.a)
-        self.assertEqual(self.profile.resolve(), self.a)
+        self.assertEqual(self.profile.resolve(), self.b)
         self.assertTrue(self.running.exists())
         self.assertIn('activate a', self.events.read_text())
 
     def test_activation_failure_recovers(self):
         (self.b / 'fail-activate').touch()
-        self.run_manager('switch', self.b, success=False)
+        self.run_rebuild('switch', '--store-path', self.b, success=False)
         self.assertEqual((self.root / 'run/current-system').resolve(), self.a)
         self.assertTrue(self.running.exists())
 
     def test_failed_boot_commit_restores_live_configuration(self):
         default = self.default.read_text()
         self.executable('mv', 'exit 1')
-        self.run_manager('switch', self.b, success=False)
+        self.run_rebuild('switch', '--store-path', self.b, success=False)
         self.assertEqual((self.root / 'run/current-system').resolve(), self.a)
-        self.assertEqual(self.profile.resolve(), self.a)
+        self.assertEqual(self.profile.resolve(), self.b)
         self.assertEqual(self.default.read_text(), default)
         self.assertTrue(self.running.exists())
 
     def test_dry_activation_does_not_stop_or_activate(self):
-        self.run_manager('dry-activate', self.b)
+        self.run_rebuild('dry-activate', '--store-path', self.b)
         self.assertEqual((self.root / 'run/current-system').resolve(), self.a)
         self.assertNotIn('stop', self.events.read_text())
         self.assertNotIn('activate', self.events.read_text())
@@ -95,10 +96,10 @@ test ! -f {system}/fail-activate
         content = json.loads(meta.read_text())
         content['services']['app']['check'] = 'false'
         meta.write_text(json.dumps(content))
-        self.run_manager('switch', self.b, success=False)
+        self.run_rebuild('switch', '--store-path', self.b, success=False)
         self.assertEqual(self.events.read_text(), '')
         self.assertEqual((self.root / 'run/current-system').resolve(), self.a)
-        self.assertEqual(self.profile.resolve(), self.a)
+        self.assertEqual(self.profile.resolve(), self.b)
 
     def enable_oneshot(self):
         for system in (self.a, self.b):
@@ -113,7 +114,7 @@ test ! -f {system}/fail-activate
         # A completed oneshot has no process for rc.d check to find.
         script = self.b / 'etc/rc.d/app'
         script.write_text(script.read_text().replace(f'touch {self.running}', ':'))
-        self.run_manager('switch', self.b)
+        self.run_rebuild('switch', '--store-path', self.b)
         self.assertFalse(self.running.exists())
         self.assertIn('b start', self.events.read_text())
         self.assertNotIn('b check', self.events.read_text())
@@ -123,16 +124,16 @@ test ! -f {system}/fail-activate
         self.enable_oneshot()
         self.running.unlink()
         (self.b / 'fail-start').touch()
-        self.run_manager('switch', self.b, success=False)
+        self.run_rebuild('switch', '--store-path', self.b, success=False)
         self.assertEqual((self.root / 'run/current-system').resolve(), self.a)
-        self.assertEqual(self.profile.resolve(), self.a)
+        self.assertEqual(self.profile.resolve(), self.b)
 
     def test_unknown_service_change_requires_reboot(self):
         meta = self.b / 'openbsd-system.json'
         content = json.loads(meta.read_text())
         content['services']['app']['live'] = False
         meta.write_text(json.dumps(content))
-        self.run_manager('switch', self.b, success=False)
+        self.run_rebuild('switch', '--store-path', self.b, success=False)
         self.assertEqual(self.events.read_text(), '')
 
     def test_console_change_requires_reboot(self):
@@ -140,16 +141,16 @@ test ! -f {system}/fail-activate
         content = json.loads(meta.read_text())
         content['boot']['console'] = 'pc0'
         meta.write_text(json.dumps(content))
-        self.run_manager('switch', self.b, success=False)
+        self.run_rebuild('switch', '--store-path', self.b, success=False)
         self.assertEqual(self.events.read_text(), '')
-        self.assertEqual(self.profile.resolve(), self.a)
+        self.assertEqual(self.profile.resolve(), self.b)
 
     def test_live_upgrade_from_legacy_serial_metadata(self):
         meta = self.b / 'openbsd-system.json'
         content = json.loads(meta.read_text())
         content['boot']['console'] = 'com0'
         meta.write_text(json.dumps(content))
-        self.run_manager('test', self.b)
+        self.run_rebuild('test', '--store-path', self.b)
         self.assertEqual((self.root / 'run/current-system').resolve(), self.b)
         self.assertEqual(self.profile.resolve(), self.a)
 
@@ -163,7 +164,7 @@ test ! -f {system}/fail-activate
 
     def test_configuration_reload_keeps_service_running(self):
         self.enable_reload()
-        self.run_manager('switch', self.b)
+        self.run_rebuild('switch', '--store-path', self.b)
         events = self.events.read_text()
         self.assertIn('b reload', events)
         self.assertNotIn('stop', events)
@@ -174,14 +175,14 @@ test ! -f {system}/fail-activate
     def test_failed_reload_restores_configuration_without_restart(self):
         self.enable_reload()
         (self.b / 'fail-reload').touch()
-        self.run_manager('switch', self.b, success=False)
+        self.run_rebuild('switch', '--store-path', self.b, success=False)
         events = self.events.read_text()
         self.assertIn('b reload', events)
         self.assertIn('a reload', events)
         self.assertNotIn('stop', events)
         self.assertNotIn('start', events)
         self.assertTrue(self.running.exists())
-        self.assertEqual(self.profile.resolve(), self.a)
+        self.assertEqual(self.profile.resolve(), self.b)
         self.assertEqual((self.root / 'run/current-system').resolve(), self.a)
 
     def test_changed_daemon_still_restarts(self):
@@ -190,7 +191,7 @@ test ! -f {system}/fail-activate
         content = json.loads(meta.read_text())
         content['services']['app']['flags'] = '--changed'
         meta.write_text(json.dumps(content))
-        self.run_manager('switch', self.b)
+        self.run_rebuild('switch', '--store-path', self.b)
         events = self.events.read_text()
         self.assertIn('a stop', events)
         self.assertIn('b start', events)
@@ -199,7 +200,7 @@ test ! -f {system}/fail-activate
     def test_configuration_reload_keeps_stopped_service_stopped(self):
         self.enable_reload()
         self.running.unlink()
-        self.run_manager('switch', self.b)
+        self.run_rebuild('switch', '--store-path', self.b)
         events = self.events.read_text()
         self.assertNotIn('reload', events)
         self.assertNotIn('start', events)

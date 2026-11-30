@@ -1,7 +1,7 @@
 # Networking
 
 These settings belong in a [system configuration](configuration.md).
-Network changes require `openbsd-rebuild boot` followed by reboot.
+Network changes require `nixos-rebuild boot` followed by reboot.
 
 ## IPv4 DHCP
 

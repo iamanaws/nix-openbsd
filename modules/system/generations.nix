@@ -126,36 +126,6 @@ let
       };
     }
   );
-  live = pkgs.writeText "openbsd-live.sh" (builtins.readFile ./live.sh);
-  rebuild = pkgs.writeShellScriptBin "openbsd-rebuild" (
-    ''
-      export PATH=${
-        lib.makeBinPath [
-          config.nix.package
-          pkgs.coreutils
-        ]
-      }:$PATH
-      generation_manager=${manager}
-    ''
-    + builtins.readFile ./rebuild.sh
-  );
-  manager = pkgs.writeShellScript "openbsd-generation-manager" (
-    ''
-      source ${live}
-      export PATH=${
-        lib.makeBinPath [
-          config.nix.package
-          pkgs.bash
-          pkgs.coreutils
-          pkgs.gnugrep
-          pkgs.findutils
-          pkgs.jq
-          pkgs.less
-        ]
-      }
-    ''
-    + builtins.readFile ./generations.sh
-  );
 in
 {
   options.openbsd.system.services = lib.mkOption {
@@ -184,17 +154,10 @@ in
     );
   };
   config = {
-    environment.systemPackages = [ rebuild ];
     system.systemBuilderCommands = ''
       mkdir -p $out/bin
       ln -s ${metadata} $out/openbsd-system.json
-      cat > $out/bin/switch-to-configuration <<EOF
-      #!${pkgs.runtimeShell}
-      test "\$#" = 1 || exit 1
-      case "\$1" in boot|test|switch|dry-activate) ;; *) exit 1 ;; esac
-      exec ${manager} "\$1" "$out"
-      EOF
-      chmod +x $out/bin/switch-to-configuration
+      ln -s ${config.system.build.nixos-rebuild.switchToConfiguration} $out/bin/switch-to-configuration
     '';
     # A failed live activation must return to the manager, not open an interactive shell.
     system.activatableSystemBuilderCommands = lib.mkAfter ''

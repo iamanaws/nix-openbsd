@@ -190,7 +190,7 @@ trap - EXIT
         for role, state in states.items():
             clone_state(args.vm_state, state)
             with Guest(args.launcher, state, work / (role + '-install.log')) as guest:
-                run(guest, shlex.quote(str(fixtures / role)) + '/bin/switch-to-configuration boot')
+                run(guest, shlex.join(['nixos-rebuild', 'boot', '--store-path', str(fixtures / role)]))
         for role in states:
             boot(role)
         record('nativeBootAndIsolatedLanEndpoints')

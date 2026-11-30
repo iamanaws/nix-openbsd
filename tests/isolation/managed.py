@@ -142,19 +142,19 @@ def main():
             build('failed-activation-recovery')
             record('failed-activation-recovery')
 
-            switched = run(systems['b'] / 'bin/switch-to-configuration', 'switch')
+            switched = run('nixos-rebuild', 'switch', '--store-path', systems['b'])
             (work / 'switch.log').write_text(switched.stdout + switched.stderr)
             assert current() == selected() == systems['b'] and daemon() == pid
             build('live-switch')
             record('live-switch')
-            rolled_back = run('openbsd-rebuild', 'switch', '--rollback')
+            rolled_back = run('nixos-rebuild', 'switch', '--rollback')
             (work / 'rollback.log').write_text(rolled_back.stdout + rolled_back.stderr)
             assert current() == selected() == systems['a'] and daemon() == pid
             build('rollback')
             record('rollback')
-            run(systems['b'] / 'bin/switch-to-configuration', 'switch')
+            run('nixos-rebuild', 'switch', '--store-path', systems['b'])
         elif args.phase == 'boot-b':
-            run('openbsd-rebuild', 'switch', '--rollback')
+            run('nixos-rebuild', 'switch', '--rollback')
             assert current() == selected() == systems['a'] and daemon() == pid
             build('rollback-before-reboot')
         results['result'] = 'passed'

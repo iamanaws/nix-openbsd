@@ -17,16 +17,14 @@ and the reference disk layout and root/bestie accounts. It omits the web demo.
 Keep `flake.lock`. Run `nix flake update nix-openbsd` to update the project input.
 In a Git checkout, add new configuration files before building.
 
-Inside OpenBSD, build as a regular user, then select and reboot as root:
+Inside OpenBSD, select the configuration for the next boot:
 
 ```sh
-nix build .#nixosConfigurations.my-openbsd.config.system.build.toplevel -o result-system
+doas nixos-rebuild boot --flake .#my-openbsd
+doas shutdown -r now
 ```
 
-```sh
-./result-system/bin/switch-to-configuration boot
-shutdown -r now
-```
+With `/etc/nixos/configuration.nix`, run `doas nixos-rebuild boot`.
 
 ## Package profiles
 
@@ -129,14 +127,14 @@ at boot.
 After the first boot, run from your configuration directory:
 
 ```sh
-openbsd-rebuild build --flake .#my-openbsd
+nixos-rebuild build --flake .#my-openbsd
 ```
 
 As root:
 
 ```sh
-openbsd-rebuild dry-activate --flake .#my-openbsd
-openbsd-rebuild switch --flake .#my-openbsd
+nixos-rebuild dry-activate --flake .#my-openbsd
+nixos-rebuild switch --flake .#my-openbsd
 ```
 
 | Action | Effect |
@@ -147,11 +145,9 @@ openbsd-rebuild switch --flake .#my-openbsd
 | `switch` | Apply now and select for future boots. |
 | `boot` | Select for the next boot without changing the running system. |
 
-All actions except `build` require root. Flake activation proceeds only after
-a successful build. Use `--store-path PATH` for an existing build.
+Activation requires root. Use `--store-path PATH` for an existing build.
 To update the reference demo, build `.#native-system` in the project checkout,
-then run `openbsd-rebuild ACTION --store-path ./result`. An older VM needs one
-boot into the new system before live switching.
+then run `./result/sw/bin/nixos-rebuild boot --store-path ./result` and reboot.
 
 | Change | Live behavior |
 | --- | --- |
@@ -174,20 +170,23 @@ at boot and activation without truncating existing contents.
 As root:
 
 ```sh
-openbsd-rebuild list-generations
-openbsd-rebuild switch --rollback
+nixos-rebuild list-generations
+nixos-rebuild switch --rollback
 ```
 
-Use `openbsd-rebuild boot --rollback` for rollback at the next reboot.
+Use `nixos-rebuild boot --rollback` for rollback at the next reboot.
 To choose a specific generation, replace `--rollback` with
 `--store-path /nix/var/nix/profiles/system-N-link`.
-After a temporary `test`, return to the boot selection with:
+After a temporary `test`, return to the selected profile with:
 
 ```sh
-openbsd-rebuild test --store-path /nix/var/nix/profiles/system
+nixos-rebuild test --store-path /nix/var/nix/profiles/system
 ```
 
-Failed live updates attempt to restore the previous configuration and services.
+For `switch` and `boot`, a successful build is selected in the system profile
+before activation starts. If activation fails, the profile can point to the
+new generation while the old one is still running. Failed live updates
+attempt to restore the previous configuration and services.
 Logs are in `/var/log/openbsd-system.log`. Rollback restores packages and
 configuration, not application data.
 
@@ -200,6 +199,6 @@ boot /nix/store/GENERATION/kernel
 ```
 
 This affects one boot. After login, select it permanently with
-`openbsd-rebuild boot --store-path /nix/var/nix/profiles/system-N-link`.
+`nixos-rebuild boot --store-path /nix/var/nix/profiles/system-N-link`.
 Boot files live in `/boot/nixos/N.conf`; record a working generation's path
 before testing boot changes.

@@ -1,4 +1,4 @@
-{ nixbsd }:
+{ nixbsd, project }:
 { lib, ... }:
 let
   nixosModules = "${nixbsd.inputs.nixpkgs}/nixos/modules";
@@ -68,7 +68,6 @@ in
         };
       }
     )
-    # NixBSD omits the shell-script revision substitution. Fix only nixos-version.
     (
       {
         config,
@@ -87,6 +86,7 @@ in
               in
               tools
               // {
+                # The pinned version script is missing its revision substitution.
                 nixos-version = tools.nixos-version.override {
                   replaceVarsWith =
                     args:
@@ -98,6 +98,12 @@ in
                         };
                       }
                     );
+                };
+              }
+              // lib.optionalAttrs pkgs.stdenv.buildPlatform.isOpenBSD {
+                nixos-rebuild = pkgs.callPackage ../../pkgs/openbsd/nixos-rebuild/package.nix {
+                  inherit project;
+                  nix = config.nix.package;
                 };
               };
           };

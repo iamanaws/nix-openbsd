@@ -108,25 +108,26 @@ def live(a, b, tools, fixtures):
     authenticate('incorrect-test-password', False, tools)
     authenticate('toor', True, tools)
     before = Path('/etc/doas.conf').read_bytes()
-    run('openbsd-rebuild', 'dry-activate', '--store-path', b)
+    run('nixos-rebuild', 'dry-activate', '--store-path', b)
     assert Path('/etc/doas.conf').read_bytes() == before
     for failure in ['invalid', 'failed-activation', 'without-doas']:
-        run('openbsd-rebuild', 'switch', '--store-path', fixtures / failure, success=False)
-        assert current.resolve() == a and profile.resolve() == a
+        run('nixos-rebuild', 'switch', '--store-path', fixtures / failure, success=False)
+        assert current.resolve() == a and profile.resolve() == (fixtures / failure).resolve()
         assert default.read_bytes() == selected
         check_generation('a', tools)
-    run('openbsd-rebuild', 'test', '--store-path', fixtures / 'nopass-wheel')
+    run('nixos-rebuild', 'boot', '--store-path', a)
+    run('nixos-rebuild', 'test', '--store-path', fixtures / 'nopass-wheel')
     assert user('bestie', DOAS, '-n', tools / 'id', '-u') == '0'
-    run('openbsd-rebuild', 'test', '--store-path', a)
+    run('nixos-rebuild', 'test', '--store-path', a)
     check_generation('a', tools)
-    run('openbsd-rebuild', 'test', '--store-path', b)
+    run('nixos-rebuild', 'test', '--store-path', b)
     assert current.resolve() == b and profile.resolve() == a
     assert default.read_bytes() == selected
     check_generation('b', tools)
-    run('openbsd-rebuild', 'test', '--store-path', a)
+    run('nixos-rebuild', 'test', '--store-path', a)
     check_generation('a', tools)
-    run('openbsd-rebuild', 'switch', '--store-path', b)
-    run('openbsd-rebuild', 'switch', '--rollback')
+    run('nixos-rebuild', 'switch', '--store-path', b)
+    run('nixos-rebuild', 'switch', '--rollback')
     assert current.resolve() == a and profile.resolve() == a
     check_generation('a', tools)
     print('DOAS_LIVE_PASS', flush=True)

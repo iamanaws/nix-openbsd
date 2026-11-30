@@ -127,17 +127,17 @@ rm -rf /var/lib/cron-test /var/lib/directory-test
 {('rm -f /var/log/logging-* /root/logging-persistence' if args.logging_fixtures else '')}
 {('rm -f /var/mail/bestie /var/mail/mail-test /root/mail-persistence /root/mail-queued' if args.mail_fixtures else '')}
 {('rm -rf /var/lib/maintenance-test; rm -f /root/maintenance-persistence /var/log/daily.out* /var/log/weekly.out* /var/log/monthly.out* /var/log/security.out*' if args.maintenance_fixtures else '')}
-{a}/bin/switch-to-configuration boot
+{a}/sw/bin/nixos-rebuild boot --store-path {a}
 test "$(readlink -f /run/current-system)" = {shlex.quote(args.base_system)}
 touch /root/generation-persistence
 ''')
     phases = {
         'install': f"{fetch} {url}/setup.sh -o /tmp/install.sh && bash /tmp/install.sh",
         'a': f'''test "$(readlink -f /run/current-system)" = {a}
-openbsd-rebuild boot --store-path {b}
+nixos-rebuild boot --store-path {b}
 test "$(readlink -f /run/current-system)" = {a}''',
         'b': f'''test "$(readlink -f /run/current-system)" = {b}
-openbsd-rebuild boot --rollback
+nixos-rebuild boot --rollback
 test "$(readlink -f /nix/var/nix/profiles/system)" = {a}''',
         'rollback': f'''test "$(readlink -f /run/current-system)" = {a}
 test -f /root/generation-persistence
@@ -145,11 +145,11 @@ nix-store --query --roots {a} | grep /nix/var/nix/profiles/
 nix-store --query --roots {b} | grep /nix/var/nix/profiles/
 nix-store --gc
 nix-store --check-validity {a} {b}
-openbsd-rebuild boot --store-path {b}''',
+nixos-rebuild boot --store-path {b}''',
         'recovery': f'''test "$(readlink -f /run/current-system)" = {a}
 test "$(readlink -f /run/booted-system)" = {a}
 test "$(readlink -f /nix/var/nix/profiles/system)" = {b}
-openbsd-rebuild boot --rollback
+nixos-rebuild boot --rollback
 test "$(readlink -f /nix/var/nix/profiles/system)" = {a}''',
     }
     if args.live_fixtures:
@@ -174,7 +174,7 @@ test "$(cat /var/lib/cron-test/boots)" = "$cron_boots"
         live_probe = f'''test "$(readlink -f /run/current-system)" = {a}
 set -E
 trap 'status=$?; trap - ERR; tail -n 20 /var/cron/log >&2 || true; ls -ld /var/lib/cron-test >&2 || true; exit "$status"' ERR
-rebuild={a}/sw/bin/openbsd-rebuild
+rebuild={a}/sw/bin/nixos-rebuild
 ssh_process() {{ ps -ax -o pid=,comm= | awk '$2 == "sshd" {{ print $1 }}'; }}
 ssh_pid=$(ssh_process)
 test -n "$ssh_pid"
@@ -233,7 +233,7 @@ for failure in invalid invalid-ntpd {'invalid-cron' if with_cronctl else ''} fai
     ntpd_pid=$(ntpd_process)
     if $rebuild switch --store-path {fixtures}/$failure; then echo "Unexpected success: $failure"; exit 1; fi
     test "$(readlink -f /run/current-system)" = {a}
-    test "$(readlink -f /nix/var/nix/profiles/system)" = {a}
+    test "$(readlink -f /nix/var/nix/profiles/system)" = "$(readlink -f {fixtures}/$failure)"
     test "$(cat /boot/nixos/default.conf)" = "$default"
     directory_check "700:$daemon_owner"
     test "$(cat "$directory/blocker")" = blocker
@@ -245,6 +245,7 @@ for failure in invalid invalid-ntpd {'invalid-cron' if with_cronctl else ''} fai
         failed-ntpd-start) test "$(ntpd_process)" != "$ntpd_pid" ;;
     esac
 done
+$rebuild boot --store-path {a}
 {reload_failure}
 ntpd_pid=$(ntpd_process)
 {b}/bin/switch-to-configuration test
@@ -272,7 +273,7 @@ ntpd_check 127.0.0.2
 directory_check "700:$daemon_owner"
 test -d "$directory/new"
 if {b}/etc/rc.d/generation_probe check; then echo 'Removed daemon still running'; exit 1; fi
-{b}/bin/switch-to-configuration switch
+$rebuild switch --store-path {b}
 test "$(readlink -f /run/current-system)" = {b}
 test "$(readlink -f /nix/var/nix/profiles/system)" = {b}
 $rebuild switch --rollback
@@ -389,7 +390,7 @@ cp {source}/templates/native-system/*.nix /root/my-openbsd/
 chmod u+w /root/my-openbsd/*.nix
 cd /root/my-openbsd
 nix flake lock --override-input nix-openbsd path:{source}
-openbsd-rebuild boot --flake .#my-openbsd
+nixos-rebuild boot --flake .#my-openbsd
 test "$(readlink -f /nix/var/nix/profiles/system)" = {personal}
 '''
         phases['personal'] = f'''
@@ -402,12 +403,12 @@ test ! -e /etc/rc.d/relayd
 mkdir -p /home/bestie/system-test
 cp /root/my-openbsd/*.nix /root/my-openbsd/flake.lock /home/bestie/system-test/
 chown -R bestie /home/bestie/system-test
-su -l bestie -c 'cd system-test && openbsd-rebuild build --flake .#my-openbsd'
+su -l bestie -c 'cd system-test && nixos-rebuild build --flake .#my-openbsd'
 test "$(readlink -f /home/bestie/system-test/result-system)" = {personal}
 cd /root/my-openbsd
-openbsd-rebuild build --flake .#my-openbsd
-openbsd-rebuild dry-activate --flake .#my-openbsd
-openbsd-rebuild switch --flake .#my-openbsd
+nixos-rebuild build --flake .#my-openbsd
+nixos-rebuild dry-activate --flake .#my-openbsd
+nixos-rebuild switch --flake .#my-openbsd
 echo PERSONAL_SYSTEM_PASS
 '''
     for name, body in phases.items():

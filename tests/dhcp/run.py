@@ -41,7 +41,7 @@ test ! -e /etc/rc.d/dhcpcd
 ifconfig vio0 | grep AUTOCONF4
 dhcpleasectl -l vio0 | grep 'inet 10[.]0[.]2[.]15 '
 curl --retry 5 --retry-all-errors --retry-delay 1 -fsS https://nix-openbsd.cachix.org/nix-cache-info
-{shlex.quote(str(fixtures / role))}/bin/switch-to-configuration boot
+nixos-rebuild boot --store-path {shlex.quote(str(fixtures / role))}
 ''')
     with socket.socket() as listener:
         listener.bind(('127.0.0.1', 0))

@@ -111,26 +111,27 @@ def live(a, b, fixtures):
     cron = process('cron')
     ssh = process('sshd')
     pid = process('smtpd')
-    run('openbsd-rebuild', 'dry-activate', '--store-path', b)
+    run('nixos-rebuild', 'dry-activate', '--store-path', b)
     assert process('smtpd') == pid
-    run('openbsd-rebuild', 'test', '--store-path', a)
+    run('nixos-rebuild', 'test', '--store-path', a)
     assert process('smtpd') == pid
     delivered('bestie', 'mail-cron-a', timeout=150)
 
     for failure in ['invalid', 'failed-start', 'failed-activation', 'without-mail']:
         pid = process('smtpd')
-        run('openbsd-rebuild', 'switch', '--store-path', fixtures / failure, success=False)
-        assert current.resolve() == a and profile.resolve() == a
+        run('nixos-rebuild', 'switch', '--store-path', fixtures / failure, success=False)
+        assert current.resolve() == a and profile.resolve() == (fixtures / failure).resolve()
         assert default.read_bytes() == selected
         check_generation('a')
         if failure in ['invalid', 'without-mail']:
             assert process('smtpd') == pid
+    run('nixos-rebuild', 'boot', '--store-path', a)
 
     # A regular user must be able to queue mail while the service is stopped.
     run('/etc/rc.d/smtpd', 'stop')
     token = send(offline=True)
     assert any(Path('/var/spool/smtpd/offline').iterdir())
-    run('openbsd-rebuild', 'test', '--store-path', b)
+    run('nixos-rebuild', 'test', '--store-path', b)
     run('/etc/rc.d/smtpd', 'check', success=False)
     run('/etc/rc.d/smtpd', 'start')
     delivered('mail-test', token)
@@ -139,13 +140,13 @@ def live(a, b, fixtures):
     assert default.read_bytes() == selected
     assert process('cron') == cron and process('sshd') == ssh
     pid = process('smtpd')
-    run('openbsd-rebuild', 'test', '--store-path', b)
+    run('nixos-rebuild', 'test', '--store-path', b)
     assert process('smtpd') == pid
     delivered('mail-test', 'mail-cron-b', timeout=150)
-    run('openbsd-rebuild', 'test', '--store-path', a)
+    run('nixos-rebuild', 'test', '--store-path', a)
     check_generation('a')
-    run('openbsd-rebuild', 'switch', '--store-path', b)
-    run('openbsd-rebuild', 'switch', '--rollback')
+    run('nixos-rebuild', 'switch', '--store-path', b)
+    run('nixos-rebuild', 'switch', '--rollback')
     assert current.resolve() == a and profile.resolve() == a
     check_generation('a')
     assert process('cron') == cron and process('sshd') == ssh

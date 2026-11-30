@@ -97,7 +97,8 @@ nix-store --export $(cat "$work/missing") > "$work/outputs.nar"
 curl --noproxy '*' -fsS --upload-file "$work/outputs.nar" {url}outputs.nar
 ''')
     if 'base' in targets:
-        commands.append(shlex.quote(targets['base']) + '/bin/switch-to-configuration boot\n')
+        base = shlex.quote(targets['base'])
+        commands.append(f'{base}/sw/bin/nixos-rebuild boot --store-path {base}\n')
     (work / 'build.sh').write_text(''.join(commands))
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()

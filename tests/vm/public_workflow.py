@@ -53,7 +53,7 @@ in pkgs.hello.overrideAttrs (old: {
    echo 'Configuration build needs uncached build tools' >&2
    exit 1
  fi
- openbsd-rebuild build --flake .#my-openbsd
+ nixos-rebuild build --flake .#my-openbsd
  readlink -f result-system > ../personal-system
  echo PUBLIC_USER_WORKFLOW_PASS
 ''')
@@ -68,7 +68,7 @@ curl --noproxy '*' -fsS {url}/client.sh -o /tmp/client.sh
 chmod 755 /tmp/client.sh
 su -l bestie -c 'bash /tmp/client.sh'
 personal=$(cat /home/bestie/public-test/personal-system)
-"$personal/bin/switch-to-configuration" boot
+nixos-rebuild boot --store-path "$personal"
 ''',
         'personal': '''personal=$(cat /home/bestie/public-test/personal-system)
 test "$(readlink -f /run/current-system)" = "$personal"
@@ -79,18 +79,18 @@ test ! -e /etc/rc.d/httpd
 test ! -e /etc/rc.d/relayd
 cd /home/bestie/public-test/my-openbsd
 sed -i '/networking.hostName/a\\  environment.variables.PUBLIC_SWITCH_TEST = "passed";' configuration.nix
-su -l bestie -c 'cd public-test/my-openbsd && openbsd-rebuild build --flake .#my-openbsd'
-openbsd-rebuild dry-activate --flake .#my-openbsd
-openbsd-rebuild test --flake .#my-openbsd
+su -l bestie -c 'cd public-test/my-openbsd && nixos-rebuild build --flake .#my-openbsd'
+nixos-rebuild dry-activate --flake .#my-openbsd
+nixos-rebuild test --flake .#my-openbsd
 test "$(readlink -f /nix/var/nix/profiles/system)" = "$personal"
 su -l bestie -c 'test "$PUBLIC_SWITCH_TEST" = passed'
-openbsd-rebuild switch --flake .#my-openbsd
+nixos-rebuild switch --flake .#my-openbsd
 readlink -f /run/current-system > /root/switched-system
-openbsd-rebuild list-generations
+nixos-rebuild list-generations
 ''',
         'switched': '''test "$(readlink -f /run/current-system)" = "$(cat /root/switched-system)"
 su -l bestie -c 'test "$PUBLIC_SWITCH_TEST" = passed'
-openbsd-rebuild switch --rollback
+nixos-rebuild switch --rollback
 test "$(readlink -f /run/current-system)" = "$(cat /home/bestie/public-test/personal-system)"
 su -l bestie -c 'test -z "${PUBLIC_SWITCH_TEST:-}"'
 ''',

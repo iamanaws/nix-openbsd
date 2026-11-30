@@ -20,7 +20,7 @@ concurrent ordinary build. For example, after reserving IDs 201–204:
 }
 ```
 
-Apply Nix setting changes with `openbsd-rebuild boot` followed by a reboot.
+Apply Nix setting changes with `nixos-rebuild boot` followed by a reboot.
 Live switching rejects changes to `/etc/nix/nix.conf`.
 
 Nix requires root and dedicated build users, normally through the daemon.

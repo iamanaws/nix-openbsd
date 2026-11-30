@@ -35,7 +35,7 @@ authentication. Wheel members authenticate with their own password by default.
   security.doas.extraRules = [
     {
       users = [ "alice" ];
-      cmd = "/run/current-system/sw/bin/openbsd-rebuild";
+      cmd = "/run/current-system/sw/bin/nixos-rebuild";
       args = [ "list-generations" ];
       noPass = true;
     }

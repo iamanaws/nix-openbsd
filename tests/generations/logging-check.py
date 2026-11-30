@@ -94,65 +94,66 @@ def live(a, b, fixtures):
     assert (a / 'etc/syslog.conf').stat().st_mtime_ns == (b / 'etc/syslog.conf').stat().st_mtime_ns
     pid = process('syslogd-parent')
     cron = process('cron')
-    run('openbsd-rebuild', 'dry-activate', '--store-path', b)
+    run('nixos-rebuild', 'dry-activate', '--store-path', b)
     assert not Path('/var/log/logging-b').exists()
-    run('openbsd-rebuild', 'test', '--store-path', a)
+    run('nixos-rebuild', 'test', '--store-path', a)
     assert process('syslogd-parent') == pid
     rotate('a')
 
     for failure in ['invalid', 'failed-start', 'failed-activation']:
         pid = process('syslogd-parent')
-        run('openbsd-rebuild', 'switch', '--store-path', fixtures / failure, success=False)
-        assert current.resolve() == a and profile.resolve() == a
+        run('nixos-rebuild', 'switch', '--store-path', fixtures / failure, success=False)
+        assert current.resolve() == a and profile.resolve() == (fixtures / failure).resolve()
         assert default.read_bytes() == selected
         check_generation('a')
         if failure == 'invalid':
             assert process('syslogd-parent') == pid
+    run('nixos-rebuild', 'boot', '--store-path', a)
 
     pid = process('syslogd-parent')
     preserved = Path('/var/log/logging-a').read_bytes()
-    run('openbsd-rebuild', 'test', '--store-path', fixtures / 'rotation')
+    run('nixos-rebuild', 'test', '--store-path', fixtures / 'rotation')
     assert process('syslogd-parent') == pid
     assert Path('/var/log/logging-a').read_bytes() == preserved
     created = Path('/var/log/logging-new')
     check_permissions(created)
     created.write_text('preserved across activation\n')
-    run('openbsd-rebuild', 'test', '--store-path', a)
+    run('nixos-rebuild', 'test', '--store-path', a)
     assert created.read_text() == 'preserved across activation\n'
     assert process('syslogd-parent') == pid
 
-    run('openbsd-rebuild', 'test', '--store-path', fixtures / 'without-rotation')
+    run('nixos-rebuild', 'test', '--store-path', fixtures / 'without-rotation')
     assert not Path('/etc/newsyslog.conf').exists()
     assert not Path('/etc/rc.d/newsyslog_check').exists()
     emit('a')
     assert process('cron') == cron
-    run('openbsd-rebuild', 'test', '--store-path', a)
+    run('nixos-rebuild', 'test', '--store-path', a)
     check_generation('a')
     assert process('cron') == cron
     pid = process('syslogd-parent')
 
-    run('openbsd-rebuild', 'test', '--store-path', b)
+    run('nixos-rebuild', 'test', '--store-path', b)
     check_generation('b')
     assert process('syslogd-parent') != pid
     assert process('cron') == cron
     assert profile.resolve() == a and default.read_bytes() == selected
     pid = process('syslogd-parent')
-    run('openbsd-rebuild', 'test', '--store-path', b)
+    run('nixos-rebuild', 'test', '--store-path', b)
     assert process('syslogd-parent') == pid
     rotate('b')
     rotate('b')
     assert Path('/var/log/logging-b.1').exists()
 
     run('/etc/rc.d/syslogd', 'stop')
-    run('openbsd-rebuild', 'test', '--store-path', a)
+    run('nixos-rebuild', 'test', '--store-path', a)
     run('/etc/rc.d/syslogd', 'check', success=False)
     rows = subprocess.check_output(['ps', '-ax', '-o', 'comm='], text=True).split()
     assert 'syslogd' not in rows and 'syslogd-parent' not in rows
     run('/etc/rc.d/syslogd', 'start')
     check_generation('a')
-    run('openbsd-rebuild', 'switch', '--store-path', b)
+    run('nixos-rebuild', 'switch', '--store-path', b)
     check_generation('b')
-    run('openbsd-rebuild', 'switch', '--rollback')
+    run('nixos-rebuild', 'switch', '--rollback')
     assert current.resolve() == a and profile.resolve() == a
     check_generation('a')
     assert process('cron') == cron

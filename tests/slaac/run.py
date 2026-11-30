@@ -51,7 +51,7 @@ def main():
 /etc/rc.d/resolvd check
 ifconfig vio0 | grep AUTOCONF6
 dhcpleasectl -l vio0 | grep 'inet 10[.]0[.]2[.]15 '
-{shlex.quote(str(fixtures / role))}/bin/switch-to-configuration boot
+nixos-rebuild boot --store-path {shlex.quote(str(fixtures / role))}
 ''')
     ports = []
     for _ in range(2):
@@ -164,11 +164,11 @@ slaacctl send solicitation vio1
 ''')
                 check_client(client, '2001:db8:200', '54')
                 results['serviceLifecycle'] = 'passed'
-                run(client, f'{shlex.quote(str(fixtures / "no-temporary"))}/bin/switch-to-configuration boot')
+                run(client, f'nixos-rebuild boot --store-path {shlex.quote(str(fixtures / "no-temporary"))}')
             with Guest(args.launcher, states['client'], work / 'no-temporary.log', extra_args=network('client')) as client:
                 check_client(client, '2001:db8:200', '54', temporary=False)
                 results['rebootAndTemporaryAddressesDisabled'] = 'passed'
-                run(client, f'{shlex.quote(str(fixtures / "explicit-static"))}/bin/switch-to-configuration boot')
+                run(client, f'nixos-rebuild boot --store-path {shlex.quote(str(fixtures / "explicit-static"))}')
             with Guest(args.launcher, states['client'], work / 'explicit-static.log', extra_args=network('client')) as client:
                 run(client, '''
 ifconfig vio2 | grep AUTOCONF6
