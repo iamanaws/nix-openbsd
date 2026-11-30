@@ -165,8 +165,11 @@ files under `/etc` take effect during activation.
 | Doas | Checks rules with `doas -C` and updates the privileged wrappers. |
 | Other rc services | Restarts a running daemon when its command, flags or configuration changes. Reruns changed one-shot services. |
 
-Changes to the kernel, init, boot console and automatic mounts require
-selecting the generation with `nixos-rebuild boot` and rebooting.
+`switch` applies service changes immediately. A new kernel, init, boot console
+or automatic mount configuration takes effect when you reboot. For changes
+that cannot be applied safely to the running system, such as raising
+`kern.securelevel`, `switch` stops before activation or a boot entry update.
+Use `nixos-rebuild boot` with the same configuration, then reboot.
 
 Log files and [service directories](services.md#service-directories) are prepared
 at boot and activation without truncating existing contents.

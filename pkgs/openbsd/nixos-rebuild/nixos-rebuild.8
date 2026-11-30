@@ -32,10 +32,16 @@ The operation determines when the configuration takes effect:
 .It Cm switch
 Activate the new configuration, update affected services and make it the
 default for subsequent boots.
+A new kernel, init, boot console or automatic mount configuration takes
+effect at the next boot.
+If live activation is blocked, the command reports the reason and exits
+before updating the boot entry.
+Use
+.Cm boot
+to select the built system, then reboot.
 .It Cm boot
 Make the new configuration the boot default.
 It takes effect at the next reboot.
-Use this for changes to the kernel or filesystems.
 .It Cm test
 Activate the new configuration for the current boot.
 The next reboot uses the existing boot default.

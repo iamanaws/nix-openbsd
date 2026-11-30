@@ -54,10 +54,6 @@ the installed system.
 Keep local NixBSD adapters until FreeBSD evaluation and OpenBSD runtime checks
 pass with their replacements.
 
-The [local generation manager](../modules/system/generations.nix) handles supported
-live changes. The inherited `system.switch.enable` stays disabled until OpenBSD
-service ordering and checks have separate validation.
-
 ## Physical hardware
 
 Verify networking, persistence, generation updates and rollback on hardware.

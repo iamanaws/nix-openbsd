@@ -95,7 +95,14 @@ let
       );
       boot = {
         console = config.boot.loader.stand-openbsd.console;
-        fileSystems = lib.mapAttrs (_: fs: { inherit (fs) device fsType options; }) config.fileSystems;
+        fileSystems = lib.listToAttrs (
+          map (
+            fs:
+            lib.nameValuePair fs.mountPoint (
+              { inherit (fs) device fsType options; } // lib.optionalAttrs (!fs.writable) { writable = false; }
+            )
+          ) config.system.build.fileSystems
+        );
         rc = builtins.removeAttrs config.openbsd.rc.conf (
           lib.concatMap (s: [ "${s.name}_flags" ] ++ builtins.attrNames (rcSettings s.name)) (
             builtins.attrValues services
@@ -112,6 +119,8 @@ in
     system.systemBuilderCommands = ''
       mkdir -p $out/bin
       ln -s ${metadata} $out/openbsd-system.json
+    ''
+    + lib.optionalString config.system.switch.enable ''
       ln -s ${config.system.build.nixos-rebuild.switchToConfiguration} $out/bin/switch-to-configuration
     '';
     # A failed live activation must return to the manager, not open an interactive shell.

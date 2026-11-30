@@ -80,6 +80,9 @@ case "$action" in
         fi
         ;;
 esac
+if [[ "$action" != build-image && "$mode" != --rollback && "$mode" != --store-path ]]; then
+    echo "building the system configuration..." >&2
+fi
 if test "$mode" = --rollback; then
     nix-env --profile "$profile" --rollback
     target=$(readlink -f "$profile")
@@ -98,7 +101,12 @@ else
     nix-build "$system_expression" --out-link "$link" "${args[@]}" --argstr configuration "$(realpath -- "$configuration")" >/dev/null
     target=$(readlink -f "$link")
 fi
-if [[ "$action" = build || "$action" = build-image ]]; then
+if [[ "$action" = build-image ]]; then
+    echo "$target"
+    exit 0
+fi
+if test "$action" = build; then
+    printf 'Done. The new configuration is ' >&2
     echo "$target"
     exit 0
 fi
@@ -117,4 +125,6 @@ if [[ "$action" = boot || "$action" = switch ]] && test "$mode" != --rollback; t
     fi
     nix-env --profile "$profile" --set "$target"
 fi
-exec "$target/bin/switch-to-configuration" "$action"
+"$target/bin/switch-to-configuration" "$action"
+printf 'Done. The new configuration is ' >&2
+echo "$target"

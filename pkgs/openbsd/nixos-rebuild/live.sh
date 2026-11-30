@@ -23,12 +23,24 @@ live_prepare() {
     jq -e -s 'all(.[]; .version == 1 and (.services | type) == "object" and (.etc | type) == "object")' "$old_meta" "$new_meta" >/dev/null ||
         die "incompatible system metadata"
 
-    test "$(readlink -f "$old/kernel")" = "$(readlink -f "$target/kernel")" || die "kernel changes require boot and reboot"
-    test "$(readlink -f "$old/init")" = "$(readlink -f "$target/init")" || die "init changes require boot and reboot"
-    # Older generations did not record the default serial console.
-    jq -e -s 'map(.boot.console //= "com0" | del(.boot.rc.pf)) |
-      .[0].version == 1 and .[1].version == 1 and .[0].boot == .[1].boot' "$old_meta" "$new_meta" >/dev/null ||
-        die "boot or network settings changed; use boot and reboot"
+    local part
+    reboot_changes=$(jq -rs '
+      def mounts: .boot.fileSystems // {} | with_entries(select(.key == "/" or
+        ((.value.options // []) | index("noauto") == null)));
+      def bootrc: .boot.rc // {} | del(.rc_info, .rc_startmsgs, .pf);
+      .[0] as $a | .[1] as $b | [
+        if ($a.boot.console // "com0") != ($b.boot.console // "com0") then "boot console" else empty end,
+        if ($a | mounts) != ($b | mounts) then "filesystems" else empty end,
+        if ($a | bootrc) != ($b | bootrc) then "boot-time rc settings" else empty end
+      ] | join(", ")' "$booted/openbsd-system.json" "$new_meta")
+    for part in kernel init; do
+        if test "$(readlink -f "$booted/$part")" != "$(readlink -f "$target/$part")"; then
+            reboot_changes=${reboot_changes:+$reboot_changes, }$part
+        fi
+    done
+    if test "$action" != switch && test -n "$reboot_changes"; then
+        echo "changes that take effect on boot: $reboot_changes" >&2
+    fi
 
     export target
     local plan name operation oneshot

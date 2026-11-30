@@ -296,7 +296,21 @@ new_daemon=$(daemon_pid)
 test "$new_daemon" != "$old_daemon"
 test "$(readlink -f /run/current-system)" = {b}
 test "$(readlink -f /nix/var/nix/profiles/system)" = {b}
+probe_pid() {{
+    ps -axww -o pid=,args= | awk '$2 ~ "[/]bin[/]sleep$" && $3 == 12345 {{ print $1; n++ }} END {{ if (n != 1) exit 1 }}'
+}}
+probe_before=$(probe_pid)
+$rebuild switch --store-path {fixtures}/pending-kernel > /tmp/pending-switch 2>&1
+grep -F 'warning: reboot required (kernel)' /tmp/pending-switch
+test "$(cat /etc/generation_probe/settings)" = updated
+test "$(probe_pid)" != "$probe_before"
+test "$(readlink -f /run/booted-system)" = {a}
+test "$(readlink -f /run/current-system)" = "$(readlink -f {fixtures}/pending-kernel)"
+grep -Fx "set image $(readlink -f {fixtures}/pending-kernel)/kernel" /boot/nixos/default.conf
 $rebuild switch --rollback
+test "$(readlink -f /run/current-system)" = {b}
+# Select A explicitly so the later boot rollback has A as its preceding generation.
+$rebuild switch --store-path {a}
 test "$(daemon_pid)" != "$new_daemon"
 NIX_REMOTE=daemon nix-store --check-validity {a}
 test "$(hostname)" = "$initial_hostname"

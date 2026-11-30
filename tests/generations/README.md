@@ -13,7 +13,7 @@ See [runner options](../../docs/testing.md) for resources, prepared VMs and logs
 
 | Suite | Checks |
 | --- | --- |
-| `generations` | Packages, HTTP, daemon addition/removal, invalid configurations and activation/startup recovery. SSH checks an established session, key-only login and password login after rollback. Directories check ownership, permissions, drift repair and retained contents. Cron checks SQLite jobs as locked accounts, reload recovery and no repeated `@reboot` jobs. NTP uses loopback peers. Network fixtures switch routing daemons, PF rules and IPsec flows on an isolated interface. |
+| `generations` | Packages, HTTP, daemon addition/removal, live service updates with a pending kernel change, invalid configurations and activation/startup recovery. SSH checks an established session, key-only login and password login after rollback. Directories check ownership, permissions, drift repair and retained contents. Cron checks SQLite jobs as locked accounts, reload recovery and no repeated `@reboot` jobs. NTP uses loopback peers. Network fixtures switch routing daemons, PF rules and IPsec flows on an isolated interface. |
 | `cron-fallback` | Generation fixtures with `withCronctl = false`. Checks automatic minute-based reload; omits parser checks and injected reload failures. |
 | `dns` | Local DNS lookups, resolver updates, blocklists, cache preservation and failed-update recovery. |
 | `logging` | Delivery, rotation, file creation, stopped services and persistent history. Rotation-only changes preserve syslogd/cron. Equal-size syslog configs with fixed timestamps still trigger restart. |

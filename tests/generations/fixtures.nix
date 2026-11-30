@@ -81,6 +81,7 @@ let
       ];
     };
   };
+  generationB = [ changed { services.cron.systemCronJobs = [ "* * * * * daemon ${job "b"}" ]; } ];
   systems = {
     a = system [
       ({ lib, ... }: {
@@ -88,10 +89,17 @@ let
         services.ntpd.config = lib.mkForce "server 127.0.0.2\n";
       })
     ];
-    b = system [
-      changed
-      { services.cron.systemCronJobs = [ "* * * * * daemon ${job "b"}" ]; }
-    ];
+    b = system generationB;
+    pending-kernel = system (generationB ++ [
+      ({ lib, ... }: {
+        environment.etc."generation_probe/settings".text = "updated";
+        # A distinct bootable kernel path without rebuilding the kernel.
+        system.systemBuilderCommands = lib.mkAfter ''
+          cp -L "$out/kernel" "$out/test-kernel"
+          mv -T "$out/test-kernel" "$out/kernel"
+        '';
+      })
+    ]);
     routing = system [ ./routing.nix ];
     dhcpcd = system [ { networking.dhcpcd.enable = true; } ];
     flows = system [

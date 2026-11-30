@@ -72,7 +72,6 @@ if test "$action" = test; then
     live_prepare
     live_apply
     live_done=true
-    echo "Activated for this boot; the boot default is unchanged."
     exit 0
 fi
 
@@ -122,9 +121,6 @@ mv -T "$temporary" "$boot/default.conf"
 live_done=true
 ln -sfn "$target" /nix/var/nix/gcroots/boot-default
 sync
-echo "Next boot: $target"
-if test "$action" = switch; then
-    echo "Activated and selected for the next boot."
-else
-    echo "The running system is unchanged. Reboot to use the selected generation."
+if test "$action" = switch && test -n "$reboot_changes"; then
+    echo "warning: reboot required ($reboot_changes)" >&2
 fi

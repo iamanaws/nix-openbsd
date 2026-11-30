@@ -82,7 +82,7 @@ let
   interfaceDHCP = noDHCP.extendModules {
     modules = [ { networking.interfaces.vio0.useDHCP = true; } ];
   };
-  enabledSwitch = base.extendModules { modules = [ { system.switch.enable = true; } ]; };
+  imageOnly = native.extendModules { modules = [ { system.switch.enable = false; } ]; };
   liveServices = (flake.nixosConfigurations.openbsd-native.extendModules {
     modules = [ {
       openbsd.system.services.sshd.reload = false;
@@ -105,9 +105,9 @@ assert lib.versions.major flake.legacyPackages.x86_64-openbsd.stdenv.cc.version 
 assert base.config.openbsd.rc.conf.pf == false;
 assert base.config.system.switch.enable == false;
 assert base.config.virtualisation.vmVariant.fileSystems."/".noCheck;
-assert lib.any (
-  a: !a.assertion && lib.hasPrefix "OpenBSD live switching" a.message
-) enabledSwitch.config.assertions;
+assert native.config.system.switch.enable;
+assert lib.hasInfix "$out/bin/switch-to-configuration" native.config.system.systemBuilderCommands;
+assert !lib.hasInfix "$out/bin/switch-to-configuration" imageOnly.config.system.systemBuilderCommands;
 assert base.config.openbsd.rc.services ? dhcpleased;
 assert !(base.config.openbsd.rc.services ? dhcpcd);
 assert legacy.config.openbsd.rc.services.dhcpcd.shellVariables.pexp == "dhcpcd: \\[manager\\].*";

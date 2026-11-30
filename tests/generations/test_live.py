@@ -176,15 +176,6 @@ test ! -f {system}/fail-activate
         self.assertIn('a stop', self.events.read_text())
         self.assertFalse(self.running.exists())
 
-    def test_console_change_requires_reboot(self):
-        meta = self.b / 'openbsd-system.json'
-        content = json.loads(meta.read_text())
-        content['boot']['console'] = 'pc0'
-        meta.write_text(json.dumps(content))
-        self.run_rebuild('switch', '--store-path', self.b, success=False)
-        self.assertEqual(self.events.read_text(), '')
-        self.assertEqual(self.profile.resolve(), self.b)
-
     def test_rejected_sysctl_with_zero_exit_status_recovers(self):
         (self.b / 'etc/sysctl.conf').write_text('net.test=9\n')
         self.executable('sysctl', """if [ "$1" = -n ]; then echo 0; else echo 'sysctl: invalid value' >&2; fi""")
@@ -192,6 +183,37 @@ test ! -f {system}/fail-activate
         self.assertIn('invalid value', result.stderr)
         self.assertTrue(self.running.exists())
         self.assertEqual((self.root / 'run/current-system').resolve(), self.a)
+
+    def test_manual_mount_entry_can_change_live(self):
+        meta = self.b / 'openbsd-system.json'
+        content = json.loads(meta.read_text())
+        content['boot']['fileSystems'] = {'/archive': {'options': ['noauto'], 'device': '/dev/sd2a'}}
+        meta.write_text(json.dumps(content))
+        self.run_rebuild('test', '--store-path', self.b)
+        self.assertEqual((self.root / 'run/current-system').resolve(), self.b)
+
+    def test_switch_applies_services_and_defers_boot_changes(self):
+        (self.b / 'kernel').unlink()
+        (self.b / 'kernel').touch()
+        (self.b / 'init').unlink()
+        (self.b / 'init').touch()
+        meta = self.b / 'openbsd-system.json'
+        content = json.loads(meta.read_text())
+        content['boot'] = {'console': 'pc0', 'fileSystems': {'/': {'options': [], 'writable': False}}}
+        meta.write_text(json.dumps(content))
+        result = self.run_rebuild('switch', '--store-path', self.b)
+        self.assertEqual(result.stdout.splitlines(), [str(self.b)])
+        self.assertIn('activating the configuration...', result.stderr)
+        self.assertIn('Done. The new configuration is ', result.stderr)
+        for name in ['kernel', 'init', 'boot console', 'filesystems']:
+            self.assertIn(name, result.stderr)
+        self.assertIn('b start', self.events.read_text())
+        self.assertEqual((self.root / 'run/current-system').resolve(), self.b)
+        self.assertEqual((self.root / 'run/booted-system').resolve(), self.a)
+        self.assertIn(str(self.b / 'kernel'), self.default.read_text())
+        self.assertIn('set tty pc0', self.default.read_text())
+        self.assertIn('kernel', self.run_rebuild('dry-activate', '--store-path', self.b).stderr)
+        self.assertNotIn('boot console', self.run_rebuild('dry-activate', '--store-path', self.a).stderr)
 
     def test_blocked_switch_requires_explicit_boot(self):
         (self.b / 'etc/sysctl.conf').write_text('kern.securelevel=2\n')

@@ -96,7 +96,6 @@ in
     virtualisation.vmVariant.virtualisation.fileSystems."/".noCheck = true;
     # Without a ruleset, rc leaves its temporary outbound block rules active.
     openbsd.rc.conf.pf = lib.mkDefault false;
-    system.switch.enable = lib.mkDefault false;
     # The base configuration forces serial-only logins. Restore the standard
     # amd64 terminals when the boot console is the keyboard and display.
     environment.etc.ttys.text = lib.mkIf (config.boot.loader.stand-openbsd.console == "pc0") (
@@ -154,12 +153,6 @@ in
           config.environment.etc."rc".text
       )
     );
-    assertions = [
-      {
-        assertion = !config.system.switch.enable;
-        message = "OpenBSD live switching is not supported; set system.switch.enable = false.";
-      }
-    ];
     openbsd.rc.services = lib.mkMerge [
       {
         # Publish the wrapper directory only after all permissions have been set.
