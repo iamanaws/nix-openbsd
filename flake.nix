@@ -326,6 +326,7 @@
           ++ modules;
         };
       lib.mkNativeImages = mkNativeImages;
+      nixosModules.minimal = ./modules/profiles/minimal.nix;
       templates.native-system = {
         path = ./templates/native-system;
         description = "A native OpenBSD configuration with raw and QCOW2 image exports";

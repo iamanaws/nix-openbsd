@@ -28,6 +28,22 @@ nix build .#nixosConfigurations.my-openbsd.config.system.build.toplevel -o resul
 shutdown -r now
 ```
 
+## Package profiles
+
+Native systems include `rcctl` for service management. The default profile also
+provides `netstat`, `ping`, `route` and `traceroute`. To omit those four tools
+from the system path, set `environment.defaultPackages` in `configuration.nix`.
+
+```nix
+{
+  environment.defaultPackages = [ ];
+}
+```
+
+The [minimal profile](../modules/profiles/minimal.nix) sets this option for you.
+You can import it by path or use the flake export `nix-openbsd.nixosModules.minimal`.
+Both profiles include packages you add to `environment.systemPackages`.
+
 ## Build images
 
 The template exports `native-system-image` (QCOW2) and `native-raw-image`

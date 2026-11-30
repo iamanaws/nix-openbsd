@@ -76,6 +76,7 @@ in
     );
   };
   config = lib.mkIf pkgs.stdenv.hostPlatform.isOpenBSD {
+    environment.systemPackages = [ pkgs.openbsd.rcctl ];
     # pwd_mkdb validates root's shell before the rest of /etc is activated.
     system.activationScripts.users.text = lib.mkBefore ''
       if [ "''${NIXOS_ACTION:-}" != dry-activate ]; then

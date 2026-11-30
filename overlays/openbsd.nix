@@ -73,10 +73,8 @@ final: prev:
       pkg_info = openbsdFinal.callPackage ../pkgs/openbsd/pkg_info.nix { };
       ping = openbsdFinal.callPackage ../pkgs/openbsd/ping.nix { };
       rad = openbsdFinal.callPackage ../pkgs/openbsd/rad.nix { };
-      rcctl = openbsdFinal.callPackage ../pkgs/openbsd/rcctl.nix { };
       relayctl = openbsdFinal.callPackage ../pkgs/openbsd/relayctl.nix { };
       relayd = openbsdFinal.callPackage ../pkgs/openbsd/relayd.nix { };
-      resolvd = openbsdFinal.callPackage ../pkgs/openbsd/resolvd.nix { };
       ripctl = openbsdFinal.callPackage ../pkgs/openbsd/ripctl.nix { };
       ripd = openbsdFinal.callPackage ../pkgs/openbsd/ripd.nix { };
       sa = openbsdFinal.callPackage ../pkgs/openbsd/sa.nix { };

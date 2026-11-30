@@ -40,7 +40,17 @@
     ];
     fallback = true;
   };
-  environment.systemPackages = [ pkgs.openbsd.netstat ];
+  environment.defaultPackages = lib.mkOptionDefault (
+    map lib.lowPrio (
+      with pkgs.openbsd;
+      [
+        netstat
+        ping
+        route
+        traceroute
+      ]
+    )
+  );
   fonts.fontconfig.enable = false;
   services.tempfiles.directories = {
     "/var/authpf".mode = "0700";

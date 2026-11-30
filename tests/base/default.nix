@@ -6,6 +6,22 @@ let
   flake = builtins.getFlake flakeRef;
   inherit (flake.inputs.nixbsd.inputs.nixpkgs) lib;
   base = flake.nixosConfigurations.openbsd-base;
+  native = flake.lib.mkNativeSystem { modules = [ ]; };
+  minimal = native.extendModules { modules = [ flake.nixosModules.minimal ]; };
+  minimalWithPing = minimal.extendModules {
+    modules = [ ({ pkgs, ... }: { environment.defaultPackages = [ pkgs.openbsd.ping ]; }) ];
+  };
+  hasTool =
+    system: name:
+    builtins.elem (toString system.pkgs.openbsd.${name}) (
+      map toString system.config.environment.systemPackages
+    );
+  diagnostics = [
+    "netstat"
+    "ping"
+    "route"
+    "traceroute"
+  ];
   network = base.extendModules {
     modules = [
       {
@@ -68,6 +84,10 @@ let
   };
   enabledSwitch = base.extendModules { modules = [ { system.switch.enable = true; } ]; };
 in
+assert hasTool base "rcctl";
+assert hasTool native "rcctl" && lib.all (hasTool native) diagnostics;
+assert hasTool minimal "rcctl" && !lib.any (hasTool minimal) diagnostics;
+assert hasTool minimalWithPing "ping" && !(hasTool minimalWithPing "traceroute");
 assert lib.versions.major base.pkgs.openbsd.sys.stdenv.cc.version == "22";
 assert lib.versions.major base.pkgs.stdenv.cc.version == "21";
 assert lib.versions.major flake.legacyPackages.x86_64-openbsd.openbsd.sys.stdenv.cc.version == "22";

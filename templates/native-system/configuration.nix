@@ -13,9 +13,6 @@
   ++ (with pkgs.openbsd; [
     hexdump
     kbd
-    ping
-    route
-    traceroute
     whereis
   ]);
 
