@@ -1,5 +1,6 @@
 {
   config,
+  checkConfig,
   lib,
   pkgs,
   ...
@@ -11,7 +12,6 @@ let
   snmpd = "${cfg.package}/bin/snmpd";
 in
 {
-  imports = [ ../system/tempfiles.nix ];
   options.services.snmpd = {
     enable = lib.mkEnableOption "OpenBSD snmpd";
 
@@ -64,6 +64,11 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    openbsd.system.services.snmpd.check = lib.mkDefault (checkConfig {
+      command = config.init.services.snmpd.startCommand;
+      file = "snmpd.conf";
+      private = true;
+    });
     environment.etc."snmpd.conf" = {
       text = cfg.config;
       mode = "0600";
@@ -92,6 +97,9 @@ in
       "/var/run" = { };
       "/var/agentx".group = "_agentx";
     };
+
+    # snmpd ignores SIGHUP.
+    openbsd.rc.services.snmpd.shellVariables.rc_reload = lib.mkDefault false;
 
     init.services.snmpd = {
       description = "OpenBSD SNMP daemon";

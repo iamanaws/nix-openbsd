@@ -1,5 +1,6 @@
 {
   config,
+  checkConfig,
   lib,
   pkgs,
   ...
@@ -11,7 +12,6 @@ let
   iked = "${cfg.package}/bin/iked";
 in
 {
-  imports = [ ../system/tempfiles.nix ];
   options.services.iked = {
     enable = lib.mkEnableOption "OpenBSD iked";
 
@@ -37,6 +37,11 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    openbsd.system.services.iked.check = lib.mkDefault (checkConfig {
+      command = config.init.services.iked.startCommand;
+      file = "iked.conf";
+      private = true;
+    });
     environment.etc."iked.conf" = {
       text = cfg.config;
       # iked refuses configuration files readable by other users.

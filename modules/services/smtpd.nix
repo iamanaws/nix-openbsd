@@ -11,7 +11,6 @@ let
   aliases = pkgs.writeText "smtpd-aliases" cfg.aliases;
 in
 {
-  imports = [ ../system/tempfiles.nix ];
   options.services.smtpd = {
     enable = lib.mkEnableOption "OpenBSD local mail delivery";
     package = lib.mkPackageOption pkgs [ "openbsd" "smtpd" ] { };
@@ -43,6 +42,13 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    openbsd.system.services.smtpd = {
+      files = lib.mkDefault [
+        "mail/smtpd.conf"
+        "mail/aliases"
+      ];
+      check = lib.mkDefault ''${smtpd} -n -f "$target/etc/mail/smtpd.conf"'';
+    };
     environment.etc."mail/smtpd.conf".text = cfg.config;
     environment.etc."mail/aliases".source = aliases;
     environment.systemPackages = [ cfg.package ];

@@ -156,6 +156,7 @@ test "$(readlink -f /nix/var/nix/profiles/system)" = {a}''',
         fixtures = shlex.quote(str(args.live_fixtures))
         shutil.copyfile(Path(__file__).with_name('cron-check.sh'), payload / 'cron-check.sh')
         shutil.copyfile(Path(__file__).with_name('ntpd-check.sh'), payload / 'ntpd-check.sh')
+        shutil.copyfile(Path(__file__).with_name('ssh-check.sh'), payload / 'ssh-check.sh')
         ntpd_check = f'''{fetch} {url}/ntpd-check.sh -o /tmp/ntpd-check.sh
 source /tmp/ntpd-check.sh'''
         metadata = json.loads((Path(args.system_a) / 'openbsd-system.json').read_text())
@@ -175,6 +176,9 @@ test "$(cat /var/lib/cron-test/boots)" = "$cron_boots"
 set -E
 trap 'status=$?; trap - ERR; tail -n 20 /var/cron/log >&2 || true; ls -ld /var/lib/cron-test >&2 || true; exit "$status"' ERR
 rebuild={a}/sw/bin/nixos-rebuild
+{fetch} {url}/ssh-check.sh -o /tmp/ssh-check.sh
+source /tmp/ssh-check.sh
+ssh_setup
 ssh_process() {{ ps -ax -o pid=,comm= | awk '$2 == "sshd" {{ print $1 }}'; }}
 ssh_pid=$(ssh_process)
 test -n "$ssh_pid"
@@ -229,7 +233,7 @@ test "$(readlink -f /run/current-system)" = {a}
 directory_check "700:$daemon_owner"
 test ! -e "$directory/new"
 test "$(ntpd_process)" = "$ntpd_pid"
-for failure in invalid invalid-ntpd {'invalid-cron' if with_cronctl else ''} failed-start failed-ntpd-start failed-activation failed-directories; do
+for failure in invalid invalid-sshd invalid-ntpd {'invalid-cron' if with_cronctl else ''} failed-start failed-ntpd-start failed-activation failed-directories; do
     ntpd_pid=$(ntpd_process)
     if $rebuild switch --store-path {fixtures}/$failure; then echo "Unexpected success: $failure"; exit 1; fi
     test "$(readlink -f /run/current-system)" = {a}
@@ -273,15 +277,29 @@ ntpd_check 127.0.0.2
 directory_check "700:$daemon_owner"
 test -d "$directory/new"
 if {b}/etc/rc.d/generation_probe check; then echo 'Removed daemon still running'; exit 1; fi
+daemon_pid() {{
+    ps -axww -o pid=,ppid=,args= | awk '$2 == 1 && $3 ~ "[/]bin[/]nix-daemon$" {{ print $1; n++ }} END {{ if (n != 1) exit 1 }}'
+}}
+old_daemon=$(daemon_pid)
 $rebuild switch --store-path {b}
+ssh_check_key_only
+grep -Fx 'generation B' /etc/generation-test
+/etc/rc.d/sensorsd check
+NIX_REMOTE=daemon nix-store --check-validity {b}
+new_daemon=$(daemon_pid)
+test "$new_daemon" != "$old_daemon"
 test "$(readlink -f /run/current-system)" = {b}
 test "$(readlink -f /nix/var/nix/profiles/system)" = {b}
 $rebuild switch --rollback
+test "$(daemon_pid)" != "$new_daemon"
+NIX_REMOTE=daemon nix-store --check-validity {a}
+test ! -e /etc/generation-test
 ntpd_check 127.0.0.2
 directory_check "700:$daemon_owner"
 test "$(readlink -f /run/current-system)" = {a}
 test "$(readlink -f /nix/var/nix/profiles/system)" = {a}
 test "$(ssh_process)" = "$ssh_pid"
+ssh_check_rollback
 sqlite3 /var/lib/cron-test/jobs.db "delete from runs where generation = 'a';"
 cron_wait a
 test "$(sqlite3 /var/lib/cron-test/jobs.db \"select count(*) from runs where generation = 'b';\")" -gt 0

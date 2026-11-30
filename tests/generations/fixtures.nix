@@ -50,6 +50,13 @@ let
     );
   };
   changed = { lib, pkgs, ... }: {
+    environment.etc."generation-test".text = "generation B\n";
+    nix.settings.connect-timeout = 17;
+    services.sensorsd.config = lib.mkAfter "\n# generation B";
+    services.openssh.settings = {
+      PasswordAuthentication = false;
+      KbdInteractiveAuthentication = false;
+    };
     services.ntpd.config = lib.mkForce "server 127.0.0.3\n";
     services.tempfiles.directories = {
       "/var/lib/directory-test" = {
@@ -70,7 +77,6 @@ let
         "12345"
       ];
     };
-    openbsd.system.services.generation_probe = { };
   };
   systems = {
     a = system [
@@ -92,6 +98,13 @@ let
     invalid-ntpd = system [
       ({ lib, ... }: {
         services.ntpd.config = lib.mkForce "this is not an ntpd configuration";
+      })
+    ];
+    invalid-sshd = system [
+      ({ lib, pkgs, ... }: {
+        environment.etc."ssh/sshd_config".source = lib.mkForce (
+          pkgs.writeText "invalid-sshd_config" "InvalidSSHSetting yes\n"
+        );
       })
     ];
     invalid = system [

@@ -17,14 +17,13 @@ and the reference disk layout and root/bestie accounts. It omits the web demo.
 Keep `flake.lock`. Run `nix flake update nix-openbsd` to update the project input.
 In a Git checkout, add new configuration files before building.
 
-Inside OpenBSD, select the configuration for the next boot:
+Apply the configuration on OpenBSD:
 
 ```sh
-doas nixos-rebuild boot --flake .#my-openbsd
-doas shutdown -r now
+doas nixos-rebuild switch --flake .#my-openbsd
 ```
 
-With `/etc/nixos/configuration.nix`, run `doas nixos-rebuild boot`.
+With `/etc/nixos/configuration.nix`, run `doas nixos-rebuild switch`.
 
 ## Package profiles
 
@@ -122,9 +121,6 @@ in [`/etc/ttys`](https://man.openbsd.org/OpenBSD-8.0/ttys.5). Use `"com0"` for
 serial boot output and login. Console changes require a reboot. Boot selection
 and rollback use each generation's console setting.
 
-Set `console.keyMap` to apply a [`kbd(8)` encoding](https://man.openbsd.org/OpenBSD-8.0/kbd.8)
-at boot.
-
 ## Update
 
 After the first boot, run from your configuration directory:
@@ -142,29 +138,36 @@ nixos-rebuild switch --flake .#my-openbsd
 
 | Action | Effect |
 | --- | --- |
-| `build` | Build into `result-system` without activation. |
-| `dry-activate` | Check and preview changes. |
-| `test` | Apply for the current boot. |
-| `switch` | Apply now and select for future boots. |
-| `boot` | Select for the next boot without changing the running system. |
+| `build` | Builds into `result-system` without activation. |
+| `dry-activate` | Checks and previews changes. |
+| `test` | Applies for the current boot. |
+| `switch` | Applies live changes and selects the generation for the next boot. |
+| `boot` | Selects for the next boot without changing the running system. |
 
 Activation requires root. Use `--store-path PATH` for an existing build.
-To update the reference demo, build `.#native-system` in the project checkout,
-then run `./result/sw/bin/nixos-rebuild boot --store-path ./result` and reboot.
+For the reference demo, `nix build .#native-system` in the project checkout
+produces a generation at `./result`.
 
-| Change | Live behavior |
+A service change takes effect with `nixos-rebuild switch`. The switcher starts
+new services, stops removed services and applies changes in rc.d order.
+It leaves manually stopped daemons stopped. Changes to packages and ordinary
+files under `/etc` take effect during activation.
+
+| Change | What `switch` does |
 | --- | --- |
-| Packages, httpd, relayd | Supported. |
-| `resolvd`, `unwind` | resolvd watches atomic file updates without a syntax checker; unwind validates before reload. |
-| NTP | Validate before restart. |
-| Cron | Validate and reload without restarting or rerunning `@reboot` jobs. |
-| Syslog | Restart; syslogd has no configuration-check mode. |
-| Log rotation | Check with `newsyslog -n`; keep syslogd and cron running. |
-| Local mail | Validate configuration and restart smtpd. |
-| Doas rules | Validate before activation. Wrapper changes require reboot. |
-| Kernel, filesystems, networking, privileged wrappers, other services | Use `boot` and reboot. |
+| SSH configuration | Checks the new file with `sshd -t` and reloads the listener. Existing sessions stay connected. |
+| Cron and maintenance jobs | Checks the schedules when `cronctl` is available and reloads cron. Existing `@reboot` jobs run only at boot. |
+| `ntpd`, `httpd`, `relayd` and `smtpd` | Checks the new configuration before restarting the daemon. |
+| nginx | Checks the configuration with `nginx -t`, then reloads when `services.nginx.enableReload` is enabled or restarts otherwise. |
+| DNS | Updates resolvd’s input file. Checks the unwind configuration before reloading it. |
+| Logging and rotation | Restarts syslogd when its configuration changes. Checks rotation rules with `newsyslog -n` while syslogd keeps running. |
+| Doas | Checks rules with `doas -C` and updates the privileged wrappers. |
+| Other rc services | Restarts a running daemon when its command, flags or configuration changes. Reruns changed one-shot services. |
 
-Other services can declare [live handlers](../modules/README.md#live-service-handlers).
+Changes to the kernel, init, boot console and automatic mounts require
+selecting the generation with `nixos-rebuild boot` and rebooting.
+Use the same procedure for interface, packet filter and sysctl changes.
+
 Log files and [service directories](services.md#service-directories) are prepared
 at boot and activation without truncating existing contents.
 

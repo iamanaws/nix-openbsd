@@ -37,6 +37,10 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    openbsd.system.services.resolvd = {
+      files = lib.mkDefault [ "resolv.conf.resolvd" ];
+      reload = lib.mkDefault true;
+    };
     environment.etc."resolv.conf.resolvd".text = cfg.config;
     environment.systemPackages = [ cfg.package ];
 

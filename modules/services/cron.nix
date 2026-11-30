@@ -10,7 +10,6 @@ let
   cron = "${cfg.package}/bin/cron";
 in
 {
-  imports = [ ../system/tempfiles.nix ];
   options.services.cron = {
     enable = lib.mkEnableOption "OpenBSD cron";
 
@@ -51,6 +50,31 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    openbsd.system.services.cron = {
+      files = lib.mkDefault [
+        "crontab"
+        "daily"
+        "weekly"
+        "monthly"
+        "daily.local"
+        "weekly.local"
+        "monthly.local"
+        "mail.rc"
+        "mtree/special"
+        "changelist"
+      ];
+      check = lib.mkDefault (
+        lib.optionalString (
+          cfg.controlPackage != null
+        ) "${cfg.controlPackage}/bin/cronctl check \"$target/etc/crontab\"\n"
+        + ''
+          for maintenance_file in daily weekly monthly daily.local weekly.local monthly.local; do
+            [ ! -e "$target/etc/$maintenance_file" ] || ${pkgs.oksh}/bin/oksh -n "$target/etc/$maintenance_file" || exit $?
+          done
+        ''
+      );
+      reload = lib.mkDefault true;
+    };
     # Cron rejects symlinks and compares mtimes, which are fixed in the store.
     environment.etc."crontab".mode = "0600";
     environment.etc."crontab".text = ''

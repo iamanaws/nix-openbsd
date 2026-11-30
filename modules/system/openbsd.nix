@@ -56,8 +56,10 @@ in
 {
   imports = [
     ./nix-build-users.nix
+    ./service-updates.nix
     ./tempfiles.nix
     ../services/dhcpleased.nix
+    ../services/resolvd.nix
     ../services/slaacd.nix
   ];
   options.console.keyMap = lib.mkOption {
@@ -141,9 +143,20 @@ in
         message = "OpenBSD live switching is not supported; set system.switch.enable = false.";
       }
     ];
-    # rc.subr must match the manager's changed title, not dhcpcd's original argv.
     openbsd.rc.services = lib.mkMerge [
+      {
+        # Publish the wrapper directory only after all permissions have been set.
+        suid-sgid-wrappers.hooks.rc_start = lib.mkForce ''
+          rc_exec "${pkgs.runtimeShell} -e $daemon"
+        '';
+      }
+      (lib.mkIf config.services.nginx.enable {
+        # nginx changes the master's process title after startup.
+        nginx.shellVariables.pexp =
+          "nginx: master process ${lib.escapeRegex "${config.services.nginx.package}/bin/nginx"}( .*)?";
+      })
       (lib.mkIf dhcp {
+        # dhcpcd changes the manager's process title after startup.
         dhcpcd.shellVariables.pexp = "dhcpcd: \\[manager\\].*";
       })
       (lib.mkIf (networkPostStart != null) {

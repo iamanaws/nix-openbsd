@@ -11,7 +11,6 @@ let
   newsyslog = "${cfg.package}/bin/newsyslog";
 in
 {
-  imports = [ ../system/tempfiles.nix ];
   options.services.newsyslog = {
     enable = lib.mkEnableOption "OpenBSD newsyslog log rotation";
 
@@ -45,6 +44,10 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    openbsd.system.services.newsyslog_check = {
+      files = lib.mkDefault [ "newsyslog.conf" ];
+      check = lib.mkDefault ''${newsyslog} -n -f "$target${configPath}"'';
+    };
     environment.etc."newsyslog.conf".text = cfg.config;
     environment.systemPackages = [
       cfg.package

@@ -11,7 +11,6 @@ let
   httpd = "${cfg.package}/bin/httpd";
 in
 {
-  imports = [ ../system/tempfiles.nix ];
   options.services.httpd = {
     enable = lib.mkEnableOption "OpenBSD httpd";
 
@@ -35,6 +34,7 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    openbsd.system.services.httpd.check = lib.mkDefault ''${httpd} -n -f "$target${configPath}"'';
     environment.etc."httpd.conf".text = cfg.config;
     environment.systemPackages = [ cfg.package ];
 

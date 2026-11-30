@@ -1,5 +1,6 @@
 {
   config,
+  checkConfig,
   lib,
   pkgs,
   ...
@@ -18,7 +19,6 @@ let
   ];
 in
 {
-  imports = [ ../system/tempfiles.nix ];
   options.services.dhcpd = {
     enable = lib.mkEnableOption "OpenBSD dhcpd";
 
@@ -43,6 +43,10 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    openbsd.system.services.dhcpd.check = lib.mkDefault (checkConfig {
+      command = config.init.services.dhcpd.startCommand;
+      file = "dhcpd.conf";
+    });
     environment.etc."dhcpd.conf".text = cfg.config;
     environment.systemPackages = [ cfg.package ];
 
@@ -59,6 +63,9 @@ in
       "/var/empty".mode = "0555";
       "/var/db" = { };
     };
+
+    # dhcpd reads its configuration only at startup.
+    openbsd.rc.services.dhcpd.shellVariables.rc_reload = lib.mkDefault false;
 
     init.services.dhcpd = {
       description = "OpenBSD DHCP daemon";

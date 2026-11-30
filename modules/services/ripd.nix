@@ -1,5 +1,6 @@
 {
   config,
+  checkConfig,
   lib,
   pkgs,
   ...
@@ -11,7 +12,6 @@ let
   ripd = "${cfg.package}/bin/ripd";
 in
 {
-  imports = [ ../system/tempfiles.nix ];
   options.services.ripd = {
     enable = lib.mkEnableOption "OpenBSD ripd";
 
@@ -37,6 +37,11 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    openbsd.system.services.ripd.check = lib.mkDefault (checkConfig {
+      command = config.init.services.ripd.startCommand;
+      file = "ripd.conf";
+      private = true;
+    });
     environment.etc."ripd.conf" = {
       text = cfg.config;
       mode = "0600";
@@ -59,6 +64,9 @@ in
       "/var/empty".mode = "0555";
       "/var/run" = { };
     };
+
+    # ripd accepts SIGHUP but does not reconfigure.
+    openbsd.rc.services.ripd.shellVariables.rc_reload = lib.mkDefault false;
 
     init.services.ripd = {
       description = "OpenBSD RIP daemon";

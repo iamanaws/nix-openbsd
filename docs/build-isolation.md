@@ -20,8 +20,7 @@ concurrent ordinary build. For example, after reserving IDs 201–204:
 }
 ```
 
-Apply Nix setting changes with `nixos-rebuild boot` followed by a reboot.
-Live switching rejects changes to `/etc/nix/nix.conf`.
+`nixos-rebuild switch` restarts the Nix daemon when its configuration changes.
 
 Nix requires root and dedicated build users, normally through the daemon.
 The OpenBSD module gives each build user a private primary group, retaining
@@ -210,7 +209,7 @@ cover operation with PF disabled and with unrelated firewall rules.
 Managed-daemon checks boot with sandboxing enabled and PF disabled. Fresh
 regular-user builds verify the policy after rc.d restart, live generation
 changes, failed activation, rollback and reboot. Untrusted clients cannot
-disable the sandbox; changing Nix configuration requires reboot.
+disable the sandbox.
 
 Local checks and isolation-fixture preparation also compile the patch's snapshot
 methods in a small C++ harness with adapters for Nix utilities. Nine probes cover

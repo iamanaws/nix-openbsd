@@ -11,7 +11,6 @@ let
   ntpd = "${cfg.package}/bin/ntpd";
 in
 {
-  imports = [ ../system/tempfiles.nix ];
   options.services.ntpd = {
     enable = lib.mkEnableOption "OpenBSD ntpd";
 
@@ -30,6 +29,7 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    openbsd.system.services.ntpd.check = lib.mkDefault ''${ntpd} -n -f "$target${configPath}"'';
     environment.etc."ntpd.conf".text = cfg.config;
     environment.etc."protocols".source = "${pkgs.iana-etc}/etc/protocols";
     environment.etc."services".source = "${pkgs.iana-etc}/etc/services";

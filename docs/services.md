@@ -43,8 +43,8 @@ authentication. Wheel members authenticate with their own password by default.
 }
 ```
 
-Rules validate at build and activation. Rule updates support live rollback;
-enabling or disabling the privileged wrapper requires reboot.
+The build and the switcher check the rules. Switching applies rule changes and
+installs or removes the privileged wrapper.
 Set `security.sudo.enable = false` to use only doas.
 
 ## Cron and logging
@@ -89,7 +89,6 @@ The default smtpd configuration references the generation's table.
 Custom `services.smtpd.config` rules must reference `/etc/mail/aliases` if they
 use declared aliases. Configuration and alias changes restart smtpd.
 Queues and mailboxes survive updates and rollback; delivered mail is not undone.
-Privileged wrapper changes require reboot.
 
 ## Scheduled maintenance
 

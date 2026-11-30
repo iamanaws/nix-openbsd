@@ -18,7 +18,6 @@ let
   };
 in
 {
-  imports = [ ../system/tempfiles.nix ];
   options.services.maintenance = {
     enable = lib.mkEnableOption "OpenBSD daily, weekly and monthly maintenance";
     package = lib.mkPackageOption pkgs [ "openbsd" "maintenance-scripts" ] { };

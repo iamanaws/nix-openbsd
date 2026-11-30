@@ -1,5 +1,6 @@
 {
   config,
+  checkConfig,
   lib,
   pkgs,
   ...
@@ -40,7 +41,15 @@ in
   };
 
   config = lib.mkIf cfg.enable {
-    environment.etc."ipsec.conf".text = cfg.config;
+    openbsd.system.services.ipsec.check = lib.mkDefault (checkConfig {
+      command = config.init.services.ipsec.startCommand;
+      file = "ipsec.conf";
+      private = true;
+    });
+    environment.etc."ipsec.conf" = {
+      text = cfg.config;
+      mode = "0600";
+    };
     environment.systemPackages = [ cfg.package ];
 
     init.services.ipsec = {

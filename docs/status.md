@@ -22,7 +22,7 @@ A cached test can reuse their outputs.
 | --- | --- |
 | Nix 2.35.2 | All 14 components rebuilt inside the sandbox on 2026-10-31. The self-hosted closure excludes the baseline components; native runtime, signed-cache, GC and local/user PTY checks passed. The compiler and kernel were reused. |
 | [Nix sandbox](build-isolation.md) | Rebuilt Nix passed all 38 isolation groups, including reboot recovery, on 2026-10-30. Self-hosted Nix passed all 37 runtime groups on 2026-10-31, covering filesystem/network isolation, compiler consumers, resource limits and lifecycle cleanup. |
-| Managed Nix daemon | Boot, rc.d restart, live switching, failed-activation recovery and rollback passed on 2026-10-31. Two fresh batches of all 11 package/workflow projects passed through the configured daemon with four concurrent builds. Cancellation/retry, detached-process and IPC cleanup, expected failures, restart and reboot recovery also passed, with no new cleanup leftovers at 14 checkpoints. Live Nix configuration changes were rejected before activation. |
+| Managed Nix daemon | Boot, rc.d restart, live switching, failed-activation recovery and rollback passed on 2026-10-31. Two fresh batches of all 11 package/workflow projects passed through the configured daemon with four concurrent builds. Cancellation/retry, detached-process and IPC cleanup, expected failures, restart and reboot recovery also passed, with no new cleanup leftovers at 14 checkpoints. |
 | [Raw disk export](vm.md#raw-disk-export) | GPT/disklabel checks, QCOW2 byte comparison and direct raw UEFI/KVM boot passed on 2026-10-31. Raw-backed fresh/restart checks passed services, regular-user package/cache commands, Python/SQLite consumers, HTTP/SSH and persistence. Direct USB boot reached console login on hardware. |
 | [Personal images](configuration.md#build-images) | The template system built as bestie and copied over SSH on 2026-11-01. Its 24 GiB image passed layout and raw/QCOW2 comparison checks, direct UEFI boot/reboot, services, installed packages, a fresh regular-user Nix build, store verification and persistence. |
 | Compact image | A personal system with a 4 GiB root produced a 4.07 GiB raw image on 2026-11-02 (368 MiB with gzip). UEFI/KVM boot/reboot, keyboard login, DUID mounts, five services, a fresh regular-user build, store verification and persistence passed. The public flake's Hello command also passed, leaving about 678 MiB available after fetching its evaluation inputs. |
@@ -63,6 +63,7 @@ A cached test can reuse their outputs.
 | Routing/VPNs | BGP and PSK IKEv2 are tested; OSPF, RIP, IKEv1, certificates, timed rekeying and live network switching are not. |
 | DNS/NTP | Local fixtures do not validate DNSSEC or clock accuracy. |
 | Mail | Local Unix-socket delivery only; custom TCP listeners, relaying, TLS and filters are unvalidated. |
+| Inherited services | Native package builds currently block D-Bus (kqueue detection), fcron (`SO_PASSCRED`) and Redis (jemalloc tests). PostgreSQL live switching is untested. |
 | Maintenance | No root-device backups, accounting or optional rdist validation. Mtree does not verify the store. |
 | Other packages | Bootstrap Perl disables crypt to break its libxcrypt cycle. Texinfo uses its Perl parser. Nixpkgs disables full coreutils checks on BSD; GNU make skips one `/bin/echo` test. AgentX exchanges are untested. |
 

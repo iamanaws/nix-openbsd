@@ -1,5 +1,6 @@
 {
   config,
+  checkConfig,
   lib,
   pkgs,
   ...
@@ -11,7 +12,6 @@ let
   rad = "${cfg.package}/bin/rad";
 in
 {
-  imports = [ ../system/tempfiles.nix ];
   options.services.rad = {
     enable = lib.mkEnableOption "OpenBSD rad";
 
@@ -30,6 +30,10 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    openbsd.system.services.rad.check = lib.mkDefault (checkConfig {
+      command = config.init.services.rad.startCommand;
+      file = "rad.conf";
+    });
     environment.etc."rad.conf".text = cfg.config;
     environment.systemPackages = [ cfg.package ];
 

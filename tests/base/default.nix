@@ -83,7 +83,17 @@ let
     modules = [ { networking.interfaces.vio0.useDHCP = true; } ];
   };
   enabledSwitch = base.extendModules { modules = [ { system.switch.enable = true; } ]; };
+  liveServices = (flake.nixosConfigurations.openbsd-native.extendModules {
+    modules = [ {
+      openbsd.system.services.sshd.reload = false;
+      openbsd.system.services.example.reload = true;
+    } ];
+  }).config.openbsd.system.services;
 in
+assert liveServices.example.files == [ "example.conf" "example" ];
+assert !liveServices.sshd.reload;
+assert builtins.elem "ssh/sshd_config" liveServices.sshd.files;
+assert lib.hasInfix "/bin/sshd" liveServices.sshd.check;
 assert hasTool base "rcctl";
 assert hasTool native "rcctl" && lib.all (hasTool native) diagnostics;
 assert hasTool minimal "rcctl" && !lib.any (hasTool minimal) diagnostics;

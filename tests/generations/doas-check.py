@@ -110,12 +110,16 @@ def live(a, b, tools, fixtures):
     before = Path('/etc/doas.conf').read_bytes()
     run('nixos-rebuild', 'dry-activate', '--store-path', b)
     assert Path('/etc/doas.conf').read_bytes() == before
-    for failure in ['invalid', 'failed-activation', 'without-doas']:
+    for failure in ['invalid', 'failed-activation']:
         run('nixos-rebuild', 'switch', '--store-path', fixtures / failure, success=False)
         assert current.resolve() == a and profile.resolve() == (fixtures / failure).resolve()
         assert default.read_bytes() == selected
         check_generation('a', tools)
     run('nixos-rebuild', 'boot', '--store-path', a)
+    run('nixos-rebuild', 'test', '--store-path', fixtures / 'without-doas')
+    assert not Path(DOAS).exists()
+    run('nixos-rebuild', 'test', '--store-path', a)
+    check_generation('a', tools)
     run('nixos-rebuild', 'test', '--store-path', fixtures / 'nopass-wheel')
     assert user('bestie', DOAS, '-n', tools / 'id', '-u') == '0'
     run('nixos-rebuild', 'test', '--store-path', a)

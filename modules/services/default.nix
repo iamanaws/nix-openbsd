@@ -1,0 +1,29 @@
+{
+  imports = [
+    ../system/service-updates.nix
+    ../system/tempfiles.nix
+    ../security/acme-client.nix
+    ./bgpd.nix
+    ./cron.nix
+    ./dhcpd.nix
+    ./httpd.nix
+    ./iked.nix
+    ./ipsec.nix
+    ./isakmpd.nix
+    ./newsyslog.nix
+    ./ntpd.nix
+    ./ospfd.nix
+    ./maintenance.nix
+    ./pf.nix
+    ./pflogd.nix
+    ./rad.nix
+    ./relayd.nix
+    ./resolvd.nix
+    ./ripd.nix
+    ./sensorsd.nix
+    ./smtpd.nix
+    ./snmpd.nix
+    ./syslogd.nix
+    ./unwind.nix
+  ];
+}

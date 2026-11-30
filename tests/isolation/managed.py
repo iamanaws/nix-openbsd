@@ -63,7 +63,7 @@ def main():
                 for pid, parent, command in [fields]
                 if parent == '1' and command.split()[0] == str(nix / 'nix-daemon')]
         assert len(pids) == 1, pids
-        assert Path('/etc/nix/nix.conf').read_text() == config
+        assert Path('/etc/nix/nix.conf').read_bytes() == (current() / 'etc/nix/nix.conf').read_bytes()
         status = run(fixtures / 'pfctl/bin/pfctl', '-si').stdout
         assert 'Status: Disabled' in status, status
         return pids[0]
@@ -127,11 +127,14 @@ def main():
             build('restart')
             record('restart')
 
-            rejected = run(systems['changed-nix'] / 'bin/switch-to-configuration', 'test', check=False)
-            (work / 'changed-nix.log').write_text(rejected.stdout + rejected.stderr)
-            assert rejected.returncode != 0 and '/etc/nix/nix.conf has no live update handler' in rejected.stderr, rejected
-            assert current() == selected() == systems['a'] and daemon() == pid
-            record('nix-config-requires-reboot')
+            changed = run(systems['changed-nix'] / 'bin/switch-to-configuration', 'test')
+            (work / 'changed-nix.log').write_text(changed.stdout + changed.stderr)
+            assert current() == systems['changed-nix'] and selected() == systems['a']
+            assert daemon() != pid
+            build('changed-daemon-config')
+            run(systems['a'] / 'bin/switch-to-configuration', 'test')
+            pid = daemon()
+            record('live-nix-config')
 
             Path('/run/nix-managed-fail-activation').touch()
             failed = run(systems['b'] / 'bin/switch-to-configuration', 'test', check=False)

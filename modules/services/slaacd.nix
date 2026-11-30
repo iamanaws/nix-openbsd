@@ -65,11 +65,6 @@ let
   '';
 in
 {
-  imports = [
-    ../system/tempfiles.nix
-    ./resolvd.nix
-  ];
-
   options.networking = {
     useSLAAC = lib.mkOption {
       type = lib.types.bool;

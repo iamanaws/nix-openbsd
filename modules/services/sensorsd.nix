@@ -11,7 +11,6 @@ let
   sensorsd = "${cfg.package}/bin/sensorsd";
 in
 {
-  imports = [ ../system/tempfiles.nix ];
   options.services.sensorsd = {
     enable = lib.mkEnableOption "OpenBSD sensorsd";
 

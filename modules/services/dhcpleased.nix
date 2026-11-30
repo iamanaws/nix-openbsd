@@ -1,5 +1,6 @@
 {
   config,
+  checkConfig,
   lib,
   pkgs,
   ...
@@ -63,11 +64,6 @@ let
   '';
 in
 {
-  imports = [
-    ../system/tempfiles.nix
-    ./resolvd.nix
-  ];
-
   options.networking.dhcpleased = {
     enable = lib.mkOption {
       type = lib.types.bool;
@@ -96,6 +92,10 @@ in
     lib.mkMerge [
       { networking.dhcpcd.enable = lib.mkDefault false; }
       (lib.mkIf enabled {
+        openbsd.system.services.dhcpleased.check = lib.mkDefault (checkConfig {
+          command = config.init.services.dhcpleased.startCommand;
+          file = "dhcpleased.conf";
+        });
         assertions = [
           {
             assertion = !network.dhcpcd.enable;

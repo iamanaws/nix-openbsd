@@ -403,6 +403,7 @@
           ++ modules;
         };
       lib.mkNativeImages = mkNativeImages;
+      nixosModules.services = ./modules/services;
       nixosModules.minimal = ./modules/profiles/minimal.nix;
       templates.native-system = {
         path = ./templates/native-system;

@@ -11,7 +11,6 @@ let
   relayd = "${cfg.package}/bin/relayd";
 in
 {
-  imports = [ ../system/tempfiles.nix ];
   options.services.relayd = {
     enable = lib.mkEnableOption "OpenBSD relayd";
 
@@ -30,6 +29,7 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    openbsd.system.services.relayd.check = lib.mkDefault ''${relayd} -n -f "$target${configPath}"'';
     environment.etc."relayd.conf".text = cfg.config;
     environment.systemPackages = [
       cfg.package

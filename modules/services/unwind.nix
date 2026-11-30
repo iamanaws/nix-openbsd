@@ -11,7 +11,6 @@ let
   unwind = "${cfg.package}/bin/unwind";
 in
 {
-  imports = [ ../system/tempfiles.nix ];
   options.services.unwind = {
     enable = lib.mkEnableOption "OpenBSD unwind";
 
@@ -31,6 +30,10 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    openbsd.system.services.unwind = {
+      check = lib.mkDefault ''${unwind} -n -f "$target${configPath}"'';
+      reload = lib.mkDefault true;
+    };
     environment.etc."unwind.conf".text = cfg.config;
     environment.etc."ssl/cert.pem".source = "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt";
     environment.systemPackages = [ cfg.package ];

@@ -117,15 +117,25 @@ def live(a, b, fixtures):
     assert process('smtpd') == pid
     delivered('bestie', 'mail-cron-a', timeout=150)
 
-    for failure in ['invalid', 'failed-start', 'failed-activation', 'without-mail']:
+    for failure in ['invalid', 'failed-start', 'failed-activation']:
         pid = process('smtpd')
         run('nixos-rebuild', 'switch', '--store-path', fixtures / failure, success=False)
         assert current.resolve() == a and profile.resolve() == (fixtures / failure).resolve()
         assert default.read_bytes() == selected
         check_generation('a')
-        if failure in ['invalid', 'without-mail']:
+        if failure == 'invalid':
             assert process('smtpd') == pid
     run('nixos-rebuild', 'boot', '--store-path', a)
+
+    retained = send('postmaster')
+    delivered('bestie', retained)
+    run('nixos-rebuild', 'test', '--store-path', fixtures / 'without-mail')
+    run(a / 'etc/rc.d/smtpd', 'check', success=False)
+    assert not Path('/run/wrappers/bin/sendmail').exists()
+    assert not Path('/run/wrappers/bin/lockspool').exists()
+    run('nixos-rebuild', 'test', '--store-path', a)
+    check_generation('a')
+    delivered('bestie', retained)
 
     # A regular user must be able to queue mail while the service is stopped.
     run('/etc/rc.d/smtpd', 'stop')

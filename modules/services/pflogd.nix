@@ -10,7 +10,6 @@ let
   pflogd = "${cfg.package}/bin/pflogd";
 in
 {
-  imports = [ ../system/tempfiles.nix ];
   options.services.pflogd = {
     enable = lib.mkEnableOption "OpenBSD pflogd";
 

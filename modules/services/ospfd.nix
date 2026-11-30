@@ -1,5 +1,6 @@
 {
   config,
+  checkConfig,
   lib,
   pkgs,
   ...
@@ -11,7 +12,6 @@ let
   ospfd = "${cfg.package}/bin/ospfd";
 in
 {
-  imports = [ ../system/tempfiles.nix ];
   options.services.ospfd = {
     enable = lib.mkEnableOption "OpenBSD ospfd";
 
@@ -37,6 +37,11 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    openbsd.system.services.ospfd.check = lib.mkDefault (checkConfig {
+      command = config.init.services.ospfd.startCommand;
+      file = "ospfd.conf";
+      private = true;
+    });
     environment.etc."ospfd.conf" = {
       text = cfg.config;
       mode = "0600";

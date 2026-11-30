@@ -11,7 +11,6 @@ let
   syslogd = "${cfg.package}/bin/syslogd";
 in
 {
-  imports = [ ../system/tempfiles.nix ];
   options.services.syslogd = {
     enable = lib.mkEnableOption "OpenBSD syslogd";
 
@@ -37,6 +36,8 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    # Reload can miss equal-size store files because they share an mtime.
+    openbsd.system.services.syslogd.files = lib.mkDefault [ "syslog.conf" ];
     environment.etc."syslog.conf".text = cfg.config;
     environment.systemPackages = [
       cfg.package

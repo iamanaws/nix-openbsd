@@ -11,7 +11,6 @@ let
   isakmpd = "${cfg.package}/bin/isakmpd";
 in
 {
-  imports = [ ../system/tempfiles.nix ];
   options.services.isakmpd = {
     enable = lib.mkEnableOption "OpenBSD isakmpd";
 
@@ -36,6 +35,7 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    openbsd.system.services.isakmpd.files = lib.mkDefault [ "isakmpd" ];
     environment.etc."isakmpd/isakmpd.conf" = {
       text = cfg.config;
       mode = "0600";

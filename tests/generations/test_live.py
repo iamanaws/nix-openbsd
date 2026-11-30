@@ -45,7 +45,7 @@ test ! -f {system}/fail-activate
             (system / 'openbsd-system.json').write_text(json.dumps({
                 'version': 1, 'boot': {},
                 'etc': {'app.conf': str(system / 'config'), 'terminfo': str(system / 'terminfo')},
-                'services': {'app': {'script': str(script), 'live': True,
+                'services': {'app': {'script': str(script),
                                     'files': ['app.conf'], 'check': ''}},
             }))
 
@@ -120,6 +120,16 @@ test ! -f {system}/fail-activate
         self.assertNotIn('b check', self.events.read_text())
         self.assertNotIn('stop', self.events.read_text())
 
+    def test_oneshot_replaced_by_daemon_starts_daemon(self):
+        meta = self.a / 'openbsd-system.json'
+        content = json.loads(meta.read_text())
+        content['services']['app']['oneshot'] = True
+        meta.write_text(json.dumps(content))
+        self.running.unlink()
+        self.run_rebuild('switch', '--store-path', self.b)
+        self.assertTrue(self.running.exists())
+        self.assertIn('b check', self.events.read_text())
+
     def test_failed_oneshot_recovers_the_previous_configuration(self):
         self.enable_oneshot()
         self.running.unlink()
@@ -128,13 +138,43 @@ test ! -f {system}/fail-activate
         self.assertEqual((self.root / 'run/current-system').resolve(), self.a)
         self.assertEqual(self.profile.resolve(), self.b)
 
-    def test_unknown_service_change_requires_reboot(self):
+    def test_service_without_handler_restarts(self):
+        for system in (self.a, self.b):
+            meta = system / 'openbsd-system.json'
+            content = json.loads(meta.read_text())
+            content['services']['app'] = {'script': str(system / 'script'), 'live': False}
+            meta.write_text(json.dumps(content))
+        self.run_rebuild('switch', '--store-path', self.b)
+        self.assertIn('a stop', self.events.read_text())
+        self.assertIn('b start', self.events.read_text())
+
+    def test_candidate_can_reload_a_legacy_service(self):
+        self.enable_reload()
+        meta = self.a / 'openbsd-system.json'
+        content = json.loads(meta.read_text())
+        content['services']['app'].update(live=False, files=[], reload=False)
+        meta.write_text(json.dumps(content))
+        self.run_rebuild('switch', '--store-path', self.b)
+        self.assertIn('b reload', self.events.read_text())
+        self.assertNotIn('stop', self.events.read_text())
+
+    def test_metadata_and_unrelated_files_leave_daemon_running(self):
+        meta = self.b / 'openbsd-system.json'
+        content = json.loads((self.a / 'openbsd-system.json').read_text())
+        content['etc']['arbitrary/path'] = 'new-file'
+        content['services']['app'].update(check='false', reload=True, before=['LOGIN'])
+        meta.write_text(json.dumps(content))
+        self.run_rebuild('switch', '--store-path', self.b)
+        self.assertEqual(self.events.read_text().splitlines(), ['activate b'])
+
+    def test_disabled_service_stops_and_stays_stopped(self):
         meta = self.b / 'openbsd-system.json'
         content = json.loads(meta.read_text())
-        content['services']['app']['live'] = False
+        content['services']['app']['flags'] = 'NO'
         meta.write_text(json.dumps(content))
-        self.run_rebuild('switch', '--store-path', self.b, success=False)
-        self.assertEqual(self.events.read_text(), '')
+        self.run_rebuild('switch', '--store-path', self.b)
+        self.assertIn('a stop', self.events.read_text())
+        self.assertFalse(self.running.exists())
 
     def test_console_change_requires_reboot(self):
         meta = self.b / 'openbsd-system.json'

@@ -1,5 +1,6 @@
 {
   config,
+  checkConfig,
   lib,
   pkgs,
   ...
@@ -45,6 +46,13 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    openbsd.system.services.pf = {
+      files = lib.mkDefault [ "pf.conf" "pf.os" ];
+      check = lib.mkDefault (checkConfig {
+        command = config.init.services.pf.startCommand;
+        file = "pf.conf";
+      });
+    };
     openbsd.rc.conf.pf = cfg.enableFilter;
     environment.etc."pf.conf".text = cfg.config;
     environment.etc."pf.os".text = cfg.fingerprints;

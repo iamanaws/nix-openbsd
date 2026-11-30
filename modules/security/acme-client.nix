@@ -81,6 +81,10 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    openbsd.system.services.acme_client_check = {
+      files = lib.mkDefault [ "acme-client.conf" ];
+      check = lib.mkDefault ''${acmeClient} -n -f "$target${configPath}"'';
+    };
     assertions = [
       {
         assertion = lib.all (lib.hasPrefix "/") [

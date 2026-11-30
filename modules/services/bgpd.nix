@@ -1,5 +1,6 @@
 {
   config,
+  checkConfig,
   lib,
   pkgs,
   ...
@@ -11,7 +12,6 @@ let
   bgpd = "${cfg.package}/bin/bgpd";
 in
 {
-  imports = [ ../system/tempfiles.nix ];
   options.services.bgpd = {
     enable = lib.mkEnableOption "OpenBSD bgpd";
 
@@ -37,6 +37,11 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    openbsd.system.services.bgpd.check = lib.mkDefault (checkConfig {
+      command = config.init.services.bgpd.startCommand;
+      file = "bgpd.conf";
+      private = true;
+    });
     environment.etc."bgpd.conf" = {
       text = cfg.config;
       mode = "0600";
