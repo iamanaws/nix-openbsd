@@ -7,6 +7,7 @@ The tested guest and installer target OpenBSD 8.0 on amd64.
 | --- | --- |
 | Try OpenBSD and Nix in a VM | [Boot the VM](#boot-the-vm) |
 | Use Nix packages on an existing OpenBSD machine | [Install single-user Nix](#install-single-user-nix) |
+| Install a Nix-managed OpenBSD machine | [Install on disk](installation.md#install-a-managed-system) |
 | Build an OpenBSD system with my own settings | [Configure a system](#configure-a-system) |
 
 ## Boot the VM

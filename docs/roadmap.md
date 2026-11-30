@@ -37,15 +37,15 @@ transition before supporting managed major upgrades. See
 
 Extend the tested single-user [Nix bootstrap](installation.md) with native
 multi-user daemon integration. Add selected-service activation using `rc.d`
-without replacing the stock base. Full conversion needs disk/account/configuration
-inventory, conflict checks, recovery and a separate boot handoff.
+on the stock base. Develop and test an in-place conversion that preserves
+existing filesystems and keeps stock OpenBSD available as a boot option.
 Reproduce and fix the single-user cache import crash after ENOSPC on a full
 stock root filesystem.
 
 ## Installation and recovery media
 
-Build an installer ISO using OpenBSD's `bsd.rd`. Let the user partition and
-mount the target with OpenBSD tools, then install a prebuilt system closure.
+Build an installer image that boots OpenBSD and carries the target machine's
+kernel, packages and configuration for offline installation.
 
 Add an explicit boot menu entry to grow root from a RAM disk. Start with the
 managed image layout. Grow and check the unmounted filesystem before booting

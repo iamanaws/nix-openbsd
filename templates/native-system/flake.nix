@@ -24,6 +24,7 @@
               {
                 native-system-image = images.image;
                 native-raw-image = images.rawImage;
+                native-install-set = images.installSet;
               };
           })
           [

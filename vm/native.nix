@@ -64,6 +64,22 @@ let
     mkdir -p $out/efi/boot
     cp ${bootloader}/bin/BOOTX64.EFI $out/efi/boot/BOOTX64.EFI
   '';
+  # The installer extracts the initial generation onto a prepared filesystem.
+  # Its disklabel, device nodes and random seeds belong to the target machine.
+  installSet = pkgs.runCommand "openbsd-native-install-set" { } ''
+    mkdir -p root/{dev,tmp,usr/mdec}
+    cp -R ${layout}/. root/
+    chmod -R u+w root
+    rm root/etc/random.seed root/var/db/host.random
+    chmod 1777 root/tmp
+    chmod 700 root/var/authpf
+    cp -R ${boot}/nixos root/boot/
+    cp ${bootloader}/bin/{biosboot,boot,BOOTIA32.EFI,BOOTX64.EFI} root/usr/mdec/
+    sed 's,^/,,' ${registration}/store-paths > store-paths
+    mkdir -p "$out"
+    tar --format=gnu --sort=name --mtime=@1 --owner=0 --group=0 --numeric-owner \
+      -czf "$out/system.tgz" -C "$PWD/root" . -C / -T "$PWD/store-paths"
+  '';
   rootPartition = import (source + "/lib/make-partition-image.nix") {
     inherit pkgs lib;
     label = "nixos";
@@ -165,5 +181,5 @@ let
       '';
 in
 {
-  inherit image rawImage;
+  inherit image rawImage installSet;
 }

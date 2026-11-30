@@ -31,21 +31,20 @@ let
   noAutoFsck = duidSystem.extendModules {
     modules = [ { system.boot.autoFsck = false; } ];
   };
-  rejects =
+  imagesFor =
     root: efi:
-    !(builtins.tryEval (
-      (flake.lib.mkNativeImages {
-        inherit system;
-        configuration = configuration.extendModules {
-          modules = [
-            {
-              fileSystems."/".device = lib.mkForce root;
-              fileSystems."/boot/efi".device = lib.mkForce efi;
-            }
-          ];
-        };
-      }).rawImage.name
-    )).success;
+    flake.lib.mkNativeImages {
+      inherit system;
+      configuration = configuration.extendModules {
+        modules = [
+          {
+            fileSystems."/".device = lib.mkForce root;
+            fileSystems."/boot/efi".device = lib.mkForce efi;
+          }
+        ];
+      };
+    };
+  rejects = root: efi: !(builtins.tryEval (imagesFor root efi).rawImage.name).success;
   rootArgument = lib.escapeShellArg "${diskId}.a";
   ttys = display.config.environment.etc.ttys.text;
   inherit (flake.inputs.nixbsd.inputs.nixpkgs) lib;
@@ -75,6 +74,8 @@ assert images.native-raw-image.format == "raw";
 assert images.native-raw-image.filename == "disk.img";
 assert images.native-system-image.filename == "openbsd-native.qcow2";
 assert duidImages.rawImage.format == "raw";
+assert
+  (imagesFor "${diskId}.a" "fedcba9876543210.i").installSet.name == "openbsd-native-install-set";
 assert lib.hasInfix "fsck -y ${rootArgument}" duidSystem.config.system.activationScripts.script;
 assert lib.hasInfix "mount -u -w ${rootArgument} /"
   duidSystem.config.system.activationScripts.script;

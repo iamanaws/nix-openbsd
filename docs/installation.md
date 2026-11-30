@@ -1,10 +1,8 @@
-# Install on an existing OpenBSD system
+# Install on OpenBSD
 
-There are two intended paths: keep the stock kernel and base while using Nix
-for packages and selected services, or explicitly convert the installation to
-a Nix-managed system. Both start with Nix itself. The bootstrap below installs
-packages for one user; declarative stock-host services and full conversion are
-not implemented yet.
+Use [single-user Nix](#install-nix-alongside-the-stock-system) for packages
+on stock OpenBSD. For a Nix-managed base, [install a managed system](#install-a-managed-system)
+with optional root encryption.
 
 ## Install Nix alongside the stock system
 
@@ -123,15 +121,87 @@ activation is not suitable for this path.
 
 ## Convert an existing installation
 
-Conversion would preserve the disk layout, DUIDs and user data while assigning
-kernel, boot, accounts, `/etc` and service management to Nix. It needs an
-inventory of mounts, accounts, existing configuration and services, backups,
-a verified rescue path and an explicit initial boot selection.
+[Single-user Nix](#install-nix-alongside-the-stock-system) runs alongside stock
+OpenBSD. Converting the base system in place is [planned](roadmap.md#existing-installations).
 
-There is no supported conversion command yet. Do not run
-`switch-to-configuration` or the inherited `nixos-install` against a stock
-installation: current activation assumes ownership of system files. Use a
-[separate USB image](vm.md#physical-usb-boot) to evaluate the managed system.
+## Install a managed system
+
+This installs a new system and erases the target disk. On amd64 UEFI machines,
+boot the official OpenBSD 8.0 installer (`install80.img` or `cd80.iso`) and
+choose **(S)hell**. On an existing OpenBSD 8.0 system, you can also start the
+installer by typing `bsd.rd` at the `boot>` prompt.
+
+You can also install from a running OpenBSD system onto a spare disk. Check
+its model and size with `dmesg` and `disklabel`. The example uses `sd0`.
+
+```sh
+cd /dev
+sh MAKEDEV sd0
+fdisk -gy -b 532480 sd0
+```
+
+For a **plain root**, create and mount `sd0a`.
+
+```sh
+echo '/ *' | disklabel -w -A -T- sd0
+newfs /dev/rsd0a
+mount /dev/sd0a /mnt
+```
+
+For an **encrypted root**, use this block instead. Enter a passphrase at the
+`bioctl` prompt. Use the device it reports in place of `sd1`.
+
+```sh
+echo 'RAID *' | disklabel -w -A -T- sd0
+bioctl -c C -l /dev/sd0a softraid0
+sh MAKEDEV sd1
+dd if=/dev/zero of=/dev/rsd1c bs=1m count=1
+fdisk -iy sd1
+echo '/ *' | disklabel -w -A -T- sd1
+newfs /dev/rsd1a
+mount /dev/sd1a /mnt
+disklabel sd1
+```
+
+For either layout, format the EFI partition and read the physical disk's DUID.
+
+```sh
+newfs_msdos /dev/rsd0i
+disklabel sd0
+```
+
+In the [host configuration](configuration.md#build-images), set the EFI device
+to the `sd0` DUID followed by `.i`. For root, use the DUID of the disk
+mounted at `/mnt` followed by `.a`. Use `pc0` for a keyboard and display.
+
+On the build host, run this in the target machine's configuration directory.
+It produces `system.tgz`, an archive of its kernel, packages, configuration
+and boot files. Copy the archive to media separate from the target disk.
+
+```sh
+nix build .#native-install-set -o result-install
+sha256sum result-install/system.tgz
+```
+
+In the installer shell, check the digest against the build host's, then
+extract the set. The example reads the set from media mounted at `/media`.
+
+```sh
+sha256 -q /media/system.tgz
+cd /mnt
+tar -xzpf /media/system.tgz
+cd dev
+cp /dev/MAKEDEV .
+sh MAKEDEV all
+cd /mnt
+umask 077
+dd if=/dev/random of=etc/random.seed count=1
+dd if=/dev/random of=var/db/host.random bs=64k count=1
+umask 022
+```
+
+Run `installboot -cr /mnt sd0` for plain root or `installboot -cr /mnt sd1`
+for the encrypted volume. After it succeeds, run `reboot`.
 
 ## Maintain a Nix-managed base
 

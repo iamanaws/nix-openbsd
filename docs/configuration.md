@@ -53,6 +53,9 @@ image. Existing disks retain their size. Choose a larger root for local builds
 or many retained generations. Package evaluation can fetch additional sources
 and compiler inputs beyond the initial image.
 
+For a disk partitioned with the OpenBSD installer, including an encrypted root,
+build the [installation set](installation.md#install-a-managed-system).
+
 For a new image, generate a disk ID (DUID) once:
 
 ```sh
@@ -97,7 +100,7 @@ the host. macOS uses a matching Linux builder as described in the
 
 For an existing configuration, `lib.mkNativeImages` takes the result of
 `lib.mkNativeSystem`, a host `system` and an optional `rootSize` (default `"4g"`).
-It returns `image` and `rawImage`, as used in the
+It returns `image`, `rawImage` and `installSet`, as used in the
 [template](../templates/native-system/flake.nix).
 Set `rootSize = null` to size the root filesystem from its contents.
 Installed disks use [offline expansion](vm.md#disk-expansion).

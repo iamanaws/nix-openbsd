@@ -109,28 +109,34 @@
           efiDevice = configuration.config.fileSystems."/boot/efi".device;
           duid = builtins.match "([0-9a-f]{16})[.]a" rootDevice;
           diskId = if duid == null then null else builtins.head duid;
+          images = import ./vm/native.nix {
+            cross = openbsdWebserver.pkgs;
+            hostPkgs = hostPackages.${imageSystem};
+            pkgs =
+              if imageSystem == "x86_64-linux" then
+                openbsdWebserver.pkgs.buildPackages
+              else
+                hostPackages.${imageSystem};
+            nixbsdSource = nixbsd.outPath;
+            nativeSystem = configuration.config.system.build.toplevel;
+            console = configuration.config.boot.loader.stand-openbsd.console;
+            inherit rootSize diskId;
+          };
+          diskImages =
+            assert lib.assertMsg (
+              (rootDevice == "/dev/sd0a" && efiDevice == "/dev/sd0i")
+              || (diskId != null && diskId != "0000000000000000" && efiDevice == "${diskId}.i")
+            ) "Native images require /dev/sd0a and /dev/sd0i, or matching nonzero DUID.a and DUID.i devices.";
+            images;
         in
         assert lib.assertMsg (lib.elem system hostSystems) "Unsupported native image host: ${system}";
         assert lib.assertMsg (
           configuration.pkgs.stdenv.hostPlatform.system == "x86_64-openbsd"
           && configuration.pkgs.stdenv.buildPlatform.system == "x86_64-openbsd"
         ) "Native images require a native amd64 OpenBSD configuration.";
-        assert lib.assertMsg (
-          (rootDevice == "/dev/sd0a" && efiDevice == "/dev/sd0i")
-          || (diskId != null && diskId != "0000000000000000" && efiDevice == "${diskId}.i")
-        ) "Native images require /dev/sd0a and /dev/sd0i, or matching nonzero DUID.a and DUID.i devices.";
-        import ./vm/native.nix {
-          cross = openbsdWebserver.pkgs;
-          hostPkgs = hostPackages.${imageSystem};
-          pkgs =
-            if imageSystem == "x86_64-linux" then
-              openbsdWebserver.pkgs.buildPackages
-            else
-              hostPackages.${imageSystem};
-          nixbsdSource = nixbsd.outPath;
-          nativeSystem = configuration.config.system.build.toplevel;
-          console = configuration.config.boot.loader.stand-openbsd.console;
-          inherit rootSize diskId;
+        {
+          inherit (diskImages) image rawImage;
+          inherit (images) installSet;
         };
       nativeImages = lib.genAttrs [ system "aarch64-linux" ] (
         imageSystem:
