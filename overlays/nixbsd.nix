@@ -97,7 +97,19 @@ in
             patch
         ) old.patches;
       });
-      stand = openbsdFinal.callPackage (upstream + "/stand/package.nix") { };
+      stand = (openbsdFinal.callPackage (upstream + "/stand/package.nix") { }).overrideAttrs (old: {
+        nativeBuildInputs = old.nativeBuildInputs ++ [ final.buildPackages.perl ];
+        postPatch = old.postPatch + ''
+          stand="$BSDSRCDIR/sys/arch/amd64/stand"
+          # installboot needs the BIOS second stage for softraid, including on EFI systems.
+          substituteInPlace "$stand/Makefile" --replace-fail 'biosboot cdboot' 'biosboot boot cdboot'
+          substituteInPlace "$stand/boot/Makefile" "$stand/efiboot/Makefile.common" \
+            --replace-fail 'SOFTRAID:L' 'SOFTRAID:tl'
+          substituteInPlace "$stand/boot/Makefile" \
+            --replace-fail '-Ttext $(LINKADDR) --image-base=0 --image-base=$(LINKADDR)' \
+              '-Ttext $(LINKADDR) --image-base=$(LOADADDR) --no-dynamic-linker -T ${../pkgs/openbsd/boot.ld} --defsym=_boot_base=$(LOADADDR)'
+        '';
+      });
       rc = (openbsdFinal.callPackage (upstream + "/rc/package.nix") { }).overrideAttrs (old: {
         patches = map (
           patch:
