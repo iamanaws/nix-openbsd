@@ -1,6 +1,39 @@
 {
   "nodes": {
+    "builderBase": {
+      "inputs": {
+        "nixbsd": "nixbsd"
+      },
+      "locked": {
+        "lastModified": 1793053879,
+        "narHash": "sha256-Va9xHcDporJZ5I6DlRyAA+lyGRMnr4jcHYIavyHQh3g=",
+        "owner": "iamanaws",
+        "repo": "nix-openbsd",
+        "rev": "90bfbca1929acfb3a51e3426346f49c062bcedf9",
+        "type": "github"
+      },
+      "original": {
+        "owner": "iamanaws",
+        "ref": "openbsd-8.0",
+        "repo": "nix-openbsd",
+        "type": "github"
+      }
+    },
     "flake-compat": {
+      "locked": {
+        "lastModified": 1733328505,
+        "narHash": "sha256-NeCCThCEP3eCl2l/+27kNNK7QrwZB1IJCrXfrbv5oqU=",
+        "rev": "ff81ac966bb2cae68946d5ed5fc4994f96d0ffec",
+        "revCount": 69,
+        "type": "tarball",
+        "url": "https://api.flakehub.com/f/pinned/edolstra/flake-compat/1.1.0/01948eb7-9cba-704f-bbf3-3fa956735b52/source.tar.gz"
+      },
+      "original": {
+        "type": "tarball",
+        "url": "https://flakehub.com/f/edolstra/flake-compat/1.tar.gz"
+      }
+    },
+    "flake-compat_2": {
       "locked": {
         "lastModified": 1733328505,
         "narHash": "sha256-NeCCThCEP3eCl2l/+27kNNK7QrwZB1IJCrXfrbv5oqU=",
@@ -34,7 +67,43 @@
         "type": "github"
       }
     },
+    "nixbsd_2": {
+      "inputs": {
+        "flake-compat": "flake-compat_2",
+        "nixpkgs": "nixpkgs_2"
+      },
+      "locked": {
+        "lastModified": 1792447966,
+        "narHash": "sha256-95jzH9qptpPaulK6QMJkELOrLsJvP89Ko4exlulVheo=",
+        "owner": "iamanaws",
+        "repo": "nixbsd",
+        "rev": "3592e9068059ea3d2472a19a02c759a13994dfb5",
+        "type": "github"
+      },
+      "original": {
+        "owner": "iamanaws",
+        "ref": "openbsd",
+        "repo": "nixbsd",
+        "type": "github"
+      }
+    },
     "nixpkgs": {
+      "locked": {
+        "lastModified": 1790881786,
+        "narHash": "sha256-VPo+T9PpjF+UBTjYxp9vkqsDn93MJrMdikxYA6O7f5k=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "8e56e26b262bdca13c4bff7002c7c88b23b2a5ce",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "8e56e26b262bdca13c4bff7002c7c88b23b2a5ce",
+        "type": "github"
+      }
+    },
+    "nixpkgs_2": {
       "locked": {
         "lastModified": 1790881786,
         "narHash": "sha256-VPo+T9PpjF+UBTjYxp9vkqsDn93MJrMdikxYA6O7f5k=",
@@ -52,7 +121,8 @@
     },
     "root": {
       "inputs": {
-        "nixbsd": "nixbsd"
+        "builderBase": "builderBase",
+        "nixbsd": "nixbsd_2"
       }
     }
   },

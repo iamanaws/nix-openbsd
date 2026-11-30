@@ -17,6 +17,20 @@ on Linux; macOS needs an `aarch64-linux` builder, such as nix-darwin's Linux
 builder. Its launcher and QEMU run on macOS.
 Native arm64 OpenBSD is [future work](roadmap.md#host-validation-and-arm64-openbsd).
 
+## Temporary builder
+
+`with-builder` runs a command in your current directory with an amd64 OpenBSD
+VM available to Nix. From a nix-openbsd checkout:
+
+```sh
+nix run .#with-builder -- nix build .#packages.x86_64-openbsd.hello
+```
+
+The VM boots the pinned OpenBSD release. For the duration of the command,
+Nix can use the project's signed cache and the VM alongside your configured
+builders. The VM is removed when the command exits. On multi-user Nix,
+selecting a temporary builder requires a trusted user.
+
 ## Releases
 
 The validated baseline is OpenBSD 8.0. To stay on that release:

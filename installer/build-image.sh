@@ -5,12 +5,11 @@ usage() {
 case "$#:${1-}" in
     1:--help|1:-h) usage; exit 0 ;;
     0:) set -- --file /etc/nixos/configuration.nix ;;
-    1:*) set -- --flake "$1" ;;
 esac
 if [ "$#" -ne 2 ]; then usage; exit 1; fi
 case "$1" in
     --file)
-        file=$(realpath -- "$2")
+        file=$(realpath -e -- "$2")
         exec nix-build @expression@ --argstr configuration "$file"
         ;;
     --flake)

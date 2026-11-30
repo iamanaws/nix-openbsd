@@ -135,19 +135,25 @@ one for the softraid root (`.a`) and one for EFI on the physical disk (`.i`).
 For a plain root, use the same ID for both. The default plain layout uses
 `/dev/sd0a` and `/dev/sd0i`.
 
-From your flake directory:
+From your flake directory, build the installer:
 
 ```sh
-nix run --inputs-from . nix-openbsd#build-image -- .#my-openbsd
+nix run --inputs-from . nix-openbsd#build-image -- --flake .#my-openbsd
 ```
 
-For a plain Nix module, use a nix-openbsd checkout:
+If native packages need building and you have no OpenBSD builder, run the
+same command with a [temporary builder](vm.md#temporary-builder):
 
 ```sh
-nix-build ~/src/nix-openbsd/installer --argstr configuration "$PWD/configuration.nix"
+nix run --inputs-from . nix-openbsd#with-builder -- nix run --inputs-from . nix-openbsd#build-image -- --flake .#my-openbsd
 ```
 
-Linux assembles the image. Uncached native packages need an OpenBSD builder.
+For a plain Nix module, the installer shell provides both commands:
+
+```sh
+nix-shell ~/src/nix-openbsd/installer/shell.nix --run 'with-builder build-image --file ./configuration.nix'
+```
+
 For a keyboard and display, set `boot.loader.stand-openbsd.console` to `"pc0"`
 in the host configuration. Write `result/install.img` to the whole USB device
 and boot it. Choose **(S)hell** and identify the USB with `sysctl hw.disknames` (disk ID

@@ -2,6 +2,7 @@
   pkgs,
   image ? null,
   firmware,
+  builder ? false,
 }:
 let
   inherit (pkgs) lib;
@@ -85,7 +86,12 @@ pkgs.writeShellApplication {
     exec qemu-system-x86_64 -accel "$accel" \
       -name openbsd-native -m "''${NIX_VM_MEMORY:-4096}" -smp "''${NIX_VM_CORES:-2}" \
       -device virtio-rng-pci \
-      -netdev "user,id=net0,hostfwd=tcp:127.0.0.1:''${NIX_VM_HTTP_PORT:-8080}-:80,hostfwd=tcp:127.0.0.1:''${NIX_VM_SSH_PORT:-2222}-:22" \
+      -netdev "user,id=net0,${
+        if builder then
+          "hostfwd=tcp:127.0.0.1:\${NIX_VM_SSH_PORT:?}-:2223"
+        else
+          "hostfwd=tcp:127.0.0.1:\${NIX_VM_HTTP_PORT:-8080}-:80,hostfwd=tcp:127.0.0.1:\${NIX_VM_SSH_PORT:-2222}-:22"
+      }" \
       -device virtio-net-pci,netdev=net0 \
       -drive "file=$state/disk.qcow2,format=qcow2,if=none,id=root,cache=none,bps_rd=''${NIX_VM_DISK_READ_BPS:-41943040},bps_wr=''${NIX_VM_DISK_WRITE_BPS:-20971520}" \
       -device virtio-blk-pci,drive=root,bootindex=1 \

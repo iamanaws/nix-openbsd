@@ -9,12 +9,18 @@
   };
 
   inputs = {
+    builderBase.url = "github:iamanaws/nix-openbsd/openbsd-8.0";
     nixbsd.url = "github:iamanaws/nixbsd/openbsd";
     nixbsd.inputs.nixpkgs.url = "github:NixOS/nixpkgs/8e56e26b262bdca13c4bff7002c7c88b23b2a5ce";
   };
 
   outputs =
-    { self, nixbsd, ... }:
+    {
+      self,
+      nixbsd,
+      builderBase,
+      ...
+    }:
     let
       # Keep seed producers fixed so VM hosts share the same native guest closure.
       system = "x86_64-linux";
@@ -126,6 +132,13 @@
         else
           nixbsd.inputs.nixpkgs.legacyPackages.${hostSystem}
       );
+      imageArgs = imageSystem: {
+        cross = openbsdWebserver.pkgs;
+        hostPkgs = hostPackages.${imageSystem};
+        pkgs =
+          if imageSystem == system then openbsdWebserver.pkgs.buildPackages else hostPackages.${imageSystem};
+        nixbsdSource = nixbsd.outPath;
+      };
       mkNativeImages =
         {
           configuration,
@@ -142,20 +155,15 @@
           images = imagesFor false;
           imagesFor =
             buildNativeSystem:
-            import ./vm/native.nix {
-              inherit buildNativeSystem;
-              cross = openbsdWebserver.pkgs;
-              hostPkgs = hostPackages.${imageSystem};
-              pkgs =
-                if imageSystem == "x86_64-linux" then
-                  openbsdWebserver.pkgs.buildPackages
-                else
-                  hostPackages.${imageSystem};
-              nixbsdSource = nixbsd.outPath;
-              nativeSystem = configuration.config.system.build.toplevel;
-              console = configuration.config.boot.loader.stand-openbsd.console;
-              inherit rootSize diskId;
-            };
+            import ./vm/native.nix (
+              imageArgs imageSystem
+              // {
+                inherit buildNativeSystem;
+                nativeSystem = configuration.config.system.build.toplevel;
+                console = configuration.config.boot.loader.stand-openbsd.console;
+                inherit rootSize diskId;
+              }
+            );
           diskImages =
             assert lib.assertMsg (
               (rootDevice == "/dev/sd0a" && efiDevice == "/dev/sd0i")
@@ -209,6 +217,18 @@
         in
         {
           inherit image rawImage;
+          builder = import ./vm/launcher.nix {
+            pkgs = hostPackages.${hostSystem};
+            inherit firmware;
+            builder = true;
+            image =
+              (import ./vm/native.nix (
+                imageArgs imageSystem
+                // {
+                  nativeSystem = builderBase.packages.${system}.native-system;
+                }
+              )).image;
+          };
           launcher = import ./vm/launcher.nix {
             pkgs = hostPackages.${hostSystem};
             inherit image firmware;
@@ -399,19 +419,21 @@
       };
 
       apps = forAllHosts (hostSystem: {
+        with-builder = {
+          type = "app";
+          program = "${
+            import ./vm/with-builder.nix {
+              pkgs = hostPackages.${hostSystem};
+              project = self.outPath;
+            }
+          }/bin/with-builder";
+        };
         build-image = {
           type = "app";
           program = "${
-            hostPackages.${hostSystem}.writeShellApplication {
-              name = "build-image";
-              runtimeInputs = with hostPackages.${hostSystem}; [
-                nix
-                jq
-                coreutils
-              ];
-              text = builtins.replaceStrings [ "@expression@" ] [ "${self.outPath}/installer" ] (
-                builtins.readFile ./installer/build-image.sh
-              );
+            import ./installer/command.nix {
+              pkgs = hostPackages.${hostSystem};
+              project = self.outPath;
             }
           }/bin/build-image";
         };
@@ -459,6 +481,7 @@
 
       packages =
         forAllHosts (hostSystem: {
+          builder-vm = nativeVMs.${hostSystem}.builder;
           native-vm = nativeVMs.${hostSystem}.launcher;
           native-system-image = nativeVMs.${hostSystem}.image;
           native-raw-image = nativeVMs.${hostSystem}.rawImage;
@@ -494,6 +517,7 @@
           };
 
           ${system} = {
+            builder-vm = nativeVM.builder;
             native-vm = nativeVM.launcher;
             native-system-image = nativeVM.image;
             native-raw-image = nativeVM.rawImage;
