@@ -1,7 +1,8 @@
 # Networking
 
 These settings belong in a [system configuration](configuration.md).
-Network changes require `nixos-rebuild boot` followed by reboot.
+`nixos-rebuild switch` applies interface, route and service changes. Changing
+the interface used for SSH can disconnect your session.
 
 ## IPv4 DHCP
 
@@ -83,6 +84,10 @@ BGP and IKEv2 validate configuration before stopping a running daemon for restar
 PF validates before loading kernel rules with `pfctl`; its rc command exits
 after loading. `services.iked` provides IKEv2; `services.isakmpd` provides IKEv1.
 The latter has no pre-start configuration check; `isakmpd -n` is not one.
+
+A live switch replaces managed IPsec flows and preserves unrelated flows.
+When security associations cannot be replaced atomically, `switch` stops before
+activation. Run `nixos-rebuild boot` with the same configuration, then reboot.
 
 See [two-router tests](../tests/network/README.md) for BGP/IPsec examples and
 [service precautions](services.md) before configuring real credentials.

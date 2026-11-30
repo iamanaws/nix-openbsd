@@ -50,6 +50,9 @@ let
     );
   };
   changed = { lib, pkgs, ... }: {
+    networking.hostName = lib.mkOverride 40 "generation-b";
+    networking.interfaces.lo0.ipv4.addresses = [ { address = "192.0.2.22"; prefixLength = 32; } ];
+    boot.kernel.sysctl."net.inet.ip.forwarding" = 1;
     environment.etc."generation-test".text = "generation B\n";
     nix.settings.connect-timeout = 17;
     services.sensorsd.config = lib.mkAfter "\n# generation B";
@@ -88,6 +91,25 @@ let
     b = system [
       changed
       { services.cron.systemCronJobs = [ "* * * * * daemon ${job "b"}" ]; }
+    ];
+    routing = system [ ./routing.nix ];
+    dhcpcd = system [ { networking.dhcpcd.enable = true; } ];
+    flows = system [
+      ./routing.nix
+      ({ lib, ... }: {
+        services.ipsec.config = lib.mkForce ''
+          flow esp out from 198.18.42.1 to 198.18.42.2 type deny
+          flow esp out from 198.18.42.1 to 198.18.42.4 type deny
+        '';
+      })
+    ];
+    ikev1 = system [
+      ({ lib, ... }: {
+        services.isakmpd = { enable = true; config = ""; };
+        services.openssh.hostKeys = lib.mkForce [
+          { type = "ed25519"; path = "/etc/ssh/generation_host_key"; }
+        ];
+      })
     ];
     invalid-cron = system [
       ({ lib, ... }: {

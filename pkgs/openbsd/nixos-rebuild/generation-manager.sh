@@ -1,5 +1,6 @@
 #!@runtimeShell@
 source @live@
+source @runtimeState@
 export PATH=@path@
 
 # Activate this OpenBSD generation and write its boot entries.

@@ -7,6 +7,44 @@
 let
   cfg = config.openbsd.system;
   services = config.openbsd.rc.services;
+  network = config.networking;
+  interfaces = builtins.attrValues network.interfaces;
+  addresses =
+    family: key:
+    lib.concatMap (
+      i:
+      map (a: [
+        i.name
+        family
+        a.address
+        (toString a.prefixLength)
+      ]) i.${key}.addresses
+    ) interfaces;
+  gateway =
+    family: g:
+    lib.optional (g != null && g.address != "") (
+      [
+        family
+        "default"
+        g.address
+      ]
+      ++ lib.optionals (g.interface != null) [
+        "-ifp"
+        g.interface
+      ]
+      ++ lib.optionals (g.metric != null) [
+        "-priority"
+        (toString g.metric)
+      ]
+    );
+  autoconf = daemon: option: ip: {
+    enabled = builtins.hasAttr daemon services;
+    all = network.${option};
+    include = map (i: i.name) (lib.filter (i: i.${option} == true) interfaces);
+    exclude = map (i: i.name) (
+      lib.filter (i: i.${option} == false || (i.${option} == null && i.${ip}.addresses != [ ])) interfaces
+    );
+  };
   rcSettings =
     name:
     lib.filterAttrs (
@@ -43,6 +81,18 @@ let
           // lib.optionalAttrs cfg.services.${service.name}.reload { reload = true; }
         )
       ) services;
+      network = {
+        addresses = addresses "inet" "ipv4" ++ addresses "inet6" "ipv6";
+        gateways = gateway "-inet" network.defaultGateway ++ gateway "-inet6" network.defaultGateway6;
+        mtu = lib.listToAttrs (
+          map (i: lib.nameValuePair i.name i.mtu) (lib.filter (i: i.mtu != null) interfaces)
+        );
+        inet = autoconf "dhcpleased" "useDHCP" "ipv4";
+        inet6 = autoconf "slaacd" "useSLAAC" "ipv6";
+      };
+      ipsecCommand = lib.optionals config.services.ipsec.enable (
+        [ "${config.services.ipsec.package}/bin/ipsecctl" ] ++ config.services.ipsec.extraFlags
+      );
       boot = {
         console = config.boot.loader.stand-openbsd.console;
         fileSystems = lib.mapAttrs (_: fs: { inherit (fs) device fsType options; }) config.fileSystems;

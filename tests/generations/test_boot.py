@@ -24,6 +24,7 @@ class BootTests(unittest.TestCase):
         self.profile.with_name('system-1-link').symlink_to(self.a)
         self.profile.symlink_to('system-1-link')
         (self.root / 'run/current-system').symlink_to(self.a)
+        (self.root / 'run/booted-system').symlink_to(self.a)
         self.default = self.root / 'boot/nixos/default.conf'
         self.default.write_text(f'set image {self.a}/kernel\n')
         package = Path(__file__).parents[2] / 'pkgs/openbsd/nixos-rebuild'
@@ -34,11 +35,14 @@ class BootTests(unittest.TestCase):
 
         live = self.root / 'live.sh'
         live.write_text(relocate('live.sh'))
+        state = self.root / 'runtime-state.sh'
+        state.write_text(relocate('runtime-state.sh'))
         self.rebuild = render_rebuild(self.root)
         self.script = self.root / 'activation'
         self.script.write_text(relocate('generation-manager.sh')
                                .replace('@runtimeShell@', shutil.which('bash'))
                                .replace('@live@', shlex.quote(str(live)))
+                               .replace('@runtimeState@', shlex.quote(str(state)))
                                .replace('@path@', '"$PATH"'))
         self.script.chmod(0o755)
         self.executable('id', 'echo 0')

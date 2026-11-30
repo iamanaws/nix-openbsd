@@ -16,7 +16,13 @@ let
   networkPostStart = config.init.services.network_interfaces.postStart;
   networkOptions = pkgs.writeShellScript "openbsd-network-options" ''
     set -e
+    ${lib.optionalString (mtuInterfaces != [ ]) "install -d -m 0700 /run/.openbsd-mtu"}
     ${lib.concatMapStringsSep "\n" (i: ''
+      interface=${lib.escapeShellArg i.name}
+      if [ ! -e "/run/.openbsd-mtu/$interface" ]; then
+        current=$(${pkgs.openbsd.ifconfig}/bin/ifconfig "$interface")
+        printf '%s\n' "$current" | ${pkgs.gawk}/bin/awk 'NR == 1 { print $NF }' > "/run/.openbsd-mtu/$interface"
+      fi
       ${pkgs.openbsd.ifconfig}/bin/ifconfig ${lib.escapeShellArg i.name} mtu ${toString i.mtu}
     '') mtuInterfaces}
     ${lib.optionalString hasGateway (
@@ -129,6 +135,17 @@ in
     # mount finds filesystem helpers through PATH before the login environment exists.
     environment.etc."rc".text = lib.mkBefore ''
       export PATH="${lib.makeBinPath config.system.fsPackages}:$PATH"
+      # Record boot defaults before rc loads sysctl.conf or sets interface MTUs.
+      ${pkgs.coreutils}/bin/rm -rf /run/.openbsd-sysctl /run/.openbsd-mtu
+      if [ -r /etc/sysctl.conf ]; then
+        ${pkgs.coreutils}/bin/install -d -m 0700 /run/.openbsd-sysctl
+        while IFS='=' read -r key value; do
+          case "$key" in ""|*[!a-zA-Z0-9_.-]*) continue ;; esac
+          if initial=$(${pkgs.openbsd.sysctl}/bin/sysctl -n "$key"); then
+            printf '%s\n' "$initial" > "/run/.openbsd-sysctl/$key"
+          fi
+        done < /etc/sysctl.conf
+      fi
     '';
     # dev_mkdb creates dev.db as a file. Only its parent directory is needed here.
     environment.etc."rc".source = lib.mkForce (

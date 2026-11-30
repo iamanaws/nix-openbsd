@@ -60,7 +60,7 @@ A cached test can reuse their outputs.
 | Toolchains | Go `cmd`, race and non-short standard tests have not run. Compiler-rt coverage is limited to builtins, excluding sanitizers. |
 | libc++ | OpenBSD has C-locale formatting and UTF-8 conversion; regional locale and missing `quick_exit` tests are unsupported. |
 | Networking | DHCP renewals record DNS changes but refresh proposals on reacquisition. SLAAC ignores advertised search domains. See [networking](networking.md). |
-| Routing/VPNs | BGP and PSK IKEv2 are tested; OSPF, RIP, IKEv1, certificates, timed rekeying and live network switching are not. |
+| Routing/VPNs | Two-router tests cover BGP and PSK IKEv2 traffic. Live switches cover OSPF, RIP and IKEv1 service changes. Protocol interoperability for those three, certificates and timed rekeying remain untested. |
 | DNS/NTP | Local fixtures do not validate DNSSEC or clock accuracy. |
 | Mail | Local Unix-socket delivery only; custom TCP listeners, relaying, TLS and filters are unvalidated. |
 | Inherited services | Native package builds currently block D-Bus (kqueue detection), fcron (`SO_PASSCRED`) and Redis (jemalloc tests). PostgreSQL live switching is untested. |

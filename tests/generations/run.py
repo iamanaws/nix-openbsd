@@ -157,6 +157,7 @@ test "$(readlink -f /nix/var/nix/profiles/system)" = {a}''',
         shutil.copyfile(Path(__file__).with_name('cron-check.sh'), payload / 'cron-check.sh')
         shutil.copyfile(Path(__file__).with_name('ntpd-check.sh'), payload / 'ntpd-check.sh')
         shutil.copyfile(Path(__file__).with_name('ssh-check.sh'), payload / 'ssh-check.sh')
+        shutil.copyfile(Path(__file__).with_name('routing-check.sh'), payload / 'routing-check.sh')
         ntpd_check = f'''{fetch} {url}/ntpd-check.sh -o /tmp/ntpd-check.sh
 source /tmp/ntpd-check.sh'''
         metadata = json.loads((Path(args.system_a) / 'openbsd-system.json').read_text())
@@ -182,6 +183,8 @@ ssh_setup
 ssh_process() {{ ps -ax -o pid=,comm= | awk '$2 == "sshd" {{ print $1 }}'; }}
 ssh_pid=$(ssh_process)
 test -n "$ssh_pid"
+initial_hostname=$(hostname)
+initial_forwarding=$(sysctl -n net.inet.ip.forwarding)
 {ntpd_check}
 ntpd_check 127.0.0.2
 ntpd_pid=$(ntpd_process)
@@ -283,6 +286,9 @@ daemon_pid() {{
 old_daemon=$(daemon_pid)
 $rebuild switch --store-path {b}
 ssh_check_key_only
+test "$(hostname)" = generation-b
+ifconfig lo0 | grep -F 'inet 192.0.2.22 '
+test "$(sysctl -n net.inet.ip.forwarding)" = 1
 grep -Fx 'generation B' /etc/generation-test
 /etc/rc.d/sensorsd check
 NIX_REMOTE=daemon nix-store --check-validity {b}
@@ -293,6 +299,9 @@ test "$(readlink -f /nix/var/nix/profiles/system)" = {b}
 $rebuild switch --rollback
 test "$(daemon_pid)" != "$new_daemon"
 NIX_REMOTE=daemon nix-store --check-validity {a}
+test "$(hostname)" = "$initial_hostname"
+if ifconfig lo0 | grep -F 'inet 192.0.2.22 '; then exit 1; fi
+test "$(sysctl -n net.inet.ip.forwarding)" = "$initial_forwarding"
 test ! -e /etc/generation-test
 ntpd_check 127.0.0.2
 directory_check "700:$daemon_owner"
@@ -303,6 +312,8 @@ ssh_check_rollback
 sqlite3 /var/lib/cron-test/jobs.db "delete from runs where generation = 'a';"
 cron_wait a
 test "$(sqlite3 /var/lib/cron-test/jobs.db \"select count(*) from runs where generation = 'b';\")" -gt 0
+{fetch} {url}/routing-check.sh -o /tmp/routing-check.sh
+bash /tmp/routing-check.sh {fixtures} {a}
 for root in /nix/var/nix/gcroots/openbsd-system.*; do test ! -d "$root"; done
 echo LIVE_SWITCH_PASS
 '''

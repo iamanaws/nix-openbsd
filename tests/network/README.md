@@ -44,5 +44,6 @@ Results and consoles live under the test work directory.
 `--timeout` includes fixture preparation. Peer reboot recovery allows the
 five-minute IKE exchange timeout and automatic retry.
 
-Coverage excludes OSPF, RIP, IKEv1, certificates, timed rekeying and live network
-generation switching. See [status](../../docs/status.md).
+The [generation tests](../generations/README.md) switch OSPF, RIP and IKEv1
+services on a running system. The two-router suite covers BGP and IKEv2 with a
+pre-shared key. Certificates and timed rekeying remain untested.

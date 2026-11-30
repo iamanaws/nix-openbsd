@@ -160,13 +160,13 @@ files under `/etc` take effect during activation.
 | `ntpd`, `httpd`, `relayd` and `smtpd` | Checks the new configuration before restarting the daemon. |
 | nginx | Checks the configuration with `nginx -t`, then reloads when `services.nginx.enableReload` is enabled or restarts otherwise. |
 | DNS | Updates resolvd’s input file. Checks the unwind configuration before reloading it. |
+| Networking | Applies address and route changes, loads PF rules and replaces managed IPsec flows. |
 | Logging and rotation | Restarts syslogd when its configuration changes. Checks rotation rules with `newsyslog -n` while syslogd keeps running. |
 | Doas | Checks rules with `doas -C` and updates the privileged wrappers. |
 | Other rc services | Restarts a running daemon when its command, flags or configuration changes. Reruns changed one-shot services. |
 
 Changes to the kernel, init, boot console and automatic mounts require
 selecting the generation with `nixos-rebuild boot` and rebooting.
-Use the same procedure for interface, packet filter and sysctl changes.
 
 Log files and [service directories](services.md#service-directories) are prepared
 at boot and activation without truncating existing contents.

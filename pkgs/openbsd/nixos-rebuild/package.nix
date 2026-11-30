@@ -7,6 +7,7 @@
   nix,
   bash,
   coreutils,
+  openbsd,
   gnugrep,
   findutils,
   jq,
@@ -20,12 +21,18 @@ let
     replacements = {
       inherit runtimeShell;
       live = ./live.sh;
+      runtimeState = ./runtime-state.sh;
       path = lib.makeBinPath [
         nix
         bash
         coreutils
         gnugrep
         findutils
+        openbsd.hostname
+        openbsd.ifconfig
+        openbsd.route
+        openbsd.sysctl
+        openbsd.pfctl
         jq
         less
       ];

@@ -185,6 +185,53 @@ test ! -f {system}/fail-activate
         self.assertEqual(self.events.read_text(), '')
         self.assertEqual(self.profile.resolve(), self.b)
 
+    def test_rejected_sysctl_with_zero_exit_status_recovers(self):
+        (self.b / 'etc/sysctl.conf').write_text('net.test=9\n')
+        self.executable('sysctl', """if [ "$1" = -n ]; then echo 0; else echo 'sysctl: invalid value' >&2; fi""")
+        result = self.run_rebuild('test', '--store-path', self.b, success=False)
+        self.assertIn('invalid value', result.stderr)
+        self.assertTrue(self.running.exists())
+        self.assertEqual((self.root / 'run/current-system').resolve(), self.a)
+
+    def test_blocked_switch_requires_explicit_boot(self):
+        (self.b / 'etc/sysctl.conf').write_text('kern.securelevel=2\n')
+        preview = self.run_rebuild('dry-activate', '--store-path', self.b)
+        self.assertIn('securelevel', preview.stderr)
+        self.run_rebuild('test', '--store-path', self.b, success=False)
+        self.assertEqual(self.profile.resolve(), self.a)
+        original = self.default.read_text()
+        result = self.run_rebuild('switch', '--store-path', self.b, success=False)
+        self.assertIn("'nixos-rebuild boot'", result.stderr)
+        self.assertNotIn('--store-path', result.stderr)
+        self.assertEqual(self.default.read_text(), original)
+        self.assertFalse(self.default.with_name('2.conf').exists())
+        self.assertEqual((self.root / 'run/current-system').resolve(), self.a)
+        self.assertEqual(self.profile.resolve(), self.b)
+        self.run_rebuild('boot', '--store-path', self.b)
+        self.assertEqual(set(self.events.read_text().splitlines()), {'a check'})
+        self.assertEqual((self.root / 'run/current-system').resolve(), self.a)
+        self.assertEqual(self.profile.resolve(), self.b)
+        self.assertIn(str(self.b / 'kernel'), self.default.read_text())
+
+    def test_ipsec_association_change_blocks_other_service_updates(self):
+        self.executable('ipsecctl', 'test "$1" = -nv && cat')
+        for system in (self.a, self.b):
+            meta = system / 'openbsd-system.json'
+            content = json.loads(meta.read_text())
+            content['ipsecCommand'] = [str(self.root / 'bin/ipsecctl')]
+            content['services']['ipsec'] = {
+                'script': 'ipsec', 'files': ['ipsec.conf'], 'oneshot': True,
+            }
+            content['etc']['ipsec.conf'] = str(system / 'policy')
+            meta.write_text(json.dumps(content))
+            (system / 'etc/ipsec.conf').write_text('esp transport from 192.0.2.1 to 192.0.2.2\n')
+        original = self.default.read_text()
+        result = self.run_rebuild('switch', '--store-path', self.b, success=False)
+        self.assertIn('IPsec cannot replace these security associations atomically', result.stderr)
+        self.assertEqual(self.default.read_text(), original)
+        self.assertEqual((self.root / 'run/current-system').resolve(), self.a)
+        self.assertEqual(self.events.read_text().splitlines(), ['a check'])
+
     def test_live_upgrade_from_legacy_serial_metadata(self):
         meta = self.b / 'openbsd-system.json'
         content = json.loads(meta.read_text())
