@@ -11,6 +11,9 @@ See [status and limitations](docs/status.md).
 
 ## Quick start
 
+See [Getting started](docs/quickstart.md) to try the VM, install Nix on
+OpenBSD, or configure your own system.
+
 On x86_64 Linux with KVM and Nix flakes enabled:
 
 ```sh
@@ -35,16 +38,10 @@ releases and experimental ARM Linux/macOS launchers.
 
 | Guide | Contents |
 | --- | --- |
-| [VM](docs/vm.md) | Hosts, releases, resources and persistent state. |
+| [VM](docs/vm.md) | Hosts, SSH, persistent state and disk images. |
 | [Configuration](docs/configuration.md) | Personal systems, live updates and rollback. |
-| [Installation](docs/installation.md) | Existing OpenBSD hosts, conversion and base maintenance. |
+| [Installation](docs/installation.md) | Install Nix on stock OpenBSD. |
 | [Networking](docs/networking.md) | DHCP, SLAAC, DNS proposals, routing and VPNs. |
 | [Services](docs/services.md) | Directories, doas, local mail and maintenance. |
-| [Modules](modules/README.md) | Module integration and service handlers. |
-| [Development](docs/development.md) | Native packages, toolchains and build targets. |
-| [Testing](docs/testing.md) | Suite selection, fixtures and reports. |
-| [Status](docs/status.md) | Recorded results and limitations. |
-| [Roadmap](docs/roadmap.md) | Remaining work. |
-| [Nix internals](docs/nix-internals.md) | Runtime fixes and bootstrap history. |
-| [Build isolation](docs/build-isolation.md) | Sandbox configuration, lifecycle and limits. |
-| [Upstream](docs/upstream.md) | Patch owners, review notes and removal criteria. |
+
+See [development](docs/development.md) for working on the project.

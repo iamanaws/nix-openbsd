@@ -14,14 +14,27 @@ a gzip archive that the base system can extract. The tested archive is 47 MiB.
 It does not install a daemon, build users, a kernel, boot files or system
 activation scripts.
 
-On a [supported image host](vm.md#hosts), build the archive:
+Download the prebuilt installer for OpenBSD 8.0/amd64 from the installer pin
+on [Cachix](https://app.cachix.org/cache/nix-openbsd#pins).
+To build your own copy on a [supported image host](vm.md#hosts), use:
 
 ```sh
 nix build .#native-nix-binary-tarball -o result-installer
 ```
 
-Copy `result-installer/nix-2.35.2-x86_64-openbsd.tar.gz` to the OpenBSD host
-through a trusted connection. As the regular user who will own the store:
+If you built the archive, copy
+`result-installer/nix-2.35.2-x86_64-openbsd.tar.gz` to the OpenBSD host.
+For the published Nix 2.35.2 archive, check its SHA-256 before extracting:
+
+```sh
+sha256 -q nix-2.35.2-x86_64-openbsd.tar.gz
+```
+
+```text
+751e6441b2297e9ca887cb98fcbe28e1b8cacf03cbabab12378cf014aea0a2a8
+```
+
+As the regular user who will own the store:
 
 ```sh
 uname -sr
