@@ -28,7 +28,7 @@ With `/etc/nixos/configuration.nix`, run `doas nixos-rebuild boot`.
 
 ## Package profiles
 
-Native systems include `rcctl` for service management. The default profile also
+Native systems include `rcctl` for service management and `man` for reading manual pages. The default profile also
 provides `netstat`, `ping`, `route` and `traceroute`. To omit those four tools
 from the system path, set `environment.defaultPackages` in `configuration.nix`.
 
@@ -38,7 +38,7 @@ from the system path, set `environment.defaultPackages` in `configuration.nix`.
 }
 ```
 
-The [minimal profile](../modules/profiles/minimal.nix) sets this option for you.
+The [minimal profile](../modules/profiles/minimal.nix) omits the default tools and manual pages.
 You can import it by path or use the flake export `nix-openbsd.nixosModules.minimal`.
 Both profiles include packages you add to `environment.systemPackages`.
 

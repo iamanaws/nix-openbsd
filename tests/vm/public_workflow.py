@@ -73,6 +73,7 @@ nixos-rebuild boot --store-path "$personal"
         'personal': '''personal=$(cat /home/bestie/public-test/personal-system)
 test "$(readlink -f /run/current-system)" = "$personal"
 test "$(hostname)" = my-openbsd
+su -l bestie -c 'test -f "$(man -w nixos-rebuild)" && apropos nixos-rebuild | grep -F "nixos-rebuild(8)"'
 test "$(hello)" = 'Hello, world!'
 /etc/rc.d/resolvd check
 test ! -e /etc/rc.d/httpd

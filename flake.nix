@@ -65,11 +65,35 @@
         inherit nixbsd;
         project = self.outPath;
       };
-      nativeModule = {
+      baseConfiguration = nixbsd.outPath + "/configurations/openbsd-base";
+      nativeModule = { config, ... }: {
+        # Keep the base system settings and let native profiles choose their documentation.
+        disabledModules = [ baseConfiguration ];
         imports = [
+          (
+            {
+              config,
+              lib,
+              pkgs,
+              ...
+            }@args:
+            removeAttrs (import baseConfiguration args) [ "documentation" ]
+          )
           ./modules/system/generations.nix
           ./modules/system/locale.nix
         ];
+        documentation = {
+          man.cache.enable = lib.mkDefault config.documentation.man.mandoc.enable;
+          man.man-db.enable = lib.mkDefault false;
+          man.mandoc.enable = lib.mkDefault (
+            config.documentation.enable
+            && config.documentation.man.enable
+            && !config.documentation.man.man-db.enable
+          );
+          doc.enable = lib.mkDefault false;
+          info.enable = lib.mkDefault false;
+          nixos.enable = lib.mkDefault false;
+        };
         nix.package = lib.mkDefault nativeNix;
         security.doas.enable = lib.mkDefault true;
         services.smtpd.enable = lib.mkDefault true;
@@ -326,7 +350,6 @@
         nixbsd.lib.nixbsdSystem {
           inherit specialArgs;
           modules = [
-            (nixbsd.outPath + "/configurations/openbsd-base")
             ./modules/system/openbsd.nix
             nixpkgsModule
             ./modules/profiles/common.nix
