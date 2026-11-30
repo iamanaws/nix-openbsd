@@ -126,8 +126,46 @@ OpenBSD. Converting the base system in place is [planned](roadmap.md#existing-in
 
 ## Install a managed system
 
-This installs a new system and erases the target disk. On amd64 UEFI machines,
-boot the official OpenBSD 8.0 installer (`install80.img` or `cd80.iso`) and
+Build an amd64 UEFI installer USB from your host configuration. It carries the
+complete system and works offline on the target. The installation erases the
+selected disk.
+
+For an encrypted root, configure two [disk IDs](configuration.md#build-images):
+one for the softraid root (`.a`) and one for EFI on the physical disk (`.i`).
+For a plain root, use the same ID for both. The default plain layout uses
+`/dev/sd0a` and `/dev/sd0i`.
+
+From your flake directory:
+
+```sh
+nix run --inputs-from . nix-openbsd#build-image -- .#my-openbsd
+```
+
+For a plain Nix module, use a nix-openbsd checkout:
+
+```sh
+nix-build ~/src/nix-openbsd/installer --argstr configuration "$PWD/configuration.nix"
+```
+
+Linux assembles the image. Uncached native packages need an OpenBSD builder.
+For a keyboard and display, set `boot.loader.stand-openbsd.console` to `"pc0"`
+in the host configuration. Write `result/install.img` to the whole USB device
+and boot it. Choose **(S)hell** and identify the USB with `sysctl hw.disknames` (disk ID
+`6e69786f62736469`). For a USB at `sd1`:
+
+```sh
+cd /dev && sh MAKEDEV sd1
+mount -r /dev/sd1a /mnt
+sh /mnt/install
+```
+
+Choose the target disk and confirm its name. For an encrypted root, enter
+the passphrase when prompted. After installation, run `halt -p`, remove the USB
+and boot the installed disk.
+
+### Using stock OpenBSD media
+
+Boot the official OpenBSD 8.0 installer (`install80.img` or `cd80.iso`) and
 choose **(S)hell**. On an existing OpenBSD 8.0 system, you can also start the
 installer by typing `bsd.rd` at the `boot>` prompt.
 

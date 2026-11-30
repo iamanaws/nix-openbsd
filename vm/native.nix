@@ -2,6 +2,7 @@
   cross,
   nixbsdSource,
   nativeSystem,
+  buildNativeSystem ? false,
   hostPkgs,
   pkgs ? cross.buildPackages,
   rootSize ? "4g",
@@ -23,11 +24,15 @@ let
       builtins.appendContext path { "${path}".path = true; };
   # Linux assembles an already-built native closure, fetched from the cache.
   path = builtins.unsafeDiscardStringContext nativeSystem.outPath;
-  system = builtins.appendContext path {
-    "${path}" = {
-      path = true;
-    };
-  };
+  system =
+    if buildNativeSystem then
+      nativeSystem
+    else
+      builtins.appendContext path {
+        "${path}" = {
+          path = true;
+        };
+      };
   registration = pkgs.closureInfo { rootPaths = [ system ]; };
   database =
     pkgs.runCommand "native-system-database" { nativeBuildInputs = [ hostPkgs.nix.nix-cli ]; }

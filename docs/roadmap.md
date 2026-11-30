@@ -44,9 +44,6 @@ stock root filesystem.
 
 ## Installation and recovery media
 
-Build an installer image that boots OpenBSD and carries the target machine's
-kernel, packages and configuration for offline installation.
-
 Add an explicit boot menu entry to grow root from a RAM disk. Start with the
 managed image layout. Grow and check the unmounted filesystem before booting
 the installed system.

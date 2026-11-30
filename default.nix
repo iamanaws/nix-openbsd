@@ -1,12 +1,9 @@
 {
   configuration ? /etc/nixos/configuration.nix,
+  imageVariant ? null,
 }:
 let
-  lock = builtins.fromJSON (builtins.readFile ./flake.lock);
-  compat = lock.nodes.flake-compat.locked;
-  project = import (builtins.fetchTarball {
-    inherit (compat) url;
-    sha256 = compat.narHash;
-  }) { src = ./.; };
+  system = (import ./compat.nix).lib.mkNativeSystem { modules = [ configuration ]; };
+  inherit (system.config.system) build;
 in
-(project.outputs.lib.mkNativeSystem { modules = [ configuration ]; }).config.system.build.toplevel
+if imageVariant == null then build.toplevel else build.images.${imageVariant}

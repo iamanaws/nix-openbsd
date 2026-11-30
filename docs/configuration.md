@@ -51,16 +51,20 @@ image. Existing disks retain their size. Choose a larger root for local builds
 or many retained generations. Package evaluation can fetch additional sources
 and compiler inputs beyond the initial image.
 
-For a disk partitioned with the OpenBSD installer, including an encrypted root,
-build the [installation set](installation.md#install-a-managed-system).
+To install onto another disk, build the [installer USB](installation.md#install-a-managed-system).
+The image variant is `system.build.images.raw-installer`.
 
-For a new image, generate a disk ID (DUID) once:
+For a new disk, generate a disk ID (DUID) on the build host:
 
 ```sh
 od -An -N8 -tx1 /dev/urandom | tr -d ' \n'
 ```
 
-Use that 16-digit value in both filesystem devices, replacing this example ID:
+For a plain root, use the same value for both devices. For an encrypted
+installation, run the command twice. Use the first value for root (`.a`) and
+the second for EFI (`.i`). The installer writes both IDs to the disklabels.
+
+A plain layout looks like this:
 
 ```nix
 { lib, ... }:
@@ -98,8 +102,7 @@ the host. macOS uses a matching Linux builder as described in the
 
 For an existing configuration, `lib.mkNativeImages` takes the result of
 `lib.mkNativeSystem`, a host `system` and an optional `rootSize` (default `"4g"`).
-It returns `image`, `rawImage` and `installSet`, as used in the
-[template](../templates/native-system/flake.nix).
+It returns `image`, `rawImage`, `installSet` and `rawInstaller`.
 Set `rootSize = null` to size the root filesystem from its contents.
 Installed disks use [offline expansion](vm.md#disk-expansion).
 

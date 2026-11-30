@@ -74,6 +74,11 @@ assert images.native-raw-image.format == "raw";
 assert images.native-raw-image.filename == "disk.img";
 assert images.native-system-image.filename == "openbsd-native.qcow2";
 assert duidImages.rawImage.format == "raw";
+assert configuration.config.system.build.images.raw-installer.name == "openbsd-raw-installer";
+assert configuration.config.system.build.images.raw-installer.passthru.filePath == "install.img";
+assert (imagesFor "${diskId}.a" "fedcba9876543210.i").rawInstaller.name == "openbsd-raw-installer";
+assert !(builtins.tryEval (imagesFor "${diskId}.b" "${diskId}.i").rawInstaller.name).success;
+assert !(builtins.tryEval (imagesFor "6e69786f62736469.a" "${diskId}.i").rawInstaller.name).success;
 assert
   (imagesFor "${diskId}.a" "fedcba9876543210.i").installSet.name == "openbsd-native-install-set";
 assert lib.hasInfix "fsck -y ${rootArgument}" duidSystem.config.system.activationScripts.script;

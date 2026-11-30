@@ -43,7 +43,8 @@ class RebuildTests(unittest.TestCase):
             executable(root / 'bin/nix', '''
 printf '%s\n' "$@" > build-args
 test "${FAIL_BUILD:-0}" = 0
-ln -sfn "$PWD/nix/store/system" result-system
+while [[ "$1" != --out-link ]]; do shift; done
+ln -sfn "$PWD/nix/store/system" "$2"
 if [[ "$0" == */nix-build ]]; then echo "$PWD/nix/store/system"; fi
 ''')
             (root / 'bin/nix-build').symlink_to('nix')
@@ -78,6 +79,15 @@ if [[ "$0" == */nix-build ]]; then echo "$PWD/nix/store/system"; fi
             self.assertEqual(result.stdout.splitlines(), [str(target)])
             self.assertEqual((root / 'build-args').read_text().splitlines(), [
                 '/project/default.nix', '--out-link', 'result-system', '--argstr', 'configuration', str(config)])
+            image_args = ['--image-variant', 'raw-installer']
+            self.assertEqual(run('build-image', *image_args, *file_args, TEST_UID='1000').returncode, 0)
+            self.assertEqual((root / 'build-args').read_text().splitlines(), [
+                '/project/default.nix', '--out-link', 'result', '--argstr', 'imageVariant',
+                'raw-installer', '--argstr', 'configuration', str(config)])
+            self.assertEqual(run('build-image', *image_args, '--flake', '.#test', TEST_UID='1000').returncode, 0)
+            self.assertEqual((root / 'build-args').read_text().splitlines(), [
+                'build', '--out-link', 'result', '.#nixosConfigurations.test.config.system.build.images.raw-installer'])
+            self.assertFalse((root / 'activated').exists())
             self.assertNotEqual(run('boot', *file_args, FAIL_BUILD='1').returncode, 0)
             self.assertFalse((root / 'activated').exists())
             self.assertEqual(run('boot', *file_args).returncode, 0)

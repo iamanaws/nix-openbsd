@@ -66,7 +66,9 @@
         project = self.outPath;
       };
       baseConfiguration = nixbsd.outPath + "/configurations/openbsd-base";
-      nativeModule = { config, ... }: {
+      nativeModule = { config, pkgs, ... }: {
+        system.build.images.raw-installer =
+          (mkNativeImages { configuration = { inherit config pkgs; }; }).rawInstaller;
         # Keep the base system settings and let native profiles choose their documentation.
         disabledModules = [ baseConfiguration ];
         imports = [
@@ -137,19 +139,23 @@
           efiDevice = configuration.config.fileSystems."/boot/efi".device;
           duid = builtins.match "([0-9a-f]{16})[.]a" rootDevice;
           diskId = if duid == null then null else builtins.head duid;
-          images = import ./vm/native.nix {
-            cross = openbsdWebserver.pkgs;
-            hostPkgs = hostPackages.${imageSystem};
-            pkgs =
-              if imageSystem == "x86_64-linux" then
-                openbsdWebserver.pkgs.buildPackages
-              else
-                hostPackages.${imageSystem};
-            nixbsdSource = nixbsd.outPath;
-            nativeSystem = configuration.config.system.build.toplevel;
-            console = configuration.config.boot.loader.stand-openbsd.console;
-            inherit rootSize diskId;
-          };
+          images = imagesFor false;
+          imagesFor =
+            buildNativeSystem:
+            import ./vm/native.nix {
+              inherit buildNativeSystem;
+              cross = openbsdWebserver.pkgs;
+              hostPkgs = hostPackages.${imageSystem};
+              pkgs =
+                if imageSystem == "x86_64-linux" then
+                  openbsdWebserver.pkgs.buildPackages
+                else
+                  hostPackages.${imageSystem};
+              nixbsdSource = nixbsd.outPath;
+              nativeSystem = configuration.config.system.build.toplevel;
+              console = configuration.config.boot.loader.stand-openbsd.console;
+              inherit rootSize diskId;
+            };
           diskImages =
             assert lib.assertMsg (
               (rootDevice == "/dev/sd0a" && efiDevice == "/dev/sd0i")
@@ -165,6 +171,24 @@
         {
           inherit (diskImages) image rawImage;
           inherit (images) installSet;
+          rawInstaller =
+            assert lib.assertMsg
+              (
+                builtins.attrNames configuration.config.fileSystems == [
+                  "/"
+                  "/boot/efi"
+                ]
+                && configuration.config.fileSystems."/".fsType == "ffs"
+                && configuration.config.fileSystems."/boot/efi".fsType == "msdos"
+                && configuration.config.swapDevices == [ ]
+              )
+              "The installer supports an FFS root and EFI partition. Use the stock installer for other layouts.";
+            import ./installer/image.nix {
+              pkgs = hostPackages.${imageSystem};
+              inherit rootDevice efiDevice;
+              inherit (configuration.config.boot.loader.stand-openbsd) console;
+              installSet = (imagesFor true).installSet;
+            };
         };
       nativeImages = lib.genAttrs [ system "aarch64-linux" ] (
         imageSystem:
@@ -375,6 +399,22 @@
       };
 
       apps = forAllHosts (hostSystem: {
+        build-image = {
+          type = "app";
+          program = "${
+            hostPackages.${hostSystem}.writeShellApplication {
+              name = "build-image";
+              runtimeInputs = with hostPackages.${hostSystem}; [
+                nix
+                jq
+                coreutils
+              ];
+              text = builtins.replaceStrings [ "@expression@" ] [ "${self.outPath}/installer" ] (
+                builtins.readFile ./installer/build-image.sh
+              );
+            }
+          }/bin/build-image";
+        };
         test = {
           type = "app";
           program = "${

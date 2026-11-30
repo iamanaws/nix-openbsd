@@ -15,6 +15,10 @@
 .Cm switch | boot
 .Fl -rollback
 .Nm
+.Cm build-image
+.Op Fl -image-variant Ar name
+.Op Fl -file Ar file | Fl -flake Ar flake#name
+.Nm
 .Cm list-generations
 .Sh DESCRIPTION
 .Nm
@@ -38,6 +42,11 @@ The next reboot uses the existing boot default.
 .It Cm build
 Print the store path of the new system.
 This operation can be run by an ordinary user.
+.It Cm build-image
+Build the selected image and link it to
+.Pa result .
+List the available variants when called without
+.Fl -image-variant .
 .It Cm dry-activate
 Check the new configuration and show which services would change during
 live activation.
@@ -70,6 +79,10 @@ from the flake's
 For example, use
 .Li .#my-openbsd
 for a host defined in the current directory.
+.It Fl -image-variant Ar name
+Select
+.Cm raw-installer
+for an amd64 UEFI installation USB.
 .It Fl -store-path Ar path
 Use a previously built system, such as
 .Pa ./result-system .

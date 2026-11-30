@@ -160,3 +160,18 @@ python3 tests/cache/check.py path:"$PWD" --bootstrap --cross
 
 Source-specific reproducers in `tests/upstream` remain manual.
 [Status](status.md) records results and coverage limits.
+
+## Installer USB
+
+On amd64 Linux with KVM, test a serial-console installer image using the
+reference root login. Supply the OVMF firmware directory and add
+`--encrypted` for a softraid root.
+
+```sh
+export OVMF_FD=$(nix-build '<nixpkgs>' -A OVMF.fd --no-out-link)
+nix-shell -p qemu 'python3.withPackages (p: [ p.pexpect ])' --run \
+  'python3 tests/vm/install.py --firmware "$OVMF_FD/FV" result/install.img'
+```
+
+The test installs onto a temporary disk without networking, removes the USB,
+boots the installed generation and runs `nixos-rebuild dry-activate`.
