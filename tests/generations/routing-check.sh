@@ -2,6 +2,30 @@ set -eu
 fixtures=$1
 previous=$2
 rebuild="$previous/sw/bin/nixos-rebuild"
+pfctl="$previous/sw/bin/pfctl"
+check_pf_removed() {
+    local remaining interfaces
+    test ! -e /etc/pf.conf
+    test ! -e /etc/pf.os
+    "$pfctl" -si | grep -F 'Status: Disabled'
+    remaining=$("$pfctl" -sr)
+    test -z "$remaining"
+    interfaces=$("$pfctl" -sI -v)
+    if grep -F '(skip)' <<< "$interfaces"; then exit 1; fi
+}
+rules=$("$pfctl" -sr)
+test -n "$rules"
+"$rebuild" test --store-path "$fixtures/no-pf"
+check_pf_removed
+if "$rebuild" test --store-path "$fixtures/failed-pf-start" >/tmp/pf-start.log 2>&1; then exit 1; fi
+grep -F 'restoring the previous configuration' /tmp/pf-start.log
+if grep -F 'Recovery incomplete' /tmp/pf-start.log; then exit 1; fi
+test "$(readlink -f /run/current-system)" = "$(readlink -f "$fixtures/no-pf")"
+check_pf_removed
+"$rebuild" test --store-path "$previous"
+"$pfctl" -si | grep -F 'Status: Enabled'
+restored=$("$pfctl" -sr)
+test "$restored" = "$rules"
 # The extra daemons use an isolated Ethernet interface inside the guest.
 ifconfig vether0 create
 ifconfig pflog0 create 2>/dev/null || ifconfig pflog0 >/dev/null

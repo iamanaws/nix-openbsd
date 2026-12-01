@@ -173,6 +173,12 @@ withdraw_network() {
     done <<< "$interfaces"
 }
 
+clear_pf_config() {
+    # Reset stages interface flags. The rules transaction commits them
+    # without loading /etc/pf.os, which activation may have removed.
+    pfctl -q -F osfp && pfctl -q -F Reset && pfctl -q -F rules
+}
+
 set_filter() {
     local want=$1 status
     status=$(pfctl -s info) || return 1

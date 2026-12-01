@@ -21,12 +21,12 @@ let
     environment.systemPackages = [ pkgs.sqlite ];
     services.cron = {
       enable = true;
+      controlPackage = lib.mkIf (!withCronctl) null;
       systemCronJobs = lib.mkBefore [
         ''MAILTO=""''
         "@reboot daemon ${pkgs.coreutils}/bin/echo boot >> /var/lib/cron-test/boots"
       ];
-    }
-    // lib.optionalAttrs (!withCronctl) { controlPackage = null; };
+    };
     services.tempfiles.directories = {
       "/var/lib/cron-test" = {
         mode = "0700";
@@ -101,6 +101,8 @@ let
       })
     ]);
     routing = system [ ./routing.nix ];
+    no-pf = system [ ({ lib, ... }: { services.pf.enable = lib.mkForce false; }) ];
+    failed-pf-start = system [ { init.services.pf.postStart = "false"; } ];
     dhcpcd = system [ { networking.dhcpcd.enable = true; } ];
     flows = system [
       ./routing.nix

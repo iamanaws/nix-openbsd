@@ -166,7 +166,7 @@ live_apply() {
     done < <(service_order "$target")
     if $pf_changed; then
         pf_touched=true
-        if ! test -e "$target/etc/pf.conf"; then pfctl -f /dev/null || return 1; fi
+        if ! test -e "$target/etc/pf.conf"; then clear_pf_config || return 1; fi
         if jq -e '.boot.rc.pf == true or .boot.rc.pf == "YES"' "$new_meta" >/dev/null; then
             set_filter true || return 1
         else
@@ -228,7 +228,7 @@ live_recover() {
     fi
     if $pf_touched; then
         if ! test -e "$old/etc/pf.conf"; then
-            pfctl -f /dev/null || failed=1
+            clear_pf_config || failed=1
         elif [[ " ${live_oneshots[*]} " != *" pf "* ]]; then
             pfctl -f "$old/etc/pf.conf" || failed=1
         fi
