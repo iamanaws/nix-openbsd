@@ -1,0 +1,55 @@
+{ nixbsd, seedMetadata }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
+let
+  # Pure flake evaluation can read these local sources by their content hash.
+  source = input: ''
+    (builtins.path {
+        path = "${input.outPath}";
+        name = "source";
+        sha256 = "${input.narHash}";
+      })'';
+  bootstrap = builtins.unsafeDiscardStringContext (builtins.toJSON seedMetadata);
+  nixpkgs =
+    pkgs.runCommand "nixpkgs-openbsd"
+      {
+        inherit bootstrap;
+        passAsFile = [ "bootstrap" ];
+      }
+      ''
+        mkdir "$out"
+        # Preserve source imports such as <nixpkgs/lib>.
+        shopt -s dotglob
+        ln -s ${nixbsd.inputs.nixpkgs}/* "$out/"
+        rm -f "$out/default.nix" "$out/flake.nix" "$out/flake.lock"
+        mkdir "$out/nix-openbsd"
+        cp -R ${../../overlays} "$out/nix-openbsd/overlays"
+        cp -R ${../../pkgs} "$out/nix-openbsd/pkgs"
+        cp "$bootstrapPath" "$out/bootstrap.json"
+        cat > "$out/default.nix" <<'NIX'
+        import ./nix-openbsd/pkgs/openbsd/package-set.nix {
+          nixpkgs = ${source nixbsd.inputs.nixpkgs};
+          nixbsdSource = ${source nixbsd};
+          seedMetadata = builtins.fromJSON (builtins.readFile ./bootstrap.json);
+        }
+        NIX
+        cat > "$out/flake.nix" <<'NIX'
+        { outputs = { self }: { legacyPackages.x86_64-openbsd = import ./default.nix {}; }; }
+        NIX
+      '';
+in
+{
+  imports = [ "${nixbsd.inputs.nixpkgs}/nixos/modules/config/nix-flakes.nix" ];
+
+  config = lib.mkIf config.nix.enable {
+    nix.registry.nixpkgs.to = lib.mkDefault {
+      type = "path";
+      path = "${nixpkgs}";
+    };
+    nix.settings.nix-path = lib.mkDefault [ "nixpkgs=${nixpkgs}" ];
+  };
+}

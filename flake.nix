@@ -33,42 +33,14 @@
       forAllHosts = lib.genAttrs hostSystems;
 
       seedMetadata = import ./pkgs/openbsd/native-bootstrap.nix { pkgs = openbsdBase.pkgs; };
-      # Match the VM's seed references: store outputs, without Linux build derivations.
-      seed = lib.mapAttrsRecursive (
-        _: value:
-        if builtins.isString value && lib.hasPrefix "/nix/store/" value then
-          let
-            path = builtins.unsafeDiscardStringContext value;
-          in
-          builtins.appendContext path {
-            "${path}" = {
-              path = true;
-            };
-          }
-        else
-          value
-      ) seedMetadata;
-      nativePackages = import ./pkgs/openbsd/native-packages.nix {
+      nativeSystemPackages = import ./pkgs/openbsd/package-set.nix {
         nixpkgs = nixbsd.inputs.nixpkgs.outPath;
-        bootstrap = lib.mapAttrs (
-          _: p:
-          removeAttrs p [ "path" ]
-          // {
-            type = "derivation";
-            outPath = p.path;
-          }
-        ) seed;
-      };
-      nativeNix = import ./pkgs/openbsd/native-nix.nix {
-        pkgs = nativePackages;
         nixbsdSource = nixbsd.outPath;
-      };
-      nativeSystemPackages = import ./pkgs/openbsd/native-system-packages.nix {
-        inherit nativeNix;
-        nixbsdSource = nixbsd.outPath;
-      };
+        inherit seedMetadata;
+      } { };
+      nativeNix = nativeSystemPackages.nix;
       nixpkgsModule = import ./modules/system/nixpkgs.nix {
-        inherit nixbsd;
+        inherit nixbsd seedMetadata;
         project = self.outPath;
       };
       switchModule = nixbsd.outPath + "/modules/system/activation/switchable-system.nix";

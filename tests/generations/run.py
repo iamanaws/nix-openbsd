@@ -448,6 +448,8 @@ for user in nobody daemon sshd nixbld1; do
     test -x "$shell"
     if "$shell"; then exit 1; fi
 done
+test "$(nix shell --offline nixpkgs#hello -c hello)" = 'Hello, world!'
+test "$(nix-shell -p hello --run hello)" = 'Hello, world!'
 test "$(hello)" = 'Hello, world!'
 /etc/rc.d/resolvd check
 test ! -e /etc/rc.d/httpd

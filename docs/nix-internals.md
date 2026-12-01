@@ -34,6 +34,12 @@ linker name for Git HTTPS, and root running/booted systems against GC.
 
 ## Cross-built bootstrap
 
+The native package set records the cross-built bootstrap tools as store paths.
+Nix fetches missing paths during evaluation, even for a cached package.
+Passing the producing derivations instead lets Nix evaluate packages offline
+from pinned sources. This changes native store paths, including LLVM's, so
+the change belongs with a toolchain rebuild.
+
 These historical NixBSD checks run from a workspace containing both repositories:
 
 ```sh

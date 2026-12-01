@@ -1,10 +1,10 @@
-{ nativeNix, nixbsdSource }:
+{ nativeNix, nixbsdSource, config ? { }, overlays ? [ ] }:
 let
   base = nativeNix.nativePackageSet;
 in
 import base.path {
   localSystem = "x86_64-openbsd";
-  inherit (base) config;
+  config = base.lib.recursiveUpdate base.config config;
   overlays = base.overlays ++ [
     (
       final: prev:
@@ -129,7 +129,7 @@ import base.path {
       }
     )
     (import ../../overlays/openbsd.nix)
-  ];
+  ] ++ overlays;
   stdenvStages = { config, overlays, ... }: [
     (_: {
       inherit config overlays;

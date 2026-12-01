@@ -1,4 +1,8 @@
-{ nixbsd, project }:
+{
+  nixbsd,
+  project,
+  seedMetadata,
+}:
 {
   config,
   lib,
@@ -22,6 +26,7 @@ in
     activation
   ];
   imports = [
+    (import ./package-lookup.nix { inherit nixbsd seedMetadata; })
     (
       let
         base = import baseConfiguration moduleArgs;
