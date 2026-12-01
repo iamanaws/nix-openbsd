@@ -18,6 +18,9 @@ let
 in
 pkgs.writeShellApplication {
   name = "with-builder";
+  runtimeInputs = [
+    (pkgs.callPackage ../pkgs/openbsd/nixos-rebuild/package.nix { inherit project; })
+  ];
   text = ''
         export NIX_CONFIG="''${NIX_CONFIG-}
     ${cacheSettings}"

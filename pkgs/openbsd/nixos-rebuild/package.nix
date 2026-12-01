@@ -3,10 +3,12 @@
   replaceVarsWith,
   installShellFiles,
   runtimeShell,
+  stdenvNoCC,
   project,
   nix,
   bash,
   coreutils,
+  openssh,
   openbsd,
   gnugrep,
   findutils,
@@ -46,10 +48,14 @@ replaceVarsWith {
   isExecutable = true;
   replacements = {
     inherit runtimeShell;
+    hostSystem = stdenvNoCC.hostPlatform.system;
+    installerExpression = "${project}/installer";
     systemExpression = "${project}/default.nix";
     path = lib.makeBinPath [
       nix
       coreutils
+      openssh
+      jq
     ];
   };
   nativeBuildInputs = [ installShellFiles ];

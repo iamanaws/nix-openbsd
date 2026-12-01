@@ -9,6 +9,7 @@ in
 pkgs.mkShell {
   packages = [
     (import ./command.nix args)
+    (pkgs.callPackage ../pkgs/openbsd/nixos-rebuild/package.nix { inherit (args) project; })
     (import ../vm/with-builder.nix args)
   ];
 }

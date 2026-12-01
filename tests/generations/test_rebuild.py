@@ -2,24 +2,74 @@
 import os
 from pathlib import Path
 import re
+import shlex
 import shutil
 import subprocess
 import tempfile
 import unittest
 
 
-def render_rebuild(root):
+def render_rebuild(root, host_system="x86_64-linux"):
     source = Path(__file__).parents[2] / 'pkgs/openbsd/nixos-rebuild/nixos-rebuild.sh'
     script = root / 'nixos-rebuild'
     text = re.sub(r'(?<![\w/])/(?:nix|boot|run)\b', lambda m: str(root) + m[0], source.read_text())
     script.write_text(text
                       .replace('@runtimeShell@', shutil.which('bash'))
                       .replace('@path@', str(root / 'bin'))
+                      .replace('@hostSystem@', host_system)
+                      .replace('@installerExpression@', '/project/installer')
                       .replace('@systemExpression@', '/project/default.nix'))
     return script
 
 
 class RebuildTests(unittest.TestCase):
+    def test_remote_activation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            script = render_rebuild(root)
+            (root / 'bin').mkdir()
+            target = root / 'nix/store/test-system'
+            target.mkdir(parents=True)
+            link = root / 'my build'
+            link.symlink_to(target)
+            env = os.environ | {'NIX_SSHOPTS': '-F test-config'}
+            for name, body in {
+                'nix': 'test "$1" = eval && echo system.drv',
+                'nix-copy-closure': 'printf "%s\\n" "$@" > copied; exit "${COPY_STATUS:-0}"',
+                'ssh': 'printf "%s\\n" "$@" > ssh-args; exit "${SSH_STATUS:-0}"',
+                'nix-env': 'touch local-profile; exit 1',
+            }.items():
+                tool = root / 'bin' / name
+                tool.write_text('#!' + shutil.which('bash') + '\n' + body + '\n')
+                tool.chmod(0o755)
+
+            def run(*args, **extra):
+                for name in ['copied', 'ssh-args']:
+                    (root / name).unlink(missing_ok=True)
+                return subprocess.run(['bash', script, '--target-host', 'alice@target', *args],
+                                      cwd=root, env=env | extra, capture_output=True)
+
+            def remote_args():
+                *opts, command = (root / 'ssh-args').read_text().splitlines()
+                self.assertEqual(opts, ['-F', 'test-config', '--', 'alice@target'])
+                return shlex.split(command)
+
+            rebuild = str(root / 'run/current-system/sw/bin/nixos-rebuild')
+            self.assertEqual(run('switch', '--flake', '.#test', '--build-host', 'builder',
+                                 COPY_STATUS='11').returncode, 11)
+            self.assertEqual((root / 'copied').read_text().splitlines(), ['--to', 'builder', 'system.drv'])
+            self.assertFalse((root / 'ssh-args').exists())
+            self.assertEqual(run('test', '--store-path', link, COPY_STATUS='9').returncode, 9)
+            self.assertFalse((root / 'ssh-args').exists())
+            self.assertEqual(run('switch', '--store-path', link, '--sudo', SSH_STATUS='7').returncode, 7)
+            self.assertEqual((root / 'copied').read_text().splitlines(), ['--to', 'alice@target', str(target)])
+            self.assertEqual(remote_args(), ['doas', rebuild, 'switch', '--store-path', str(target)])
+            for args in [('boot', '--rollback'), ('list-generations',)]:
+                self.assertEqual(run(*args).returncode, 0)
+                self.assertEqual(remote_args(), [rebuild, *args])
+                self.assertFalse((root / 'copied').exists())
+            self.assertFalse((root / 'local-profile').exists())
+
     def test_build_and_activation(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -43,6 +93,10 @@ class RebuildTests(unittest.TestCase):
             executable(root / 'bin/nix', '''
 printf '%s\n' "$@" > build-args
 test "${FAIL_BUILD:-0}" = 0
+if [[ "$1" = flake && "$2" = metadata ]]; then
+    printf '%s\n' '{"url":"path:/test-flake"}'
+    exit 0
+fi
 while [[ "$1" != --out-link ]]; do shift; done
 ln -sfn "$PWD/nix/store/system" "$2"
 echo "$PWD/nix/store/system"
@@ -92,6 +146,15 @@ echo "$PWD/nix/store/system"
             self.assertEqual((root / 'build-args').read_text().splitlines(), [
                 'build', '--out-link', 'result', '--print-out-paths',
                 '.#nixosConfigurations.test.config.system.build.images.raw-installer'])
+            render_rebuild(root, 'aarch64-darwin')
+            self.assertEqual(run('build-image', *image_args, *file_args).returncode, 0)
+            self.assertEqual((root / 'build-args').read_text().splitlines(), [
+                '/project/installer', '--out-link', 'result', '--argstr', 'system',
+                'aarch64-darwin', '--argstr', 'configuration', str(config)])
+            self.assertEqual(run('build-image', *image_args, '--flake', '.#test').returncode, 0)
+            self.assertEqual((root / 'build-args').read_text().splitlines(), [
+                '/project/installer', '--out-link', 'result', '--argstr', 'system',
+                'aarch64-darwin', '--argstr', 'hostFlake', 'path:/test-flake', '--argstr', 'hostName', 'test'])
             self.assertFalse((root / 'activated').exists())
             self.assertNotEqual(run('boot', *file_args, FAIL_BUILD='1').returncode, 0)
             self.assertFalse((root / 'activated').exists())
@@ -136,6 +199,8 @@ echo "$PWD/nix/store/system"
                              ['--profile', str(profile), '--rollback'])
 
             invalid = [[], ['rollback'], ['build', '--rollback'], ['test', '--rollback'],
+                       ['switch', '--rollback', '--build-host', 'builder'], ['test', '--sudo'],
+                       ['list', '--target-host', '-V'], ['list', '--target-host', ''],
                        ['build', '--store-path', './system'], ['switch', '--store-path'],
                        ['switch', '--rollback', '--flake', '.#test'],
                        ['switch', '--flake', '.#test', '--rollback'],

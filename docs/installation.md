@@ -154,13 +154,15 @@ If native packages need building and you have no OpenBSD builder, run the
 same command with a [temporary builder](vm.md#temporary-builder):
 
 ```sh
-nix run --inputs-from . nix-openbsd#with-builder -- nix run --inputs-from . nix-openbsd#build-image -- --flake .#my-openbsd
+nix run --inputs-from . nix-openbsd#with-builder -- \
+  nix run --inputs-from . nix-openbsd#build-image -- --flake .#my-openbsd
 ```
 
-For a plain Nix module, the installer shell provides both commands:
+For a plain Nix module, run this from the directory containing `configuration.nix`:
 
 ```sh
-nix-shell ~/src/nix-openbsd/installer/shell.nix --run 'with-builder build-image --file ./configuration.nix'
+nix-shell ~/src/nix-openbsd/installer/shell.nix --run \
+  'with-builder nix-build ~/src/nix-openbsd/installer --argstr configuration "$PWD/configuration.nix"'
 ```
 
 For a keyboard and display, set `boot.loader.stand-openbsd.console` to `"pc0"`

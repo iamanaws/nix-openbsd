@@ -390,6 +390,14 @@
       };
 
       apps = forAllHosts (hostSystem: {
+        nixos-rebuild = {
+          type = "app";
+          program = lib.getExe (
+            hostPackages.${hostSystem}.callPackage ./pkgs/openbsd/nixos-rebuild/package.nix {
+              project = self.outPath;
+            }
+          );
+        };
         with-builder = {
           type = "app";
           program = "${

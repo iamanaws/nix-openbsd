@@ -37,18 +37,19 @@ in
     inherit (adapters) makeStatic makeStaticBinaries;
   };
   freebsd =
-    prev.freebsd
-    // prev.lib.optionalAttrs prev.stdenv.hostPlatform.isLinux (
-      prev.lib.genAttrs [ "makefs" "mkimg" ] (
-        name:
-        prev.freebsd.${name}.overrideAttrs (old: {
-          # These portable image tools still build on Linux; the new default is FreeBSD-only.
-          meta = old.meta // {
-            platforms = old.meta.platforms ++ prev.lib.platforms.linux;
-          };
-        })
+    if prev.stdenv.hostPlatform.isLinux then
+      prev.freebsd.overrideScope (
+        _: _:
+        prev.lib.genAttrs [ "makefs" "mkimg" ] (
+          name:
+          # NixBSD applies its image-tool fixes outside the FreeBSD scope.
+          prev.freebsd.${name}.overrideAttrs (old: {
+            meta = old.meta // { platforms = old.meta.platforms ++ prev.lib.platforms.linux; };
+          })
+        )
       )
-    );
+    else
+      prev.freebsd;
   tcl = prev.tcl.overrideAttrs (old: {
     # The pinned NixBSD overlay hardcodes the previous OpenBSD release.
     configureFlags = map (

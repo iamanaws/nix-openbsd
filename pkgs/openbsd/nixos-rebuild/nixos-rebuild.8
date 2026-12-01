@@ -8,18 +8,27 @@
 .Nm
 .Cm switch | boot | test | build | dry-activate
 .Op Fl -file Ar file | Fl -flake Ar flake#name
+.Op Fl -build-host Ar host
+.Op Fl -target-host Ar host
+.Op Fl -sudo
 .Nm
 .Cm switch | boot | test | dry-activate
 .Fl -store-path Ar path
+.Op Fl -target-host Ar host
+.Op Fl -sudo
 .Nm
 .Cm switch | boot
 .Fl -rollback
+.Op Fl -target-host Ar host
+.Op Fl -sudo
 .Nm
 .Cm build-image
 .Op Fl -image-variant Ar name
 .Op Fl -file Ar file | Fl -flake Ar flake#name
+.Op Fl -build-host Ar host
 .Nm
 .Cm list-generations
+.Op Fl -target-host Ar host
 .Sh DESCRIPTION
 .Nm
 builds the system described by
@@ -91,6 +100,18 @@ for an amd64 UEFI installation USB.
 .It Fl -store-path Ar path
 Use a previously built system, such as
 .Pa ./result .
+.It Fl -build-host Ar [user@]host
+Evaluate the configuration locally and build it on the SSH host.
+Copy the result to the target, or back to the local store when no target
+is specified.
+.It Fl -target-host Ar [user@]host
+Copy the system to the SSH host and perform the requested action there.
+Listing generations and rolling back use the target's system profile.
+The build host and target may be the same machine.
+.It Fl -sudo
+Run the target's rebuild command through
+.Xr doas 1 .
+The SSH user performs the store transfer.
 .It Fl -rollback
 Select the preceding retained generation in the system profile.
 Use with

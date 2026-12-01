@@ -26,6 +26,12 @@ VM available to Nix. From a nix-openbsd checkout:
 nix run .#with-builder -- nix build .#packages.x86_64-openbsd.hello
 ```
 
+To build a host configuration, run this from the flake that pins nix-openbsd.
+
+```sh
+nix run --inputs-from . nix-openbsd#with-builder -- nixos-rebuild build --flake .#my-openbsd
+```
+
 The VM boots the pinned OpenBSD release. For the duration of the command,
 Nix can use the project's signed cache and the VM alongside your configured
 builders. The VM is removed when the command exits. On multi-user Nix,

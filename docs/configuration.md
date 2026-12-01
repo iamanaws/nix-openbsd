@@ -148,6 +148,19 @@ Activation requires root. Use `--store-path PATH` for an existing build.
 For the reference demo, `nix build .#native-system` in the project checkout
 produces a generation at `./result`.
 
+To build and switch from another machine, use the SSH host that runs OpenBSD:
+
+```sh
+nix run --inputs-from . nix-openbsd#nixos-rebuild -- switch --flake .#my-openbsd \
+  --build-host alice@my-openbsd --target-host alice@my-openbsd --sudo
+```
+
+`--build-host` runs the build on that host. `--target-host` copies the result
+and runs the selected action there. Either host defaults to the local machine. Use
+`--store-path ./result` with just `--target-host` to deploy an existing
+build. Importing an unsigned build requires a trusted Nix user on the
+receiving machine. `--sudo` uses `doas` for activation.
+
 A service change takes effect with `nixos-rebuild switch`. The switcher starts
 new services, stops removed services and applies changes in rc.d order.
 It leaves manually stopped daemons stopped. Changes to packages and ordinary
