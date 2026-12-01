@@ -36,7 +36,14 @@ pkgs.writeShellApplication {
         }
         ;;
       tcg) ;;
-      ${lib.optionalString (platform.isLinux && platform.isx86_64) "kvm) ;;"}
+      ${lib.optionalString (platform.isLinux && platform.isx86_64) ''
+        kvm)
+          if [ ! -r /dev/kvm ] || [ ! -w /dev/kvm ]; then
+            echo "NIX_VM_ACCEL=kvm requires read and write access to /dev/kvm." >&2
+            exit 1
+          fi
+          ;;
+      ''}
       *)
         echo "Unsupported accelerator '$accel' for an amd64 guest on ${platform.system}." >&2
         exit 1

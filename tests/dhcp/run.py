@@ -9,7 +9,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from guest import Guest, clone_state, qmp
+from guest import Guest, install_guests, qmp
 
 
 def run(guest, script, timeout=180):
@@ -31,9 +31,8 @@ def main():
     print('DHCP tests: ' + str(work), flush=True)
     results = {}
     states = {role: work / role for role in ['server', 'client']}
-    for role, state in states.items():
-        clone_state(args.vm_state, state)
-        with Guest(args.launcher, state, work / (role + '-install.log')) as guest:
+    with install_guests(args.launcher, args.vm_state, states, work) as installers:
+        for role, guest in installers.items():
             run(guest, f'''
 test ! -e /etc/rc.d/dhcpcd
 /etc/rc.d/dhcpleased check

@@ -89,6 +89,9 @@ fi
         commands.append(f'''{command} -o "$work/{name}"
 test "$(readlink -f "$work/{name}")" = {shlex.quote(path)}
 ''')
+        if name == 'packages':
+            # tmux opens /dev/ptm to create a terminal for each pane.
+            commands.append(f"su -l bestie -c {shlex.quote('timeout 30 ' + path + '/packages/test-tmux')}\n")
     paths = shlex.join(list(targets.values()))
     commands.append(f'''curl --noproxy '*' -fsS {url}known-paths -o "$work/known"
 nix-store -qR {paths} | sort -u > "$work/closure"

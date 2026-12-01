@@ -326,6 +326,8 @@ def main(argv=None):
     suites = select_suites(args)
     if args.host_system != 'x86_64-linux' and suites != ['local']:
         raise SystemExit('VM suites currently require x86_64-linux; --suite local is portable.')
+    if suites != ['local'] and os.environ.get('NIX_VM_ACCEL') == 'kvm' and not os.access('/dev/kvm', os.R_OK | os.W_OK):
+        raise SystemExit('NIX_VM_ACCEL=kvm requires read and write access to /dev/kvm.')
     work = args.work_dir.resolve() if args.work_dir else Path(tempfile.mkdtemp(prefix='nixopenbsd-tests.'))
     work.mkdir(parents=True, exist_ok=True)
     if any(work.iterdir()):

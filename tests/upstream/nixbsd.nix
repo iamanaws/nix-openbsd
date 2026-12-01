@@ -1,6 +1,5 @@
-{ nixbsdSource, nixpkgsSource }:
+{ nixbsdSource, pkgs }:
 let
-  pkgs = import nixpkgsSource { system = "x86_64-linux"; };
   inherit (pkgs) lib;
   version =
     platform: revision:

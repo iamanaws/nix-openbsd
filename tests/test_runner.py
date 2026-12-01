@@ -13,6 +13,7 @@ from urllib.request import Request, urlopen
 from xml.etree import ElementTree as ET
 
 import prepare
+import guest
 
 spec = importlib.util.spec_from_file_location('project_tests', Path(__file__).with_name('run.py'))
 runner = importlib.util.module_from_spec(spec)
@@ -71,6 +72,13 @@ class SelectionTests(unittest.TestCase):
                 self.assertEqual(runner.main(['--list']), 0)
         self.assertIn('dns', output.getvalue())
 
+    def test_required_kvm_is_checked_before_vm_preparation(self):
+        with patch.dict(runner.os.environ, NIX_VM_ACCEL='kvm'), \
+             patch.object(runner.os, 'access', return_value=False), \
+             patch.object(runner, 'Runtime', side_effect=AssertionError('Unexpected test run')):
+            with self.assertRaisesRegex(SystemExit, '/dev/kvm'):
+                runner.main(['--suite', 'dhcp', '--host-system', 'x86_64-linux'])
+
     def test_focused_runtime_forwards_live_only_and_timeout(self):
         for name in ['dns', 'logging', 'doas', 'mail', 'maintenance']:
             with self.subTest(suite=name), tempfile.TemporaryDirectory() as directory:
@@ -108,6 +116,33 @@ class ReportTests(unittest.TestCase):
             xml = ET.parse(work / 'junit.xml').getroot()
             self.assertEqual(xml.attrib['failures'], '1')
             self.assertEqual(xml.find('testcase/failure').attrib['message'], 'DNS failed')
+
+
+class GuestTests(unittest.TestCase):
+    def test_peer_boots_start_before_login_and_stop_on_timeout(self):
+        with tempfile.TemporaryDirectory() as directory:
+            work = Path(directory)
+            states = {role: work / role for role in ('server', 'client')}
+            processes = []
+            popen = subprocess.Popen
+
+            def start(*args, **kwargs):
+                process = popen(['sleep', '60'], **kwargs)
+                processes.append(process)
+                return process
+
+            def timeout(_):
+                self.assertEqual(len(processes), 2)
+                self.assertTrue(all(process.poll() is None for process in processes))
+                raise TimeoutError('guest login timed out')
+
+            with patch.object(guest, 'clone_state'), patch.object(guest.subprocess, 'Popen', side_effect=start), \
+                 patch.object(guest.Guest, 'login', timeout), self.assertRaisesRegex(TimeoutError, 'guest login'):
+                with guest.install_guests(work, work, states, work):
+                    self.fail('guests became ready')
+            for process in processes:
+                self.assertIsNotNone(process.poll())
+                self.assertTrue(process.stdin.closed)
 
 
 class PreparationTests(unittest.TestCase):

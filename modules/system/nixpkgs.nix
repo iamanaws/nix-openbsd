@@ -1,6 +1,12 @@
 { nixbsd, project }:
-{ lib, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
+  moduleArgs = { inherit config lib pkgs; };
   nixosModules = "${nixbsd.inputs.nixpkgs}/nixos/modules";
   daemon = "${nixbsd}/modules/services/system/nix-daemon.nix";
   installerTools = "${nixbsd}/modules/installer/tools/tools.nix";
@@ -17,14 +23,8 @@ in
     (import ../security/doas.nix { nixpkgs = nixbsd.inputs.nixpkgs; })
     # Early root checks must use the configured device, including DUIDs.
     (
-      {
-        config,
-        lib,
-        pkgs,
-        ...
-      }@args:
       let
-        original = import activation args;
+        original = import activation moduleArgs;
         options = original.options.system;
         fsckFlags = lib.optionalString config.system.boot.autoFsck "-y";
         root = lib.escapeShellArg config.fileSystems."/".device;
@@ -49,93 +49,73 @@ in
           else
             script;
       in
-      original
-      // {
-        options = original.options // {
-          system = options // {
-            activationScripts = options.activationScripts // {
-              apply =
-                value:
-                let
-                  result = options.activationScripts.apply value;
-                in
-                result // { script = rewrite result.script; };
-            };
-            dryActivationScript = options.dryActivationScript // {
-              default = rewrite options.dryActivationScript.default;
-            };
-          };
+      lib.recursiveUpdate original {
+        options.system = {
+          activationScripts.apply =
+            value:
+            let
+              result = options.activationScripts.apply value;
+            in
+            result // { script = rewrite result.script; };
+          dryActivationScript.default = rewrite options.dryActivationScript.default;
         };
       }
     )
     (
-      {
-        config,
-        lib,
-        pkgs,
-        ...
-      }@args:
-      import installerTools (
-        args
-        // {
-          pkgs = pkgs // {
-            callPackages =
-              file: overrides:
-              let
-                tools = pkgs.callPackages file overrides;
-              in
-              tools
-              // {
-                # The pinned version script is missing its revision substitution.
-                nixos-version = tools.nixos-version.override {
-                  replaceVarsWith =
-                    args:
-                    pkgs.replaceVarsWith (
-                      args
-                      // {
-                        replacements = args.replacements // {
-                          inherit (config.system) configurationRevision;
-                        };
-                      }
-                    );
-                };
-              }
-              // lib.optionalAttrs pkgs.stdenv.buildPlatform.isOpenBSD {
-                nixos-rebuild = pkgs.callPackage ../../pkgs/openbsd/nixos-rebuild/package.nix {
-                  inherit project;
-                  nix = config.nix.package;
-                };
-              };
+      let
+        # The pinned version script is missing its revision substitution.
+        replaceVarsWith =
+          args:
+          pkgs.replaceVarsWith (
+            lib.recursiveUpdate args {
+              replacements.configurationRevision = config.system.configurationRevision;
+            }
+          );
+        callPackages =
+          file: overrides:
+          let
+            tools = pkgs.callPackages file overrides;
+          in
+          tools
+          // {
+            nixos-version = tools.nixos-version.override { inherit replaceVarsWith; };
+          }
+          // lib.optionalAttrs pkgs.stdenv.buildPlatform.isOpenBSD {
+            nixos-rebuild = pkgs.callPackage ../../pkgs/openbsd/nixos-rebuild/package.nix {
+              inherit project;
+              nix = config.nix.package;
+            };
           };
-        }
-      )
+      in
+      import installerTools {
+        inherit config lib;
+        pkgs = pkgs // {
+          inherit callPackages;
+        };
+      }
     )
     # Keep the shared EFI options without NixOS's systemd random-seed service.
-    (
-      { config, lib, ... }@args:
-      removeAttrs (import "${nixosModules}/system/boot/loader/efi.nix" args) [ "config" ]
-    )
+    (removeAttrs (import "${nixosModules}/system/boot/loader/efi.nix" moduleArgs) [ "config" ])
     # The shared Nix module now declares these options itself.
     (
-      {
-        config,
-        lib,
-        pkgs,
-        ...
-      }@args:
       let
-        original = import daemon args;
+        original = import daemon moduleArgs;
       in
-      original
-      // {
-        options = original.options // {
-          nix = removeAttrs original.options.nix [
-            "enable"
-            "package"
-            "nrBuildUsers"
+      lib.updateManyAttrsByPath [
+        {
+          path = [
+            "options"
+            "nix"
           ];
-        };
-      }
+          update =
+            options:
+            removeAttrs options [
+              "enable"
+              "package"
+              "nrBuildUsers"
+            ];
+        }
+      ] original
     )
     (lib.mkAliasOptionModule
       [ "services" "displayManager" "hiddenUsers" ]

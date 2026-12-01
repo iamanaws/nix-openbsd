@@ -10,7 +10,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from guest import Guest, clone_state
+from guest import Guest, install_guests
 
 
 def run(guest, script, timeout=240):
@@ -48,7 +48,6 @@ def main():
     print('Network tests: ' + str(work), flush=True)
     states = {role: work / role for role in ['left', 'right']}
     results = {}
-    success = False
     traffic = shlex.join(['python3', '-B', str(source / 'tests/network/traffic.py')])
     addresses = {
         'left': ('198.51.100.2', '2001:db8:1::2', 1),
@@ -179,20 +178,31 @@ trap - EXIT
                 '-device', f'virtio-net-pci,netdev=network,mac=52:54:00:12:34:0{number}']
 
     guests = {}
-    stacks = {role: ExitStack() for role in states}
 
-    def boot(role, suffix=''):
-        guest = stacks[role].enter_context(Guest(args.launcher, states[role], work / (role + suffix + '.log'), extra_args=network(role)))
-        guests[role] = guest
-        endpoint(guest, role)
+    def finish(error, *_):
+        if error is None:
+            record('result')
+        (work / 'results.json').write_text(json.dumps(results, indent=2) + '\n')
 
-    try:
-        for role, state in states.items():
-            clone_state(args.vm_state, state)
-            with Guest(args.launcher, state, work / (role + '-install.log')) as guest:
+    def launch(role, suffix=''):
+        guest = Guest(args.launcher, states[role], work / (role + suffix + '.log'),
+                      extra_args=network(role), defer_login=True)
+        guests[role] = stacks[role].enter_context(guest)
+
+    def ready(role):
+        guests[role].login()
+        endpoint(guests[role], role)
+
+    with ExitStack() as running:
+        running.push(finish)
+        stacks = {role: running.enter_context(ExitStack()) for role in states}
+        with install_guests(args.launcher, args.vm_state, states, work) as installers:
+            for role, guest in installers.items():
                 run(guest, shlex.join(['nixos-rebuild', 'boot', '--store-path', str(fixtures / role)]))
         for role in states:
-            boot(role)
+            launch(role)
+        for role in states:
+            ready(role)
         record('nativeBootAndIsolatedLanEndpoints')
         for role, guest in guests.items():
             run(guest, '/etc/rc.d/iked stop\nipsecctl -F')
@@ -296,7 +306,8 @@ test ! -s /var/tmp/network-cleartext.txt
 
         for role in states:
             stacks[role].close()
-            boot(role, '-reboot')
+            launch(role, '-reboot')
+            ready(role)
             for current, guest in guests.items():
                 routes(guest, current)
                 # A negotiation begun while the peer is down can remain pending
@@ -305,16 +316,10 @@ test ! -s /var/tmp/network-cleartext.txt
                 firewall(guest, current)
                 run(guest, 'sha256sum -c /var/tmp/network-key.sha256')
             record(role + 'RebootRecovery')
-        record('result')
-        success = True
-        print('NETWORK_RUNTIME_PASS', flush=True)
-    finally:
-        for stack in stacks.values():
-            stack.close()
-        (work / 'results.json').write_text(json.dumps(results, indent=2) + '\n')
-        if success and not args.keep:
-            for state in states.values():
-                shutil.rmtree(state)
+    print('NETWORK_RUNTIME_PASS', flush=True)
+    if not args.keep:
+        for state in states.values():
+            shutil.rmtree(state)
 
 
 if __name__ == '__main__':

@@ -36,6 +36,9 @@ if [[ ${1:-} == --all ]]; then
         "$NATIVE_PROJECT#checks.x86_64-openbsd.cffi-callbacks" \
         "$NATIVE_PROJECT#checks.x86_64-openbsd.sqlite-utils" \
         "$NATIVE_PROJECT#native-system" >> "$work/roots"
+    consumer=$("$native_nix/bin/nix" --extra-experimental-features 'nix-command flakes' \
+        eval --raw "$NATIVE_PROJECT#checks.x86_64-openbsd.packages.outPath")
+    su -l bestie -c "timeout 30 $consumer/test-tmux"
     sort -u "$work/roots" -o "$work/roots"
     cat "$work/roots"
     if [[ -n ${NATIVE_EXPORT_URL:-} ]]; then

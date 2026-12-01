@@ -1,4 +1,5 @@
 """Console access and private copies of prepared OpenBSD test disks."""
+from contextlib import contextmanager, ExitStack
 import json
 import os
 from pathlib import Path
@@ -39,39 +40,59 @@ def clone_state(source, destination):
     (destination / 'efi.fd').chmod(0o600)
 
 
+@contextmanager
+def install_guests(launcher, base, states, work):
+    guests = {}
+    with ExitStack() as stack:
+        for role, state in states.items():
+            clone_state(base, state)
+            guest = Guest(launcher, state, work / (role + '-install.log'), defer_login=True)
+            guests[role] = stack.enter_context(guest)
+        for guest in guests.values():
+            guest.login()
+        yield guests
+
+
 class Guest:
-    def __init__(self, launcher, state, log, timeout=600, extra_args=()):
+    def __init__(self, launcher, state, log, timeout=600, extra_args=(), *, defer_login=False):
         self.launcher, self.state, self.log = Path(launcher), Path(state), Path(log)
         self.timeout = timeout
         self.extra_args = list(map(str, extra_args))
-        self.buffer = b''
+        self.defer_login = defer_login
 
     def __enter__(self):
+        self.buffer = b''
+        self.logged_in = False
         self.log.parent.mkdir(parents=True, exist_ok=True)
-        self.writer = self.log.open('wb', buffering=0)
-        self.reader = self.log.open('rb')
-        with socket.socket() as http, socket.socket() as ssh:
-            http.bind(('127.0.0.1', 0))
-            ssh.bind(('127.0.0.1', 0))
-            ports = {'NIX_VM_HTTP_PORT': str(http.getsockname()[1]),
-                     'NIX_VM_SSH_PORT': str(ssh.getsockname()[1])}
-        self.process = subprocess.Popen(
-            [str(self.launcher / 'bin/run-openbsd-native-vm'), *self.extra_args], stdin=subprocess.PIPE,
-            stdout=self.writer, stderr=subprocess.STDOUT,
-            env=os.environ | ports | {'NIX_VM_STATE_DIR': str(self.state)},
-        )
+        with ExitStack() as files:
+            self.writer = files.enter_context(self.log.open('wb', buffering=0))
+            self.reader = files.enter_context(self.log.open('rb'))
+            # Console tests let QEMU allocate both host ports when it binds them.
+            self.process = subprocess.Popen(
+                [str(self.launcher / 'bin/run-openbsd-native-vm'), *self.extra_args], stdin=subprocess.PIPE,
+                stdout=self.writer, stderr=subprocess.STDOUT,
+                env=os.environ | {'NIX_VM_STATE_DIR': str(self.state),
+                                  'NIX_VM_HTTP_PORT': '0', 'NIX_VM_SSH_PORT': '0'},
+            )
+            files.callback(self.process.stdin.close)
+            self.files = files.pop_all()
         try:
-            self.expect(rb'login:')
-            self.send('root')
-            self.expect(rb'Password:')
-            self.send('toor')
-            self.expect(rb'root@')
-            self.send("stty -echo; PS1=''; PS2=''; printf '\\nTEST_GUEST_READY\\n'")
-            self.expect(rb'\r?\nTEST_GUEST_READY\r?\n')
+            if not self.defer_login:
+                self.login()
             return self
         except BaseException as error:
             self.__exit__(type(error), error, error.__traceback__)
             raise
+
+    def login(self):
+        self.expect(rb'login:')
+        self.send('root')
+        self.expect(rb'Password:')
+        self.send('toor')
+        self.expect(rb'root@')
+        self.send("stty -echo; PS1=''; PS2=''; printf '\\nTEST_GUEST_READY\\n'")
+        self.expect(rb'\r?\nTEST_GUEST_READY\r?\n')
+        self.logged_in = True
 
     def expect(self, pattern, timeout=None):
         deadline = time.monotonic() + (timeout or self.timeout)
@@ -103,9 +124,12 @@ class Guest:
         try:
             if self.process.poll() is None:
                 try:
-                    if error:
-                        self.send('\x03')
-                    self.send('shutdown -p now')
+                    if self.logged_in:
+                        if error:
+                            self.send('\x03')
+                        self.send('shutdown -p now')
+                    else:
+                        self.process.terminate()
                     self.process.wait(timeout=60)
                     clean = self.process.returncode == 0
                 except (BrokenPipeError, subprocess.TimeoutExpired):
@@ -116,8 +140,6 @@ class Guest:
                         self.process.kill()
                         self.process.wait()
         finally:
-            self.process.stdin.close()
-            self.reader.close()
-            self.writer.close()
+            self.files.close()
         if error is None and not clean:
             raise RuntimeError(f'VM did not shut down cleanly; see {self.log}')

@@ -130,6 +130,7 @@
         else if hostSystem == "aarch64-linux" then
           import nixbsd.inputs.nixpkgs {
             system = hostSystem;
+            config = { };
             inherit (openbsdBase.pkgs) overlays;
           }
         else

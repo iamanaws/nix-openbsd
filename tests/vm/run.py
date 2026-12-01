@@ -36,8 +36,9 @@ def main():
     parser.add_argument('--host-cpu', action='store_true', help='test with KVM and the host CPU')
     parser.add_argument('--builders', help='host image builders; an empty string builds locally')
     args = parser.parse_args()
-    if args.host_cpu and (os.uname().machine != 'x86_64' or not os.access('/dev/kvm', os.R_OK | os.W_OK)):
-        parser.error('--host-cpu requires an amd64 KVM host')
+    if args.host_cpu or os.environ.get('NIX_VM_ACCEL') == 'kvm':
+        if os.uname().machine != 'x86_64' or not os.access('/dev/kvm', os.R_OK | os.W_OK):
+            parser.error('KVM requires an amd64 host with read and write access to /dev/kvm')
     work = Path(tempfile.mkdtemp(prefix='nixopenbsd-vm-test.'))
     print(f'Test files: {work}', flush=True)
     source = args.public_ref or f'path:{args.source}'

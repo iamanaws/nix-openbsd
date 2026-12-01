@@ -17,18 +17,18 @@ def evaluate(expression):
     ))
 
 
-inputs = evaluate(f"let f = {flake}; in {{ "
-                  "nixbsd = f.inputs.nixbsd.outPath; "
-                  "nixpkgs = f.inputs.nixbsd.inputs.nixpkgs.outPath; }")
-source = Path(inputs["nixbsd"])
+source = Path(evaluate(f"({flake}).inputs.nixbsd.outPath"))
 fixture = root / "tests/upstream/nixbsd.nix"
 patches = root / "upstream/nixbsd"
 
 
-def inspect(path):
-    return evaluate(f"import {fixture} {{ "
-                    f"nixbsdSource = {json.dumps(str(path))}; "
-                    f"nixpkgsSource = {json.dumps(inputs['nixpkgs'])}; }}")
+def inspect(patched):
+    return evaluate(f'''
+      let
+        pkgs = ({flake}).inputs.nixbsd.inputs.nixpkgs.legacyPackages.x86_64-linux;
+        probe = nixbsdSource: import {fixture} {{ inherit nixbsdSource pkgs; }};
+      in [ (probe {json.dumps(str(source))}) (probe {json.dumps(str(patched))}) ]
+    ''')
 
 
 def check_versions(data, work):
@@ -105,8 +105,7 @@ with tempfile.TemporaryDirectory(prefix="nixbsd-patch-check-") as directory:
     for patch in sorted(patches.glob("*.patch")):
         subprocess.run(["git", "apply", "--check", str(patch)], cwd=patched, check=True)
         subprocess.run(["git", "apply", str(patch)], cwd=patched, check=True)
-    original = inspect(source)
-    fixed = inspect(patched)
+    original, fixed = inspect(patched)
     for check, before, after in [
         (check_versions, original, fixed),
         (check_start, original, fixed),
