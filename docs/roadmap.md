@@ -48,6 +48,12 @@ Add an explicit boot menu entry to grow root from a RAM disk. Start with the
 managed image layout. Grow and check the unmounted filesystem before booting
 the installed system.
 
+## Remote deployment
+
+Add `--build-host` to `nixos-rebuild` to build on another machine and
+`--target-host` to copy and activate the system on a remote host over SSH.
+Support either flag on its own or both together.
+
 ## Upstream integration
 
 [Patch review](upstream.md) tracks package and toolchain cleanup.

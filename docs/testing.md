@@ -149,6 +149,9 @@ For a published commit without preloading project sources or outputs:
 nix run .#test-native-vm -- --public-ref github:iamanaws/nix-openbsd/REVISION
 ```
 
+On an amd64 KVM host with Intel IBT, add `--host-cpu` to exercise Boost.Context
+during flake downloads and rebuilds with indirect branch tracking enabled.
+
 On x86_64 Linux, use `NIX_VM_ACCEL=tcg nix run .#test -- --suite vm` to test
 emulation. Use `nix run .#test-native-vm -- --raw-image` to run the fresh-boot and
 restart checks against the [raw disk export](vm.md#raw-disk-export).

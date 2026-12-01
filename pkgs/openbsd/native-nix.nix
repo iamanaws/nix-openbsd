@@ -59,6 +59,9 @@ let
         doCheck = true;
         checkTarget = "check";
       });
+      boost189 = previous.boost189.overrideAttrs (old: {
+        patches = (old.patches or [ ]) ++ [ ./boost-context-ibt.patch ];
+      });
       boost-build = previous.boost-build.overrideAttrs (old: {
         # The compiler wrapper exports WINDRES even on OpenBSD; B2 treats it as Windows.
         env = (old.env or { }) // {

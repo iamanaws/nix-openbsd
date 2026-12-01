@@ -1,0 +1,26 @@
+--- a/libs/context/src/fcontext.cpp
++++ b/libs/context/src/fcontext.cpp
+@@ -9,13 +9,21 @@
+ 
+ #include <boost/context/detail/fcontext.hpp>
+ 
+-extern "C"
++// The assembly resumes these calls with an indirect jump. On OpenBSD/amd64,
++// returns_twice keeps the call in this wrapper and gives it an IBT landing pad.
++#if defined(__OpenBSD__) && defined(__x86_64__) && defined(__CET__) && (__CET__ & 1)
++# define BOOST_CONTEXT_RESUMES __attribute__((__returns_twice__))
++#else
++# define BOOST_CONTEXT_RESUMES
++#endif
++
++extern "C" BOOST_CONTEXT_RESUMES
+ boost::context::detail::transfer_t BOOST_CONTEXT_CALLDECL jump_fcontext( boost::context::detail::fcontext_t const to, void * vp);
+ extern "C"
+ boost::context::detail::fcontext_t BOOST_CONTEXT_CALLDECL make_fcontext( void * sp, std::size_t size, void (* fn)( boost::context::detail::transfer_t) );
+ 
+ // based on an idea of Giovanni Derreta
+-extern "C"
++extern "C" BOOST_CONTEXT_RESUMES
+ boost::context::detail::transfer_t BOOST_CONTEXT_CALLDECL ontop_fcontext( boost::context::detail::fcontext_t const to, void * vp, boost::context::detail::transfer_t (* fn)( boost::context::detail::transfer_t) );
+ 
+ namespace boost {

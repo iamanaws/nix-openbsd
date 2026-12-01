@@ -82,7 +82,6 @@ pkgs.writeShellApplication {
       cp ${firmware}/FV/OVMF_VARS.fd "$state/efi.fd"
       chmod u+w "$state/efi.fd"
     fi
-    # Keep the portable CPU model: host passthrough caused illegal instructions in Nix.
     exec qemu-system-x86_64 -accel "$accel" \
       -name openbsd-native -m "''${NIX_VM_MEMORY:-4096}" -smp "''${NIX_VM_CORES:-2}" \
       -device virtio-rng-pci \

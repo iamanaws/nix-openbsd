@@ -33,8 +33,11 @@ def main():
     parser.add_argument('--system-workflow', action='store_true',
                         help='also test native builds, switching and rollback from this checkout')
     parser.add_argument('--raw-image', action='store_true', help='boot the raw disk export')
+    parser.add_argument('--host-cpu', action='store_true', help='test with KVM and the host CPU')
     parser.add_argument('--builders', help='host image builders; an empty string builds locally')
     args = parser.parse_args()
+    if args.host_cpu and (os.uname().machine != 'x86_64' or not os.access('/dev/kvm', os.R_OK | os.W_OK)):
+        parser.error('--host-cpu requires an amd64 KVM host')
     work = Path(tempfile.mkdtemp(prefix='nixopenbsd-vm-test.'))
     print(f'Test files: {work}', flush=True)
     source = args.public_ref or f'path:{args.source}'
@@ -138,11 +141,15 @@ def main():
         'NIX_VM_STATE_DIR': str(work / 'state'),
         'NIX_VM_HTTP_PORT': str(http_port), 'NIX_VM_SSH_PORT': str(ssh_port),
     }
+    launcher = [str(work / 'launcher/bin/run-openbsd-native-vm')]
+    if args.host_cpu:
+        env['NIX_VM_ACCEL'] = 'kvm'
+        launcher.extend(['-cpu', 'host'])
     success = False
     try:
         for phase in phases:
             with (work / f'{phase}.log').open('wb', buffering=0) as log:
-                process = subprocess.Popen([str(work / 'launcher/bin/run-openbsd-native-vm')],
+                process = subprocess.Popen(launcher,
                     env=env, stdin=subprocess.PIPE, stdout=log, stderr=subprocess.STDOUT)
                 try:
                     with (work / f'{phase}.log').open('rb') as reader:
@@ -187,6 +194,9 @@ def main():
                             probe = f"curl --noproxy '*' -fsS {url}/probe.sh -o /tmp/probe.sh && bash /tmp/probe.sh"
                         else:
                             probe = "test -f /root/persistence-check && /etc/rc.d/nix_daemon check && su -l bestie -c 'test -x development-test/result/bin/hello && development-test/result/bin/hello'"
+                        if phase == 'fresh':
+                            # Copying a local path exercises the same coroutine as a GitHub fetch.
+                            probe = '(ulimit -c 0; nix flake prefetch "path:$(mktemp -d)") && ' + probe
                         send(f"( {probe} ); status=$?; printf '\\nOPENBSD_VM_DONE:%s\\n' \"$status\"")
                         status = expect(rb'\nOPENBSD_VM_DONE:(\d+)\r?\n').group(1)
                         if status != b'0':
