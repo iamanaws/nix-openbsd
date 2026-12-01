@@ -45,7 +45,7 @@ printf '%s\n' "$@" > build-args
 test "${FAIL_BUILD:-0}" = 0
 while [[ "$1" != --out-link ]]; do shift; done
 ln -sfn "$PWD/nix/store/system" "$2"
-if [[ "$0" == */nix-build ]]; then echo "$PWD/nix/store/system"; fi
+echo "$PWD/nix/store/system"
 ''')
             (root / 'bin/nix-build').symlink_to('nix')
             executable(root / 'bin/nix-env', 'printf "%s\\n" "$@" > profile-args\n')
@@ -61,14 +61,18 @@ if [[ "$0" == */nix-build ]]; then echo "$PWD/nix/store/system"; fi
             self.assertEqual(run('build', TEST_UID='1000').returncode, 0)
             self.assertFalse((root / 'activated').exists())
             self.assertEqual((root / 'build-args').read_text().splitlines(), [
-                'build', '--out-link', 'result-system',
+                'build', '--out-link', 'result', '--print-out-paths',
                 './a directory#nixosConfigurations.my-openbsd.config.system.build.toplevel'])
             self.assertNotEqual(run('switch', FAIL_BUILD='1').returncode, 0)
             self.assertFalse((root / 'activated').exists())
             self.assertNotEqual(run('switch', TEST_UID='1000').returncode, 0)
             self.assertFalse((root / 'activated').exists())
             self.assertFalse((root / 'profile-args').exists())
+            (root / 'result').unlink()
             self.assertEqual(run('test').returncode, 0)
+            link = Path((root / 'build-args').read_text().splitlines()[2])
+            self.assertFalse((root / 'result').exists())
+            self.assertFalse(link.exists())
             self.assertEqual((root / 'activated').read_text(), 'test\n')
             (root / 'activated').unlink()
             config = root / 'my configuration.nix'
@@ -78,7 +82,7 @@ if [[ "$0" == */nix-build ]]; then echo "$PWD/nix/store/system"; fi
             self.assertEqual(result.returncode, 0)
             self.assertEqual(result.stdout.splitlines(), [str(target)])
             self.assertEqual((root / 'build-args').read_text().splitlines(), [
-                '/project/default.nix', '--out-link', 'result-system', '--argstr', 'configuration', str(config)])
+                '/project/default.nix', '--out-link', 'result', '--argstr', 'configuration', str(config)])
             image_args = ['--image-variant', 'raw-installer']
             self.assertEqual(run('build-image', *image_args, *file_args, TEST_UID='1000').returncode, 0)
             self.assertEqual((root / 'build-args').read_text().splitlines(), [
@@ -86,7 +90,8 @@ if [[ "$0" == */nix-build ]]; then echo "$PWD/nix/store/system"; fi
                 'raw-installer', '--argstr', 'configuration', str(config)])
             self.assertEqual(run('build-image', *image_args, '--flake', '.#test', TEST_UID='1000').returncode, 0)
             self.assertEqual((root / 'build-args').read_text().splitlines(), [
-                'build', '--out-link', 'result', '.#nixosConfigurations.test.config.system.build.images.raw-installer'])
+                'build', '--out-link', 'result', '--print-out-paths',
+                '.#nixosConfigurations.test.config.system.build.images.raw-installer'])
             self.assertFalse((root / 'activated').exists())
             self.assertNotEqual(run('boot', *file_args, FAIL_BUILD='1').returncode, 0)
             self.assertFalse((root / 'activated').exists())

@@ -24,9 +24,7 @@
 .Nm
 builds the system described by
 .Pa /etc/nixos/configuration.nix
-in the Nix store and links the result to
-.Pa result-system
-in the current directory.
+in the Nix store.
 The operation determines when the configuration takes effect:
 .Bl -tag -width list-generations
 .It Cm switch
@@ -46,7 +44,8 @@ It takes effect at the next reboot.
 Activate the new configuration for the current boot.
 The next reboot uses the existing boot default.
 .It Cm build
-Print the store path of the new system.
+Print the store path of the new system and link it to
+.Pa ./result .
 This operation can be run by an ordinary user.
 .It Cm build-image
 Build the selected image and link it to
@@ -91,7 +90,7 @@ Select
 for an amd64 UEFI installation USB.
 .It Fl -store-path Ar path
 Use a previously built system, such as
-.Pa ./result-system .
+.Pa ./result .
 .It Fl -rollback
 Select the preceding retained generation in the system profile.
 Use with

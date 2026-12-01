@@ -58,13 +58,12 @@ case "$action" in
     switch|boot) ;;
     *) usage ;;
 esac
-link=result-system
+link=result
 attribute=toplevel
 args=()
 case "$action" in
     build-image)
         if test -z "$variant"; then echo raw-installer; exit 0; fi
-        link=result
         attribute=images.$variant
         args=(--argstr imageVariant "$variant")
         ;;
@@ -83,6 +82,11 @@ esac
 if [[ "$action" != build-image && "$mode" != --rollback && "$mode" != --store-path ]]; then
     echo "building the system configuration..." >&2
 fi
+if [[ "$action" != build && "$action" != build-image && "$mode" != --rollback && "$mode" != --store-path ]]; then
+    local_dir=$(mktemp -d "${TMPDIR:-/tmp}/nixos-rebuild.XXXXXXXX")
+    link=$local_dir/result
+    trap 'rm -f "$link"; rmdir "$local_dir"' EXIT
+fi
 if test "$mode" = --rollback; then
     nix-env --profile "$profile" --rollback
     target=$(readlink -f "$profile")
@@ -93,8 +97,7 @@ elif test "$mode" = --flake; then
     flake=${reference%#*}
     name=${reference##*#}
     [[ "$name" =~ ^[a-zA-Z0-9_-]+$ ]] || usage
-    nix build --out-link "$link" "$flake#nixosConfigurations.$name.config.system.build.$attribute"
-    target=$(readlink -f "$link")
+    target=$(nix build --out-link "$link" --print-out-paths "$flake#nixosConfigurations.$name.config.system.build.$attribute")
 else
     configuration=${reference:-/etc/nixos/configuration.nix}
     test -f "$configuration" || { echo "Configuration file not found: $configuration" >&2; exit 1; }

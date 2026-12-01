@@ -80,7 +80,7 @@ IDs. When updating an installed system, use its existing DUID from `disklabel`.
 The template keeps the reference VM's device paths until these settings are
 uncommented.
 
-Build `result-system` inside OpenBSD as above. On the image host, use the same
+Build `result` inside OpenBSD as above. On the image host, use the same
 configuration and lock file, and copy that system closure from the VM. For the
 default local SSH port:
 
@@ -138,7 +138,7 @@ nixos-rebuild switch --flake .#my-openbsd
 
 | Action | Effect |
 | --- | --- |
-| `build` | Builds into `result-system` without activation. |
+| `build` | Builds the system without activation. |
 | `dry-activate` | Checks and previews changes. |
 | `test` | Applies for the current boot. |
 | `switch` | Applies live changes and selects the generation for the next boot. |

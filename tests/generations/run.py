@@ -467,7 +467,7 @@ mkdir -p /home/bestie/system-test
 cp /root/my-openbsd/*.nix /root/my-openbsd/flake.lock /home/bestie/system-test/
 chown -R bestie /home/bestie/system-test
 su -l bestie -c 'cd system-test && nixos-rebuild build --flake .#my-openbsd'
-test "$(readlink -f /home/bestie/system-test/result-system)" = {personal}
+test "$(readlink -f /home/bestie/system-test/result)" = {personal}
 cd /root/my-openbsd
 nixos-rebuild build --flake .#my-openbsd
 nixos-rebuild dry-activate --flake .#my-openbsd

@@ -54,7 +54,7 @@ in pkgs.hello.overrideAttrs (old: {
    exit 1
  fi
  nixos-rebuild build --flake .#my-openbsd
- readlink -f result-system > ../personal-system
+ readlink -f result > ../personal-system
  echo PUBLIC_USER_WORKFLOW_PASS
 ''')
     phases = {
