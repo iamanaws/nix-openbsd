@@ -439,6 +439,15 @@ test "$(readlink -f /nix/var/nix/profiles/system)" = {personal}
         phases['personal'] = f'''
 test "$(readlink -f /run/current-system)" = {personal}
 test "$(hostname)" = my-openbsd
+test "$(ulimit -Sc)" = 0
+test "$(su -l bestie -c 'ulimit -Sc')" = 0
+test "$SHELL" = /run/current-system/sw/bin/ksh
+for user in nobody daemon sshd nixbld1; do
+    shell=$(awk -F: -v user="$user" '$1 == user {{ print $7 }}' /etc/passwd)
+    test "${{shell##*/}}" = nologin
+    test -x "$shell"
+    if "$shell"; then exit 1; fi
+done
 test "$(hello)" = 'Hello, world!'
 /etc/rc.d/resolvd check
 test ! -e /etc/rc.d/httpd
@@ -511,7 +520,7 @@ echo PERSONAL_SYSTEM_PASS
                         send('root')
                         expect(rb'Password:')
                         send('toor')
-                        expect(rb'root@')
+                        expect(rb'root@|[\w.-]+# ')
                         send(f"{fetch} {url}/{phase}.sh -o /tmp/phase.sh && bash /tmp/phase.sh; status=$?; printf '\\nGENERATION_DONE:%s\\n' \"$status\"")
                         status = expect(rb'\nGENERATION_DONE:(\d+)\r?\n').group(1)
                         if status != b'0':

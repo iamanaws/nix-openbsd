@@ -13,6 +13,10 @@ nix run .#jq -- -n '1 + 1'
 Builds reuse cached outputs when available. `nix develop` provides the native
 compiler environment; use `legacyPackages.x86_64-openbsd` for custom derivations.
 
+For a core dump when debugging a crash, run `ulimit -Sc unlimited` in the
+shell that launches the program. The default login class sets the soft limit
+to zero. Configure it with `users.classes.default.settings.coredumpsize`.
+
 [Recipes](../pkgs/openbsd) define the stdenv, toolchain and OpenBSD utilities.
 The [overlay](../overlays/openbsd.nix) extends Nixpkgs. NixBSD and Nixpkgs are
 pinned separately. See [Nix internals](nix-internals.md) for runtime fixes and

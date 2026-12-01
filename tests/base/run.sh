@@ -88,7 +88,7 @@ while ((SECONDS < deadline)); do
   elif [[ "$password_sent" == false ]] && grep -q 'Password:' "$log_file"; then
     printf 'toor\n' >&"$vm_input_fd"
     password_sent=true
-  elif [[ "$probe_sent" == false && "$password_sent" == true ]] && grep -q 'root@' "$log_file"; then
+  elif [[ "$probe_sent" == false && "$password_sent" == true ]] && grep -Eq 'root@|[[:alnum:]_.-]+# ' "$log_file"; then
     printf '%s\n' "$probe_command" >&"$vm_input_fd"
     probe_sent=true
   fi

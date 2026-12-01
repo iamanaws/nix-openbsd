@@ -71,24 +71,17 @@
         inherit nixbsd;
         project = self.outPath;
       };
-      baseConfiguration = nixbsd.outPath + "/configurations/openbsd-base";
       switchModule = nixbsd.outPath + "/modules/system/activation/switchable-system.nix";
       nativeModule = { config, pkgs, ... }: {
         system.build.images.raw-installer =
           (mkNativeImages { configuration = { inherit config pkgs; }; }).rawInstaller;
         # Keep the base system settings and let native profiles choose their documentation.
-        disabledModules = [ baseConfiguration switchModule ];
+        disabledModules = [ switchModule ];
         imports = [
           # Keep the NixBSD option and install the OpenBSD activation program.
-          ({ config, lib, pkgs, ... }@args: { inherit (import switchModule args) options; })
           (
-            {
-              config,
-              lib,
-              pkgs,
-              ...
-            }@args:
-            removeAttrs (import baseConfiguration args) [ "documentation" ]
+            { config, lib, pkgs, ... }:
+            { inherit (import switchModule { inherit config lib pkgs; }) options; }
           )
           ./modules/system/generations.nix
           ./modules/system/locale.nix

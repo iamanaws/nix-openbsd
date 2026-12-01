@@ -62,6 +62,8 @@ in
   openbsd = prev.openbsd.overrideScope (
     openbsdFinal: openbsdPrev: {
       kbd = openbsdFinal.callPackage ../pkgs/openbsd/kbd.nix { };
+      ksh = openbsdFinal.callPackage ../pkgs/openbsd/ksh.nix { };
+      nologin = openbsdFinal.callPackage ../pkgs/openbsd/nologin.nix { };
       rcctl = openbsdFinal.callPackage ../pkgs/openbsd/rcctl.nix { };
       resolvd = openbsdFinal.callPackage ../pkgs/openbsd/resolvd.nix { };
       inherit (final.callPackage ../pkgs/openbsd/source.nix { }) source version;

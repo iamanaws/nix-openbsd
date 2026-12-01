@@ -20,7 +20,7 @@ def configure(guest, public_key):
     guest.sendline('root')
     guest.expect_exact('Password:')
     guest.sendline('toor')
-    guest.expect_exact('root@')
+    guest.expect(r'root@|[\w.-]+# ')
     guest.sendline("stty -echo; PS1=; PS2=; printf '\\nVM_READY\\n'")
     guest.expect(r'\nVM_READY\r*\n')
 

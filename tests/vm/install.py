@@ -70,7 +70,7 @@ def cold_boot(guest, password):
     guest.send('root\r')
     guest.expect_exact('Password:')
     guest.send('toor\r')
-    guest.expect_exact('root@')
+    guest.expect(r'root@|[\w.-]+# ')
     # The two halves only appear together when the command succeeds.
     guest.send('mount | grep " on /boot/efi " && nixos-rebuild list-generations && '
                'nixos-rebuild dry-activate --store-path /run/current-system && '

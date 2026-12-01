@@ -9,6 +9,7 @@ let
   moduleArgs = { inherit config lib pkgs; };
   nixosModules = "${nixbsd.inputs.nixpkgs}/nixos/modules";
   daemon = "${nixbsd}/modules/services/system/nix-daemon.nix";
+  baseConfiguration = nixbsd.outPath + "/configurations/openbsd-base";
   installerTools = "${nixbsd}/modules/installer/tools/tools.nix";
   activation = "${nixbsd}/modules/system/activation/activation-script.nix";
 in
@@ -17,9 +18,20 @@ in
     "${nixosModules}/system/boot/loader/efi.nix"
     daemon
     installerTools
+    baseConfiguration
     activation
   ];
   imports = [
+    (
+      let
+        base = import baseConfiguration moduleArgs;
+      in
+      base
+      // {
+        documentation = lib.mkIf (!pkgs.stdenv.buildPlatform.isOpenBSD) base.documentation;
+        users = removeAttrs base.users [ "defaultUserShell" ];
+      }
+    )
     (import ../security/doas.nix { nixpkgs = nixbsd.inputs.nixpkgs; })
     # Early root checks must use the configured device, including DUIDs.
     (

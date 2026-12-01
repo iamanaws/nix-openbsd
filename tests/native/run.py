@@ -145,7 +145,7 @@ def main():
                 send("root")
                 expect("Password:")
                 send("toor")
-                expect(r"root@[^\r\n]*#")
+                expect(r"root@[^\r\n]*#|[\w.-]+# ")
                 send(
                     "set -o pipefail; "
                     f"curl --noproxy '*' --fail --silent --show-error {shlex.quote(url)} "

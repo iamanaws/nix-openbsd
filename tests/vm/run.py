@@ -178,7 +178,7 @@ def main():
                         send('bestie')
                         expect(rb'Password:')
                         send('toor')
-                        expect(rb'bestie@')
+                        expect(rb'bestie@|[\w.-]+\$ ')
                         send("test \"$(id -un)\" = bestie && printf '\\nCONSOLE_LOGIN_OK\\n'")
                         expect(rb'\nCONSOLE_LOGIN_OK\r?\n')
                         send('exit')
@@ -186,7 +186,7 @@ def main():
                         send('root')
                         expect(rb'Password:')
                         send('toor')
-                        expect(rb'root@')
+                        expect(rb'root@|[\w.-]+# ')
                         if b'initial setsid() failed' in (work / f'{phase}.log').read_bytes():
                             raise RuntimeError(f'Init failed to reuse the activation session; see {phase}.log')
                         if args.public_ref or args.system_workflow:
@@ -214,7 +214,7 @@ def main():
                         send('bestie')
                         expect(rb'Password:')
                         send('toor')
-                        expect(rb'bestie@')
+                        expect(rb'bestie@|[\w.-]+\$ ')
                         send('shutdown -p now')
                         process.wait(timeout=60)
                         if process.returncode != 0:

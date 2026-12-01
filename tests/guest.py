@@ -89,7 +89,7 @@ class Guest:
         self.send('root')
         self.expect(rb'Password:')
         self.send('toor')
-        self.expect(rb'root@')
+        self.expect(rb'root@|[\w.-]+# ')
         self.send("stty -echo; PS1=''; PS2=''; printf '\\nTEST_GUEST_READY\\n'")
         self.expect(rb'\r?\nTEST_GUEST_READY\r?\n')
         self.logged_in = True
