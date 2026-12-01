@@ -37,7 +37,7 @@ support `nix run .#TARGET -- ARGS`.
 | `python3` | Python with zlib, ctypes, SSL and SQLite. |
 | `python-cffi` | Python with CFFI and setuptools for extension builds. |
 | `native-nix` | Native Nix CLI and daemon. |
-| `native-system` | Reference system with an SMP kernel. |
+| `native-system` | System used by the native VM, with an SMP kernel. |
 
 Other base tools, including DHCP, are under
 `legacyPackages.x86_64-openbsd.openbsd`.
@@ -83,8 +83,8 @@ nix build .#vm
 
 Publication is manual.
 
-1. Publish validated outputs. Copy native outputs and dependencies into the
-   publishing host's store first.
+1. Build and publish `native-system`. Run the [cache checks](testing.md#additional-checks)
+   against the same published revision.
 2. Use [cache-bundle.nix](../tools/cache-bundle.nix) to retain packages,
    documentation, tools, bootstrap seeds and sources. Exclude VM images,
    launchers and build history.
@@ -93,3 +93,12 @@ Publication is manual.
 4. Use the `main` pin with `--keep-revisions 1` to retain the latest development
    bundle until replaced. Retire obsolete development pins with one day of
    retention; release retirement is separate.
+
+Generate the package and bootstrap roots for the bundle with:
+
+```sh
+python3 tests/cache/check.py github:iamanaws/nix-openbsd/REVISION --bootstrap --cross --report cache.json
+jq '[.roots[], .bootstrap[]] | unique' cache.json > roots.json
+```
+
+Include these paths alongside the other tools and sources retained by the pin.

@@ -32,6 +32,20 @@ def locate(path):
     return None, []
 
 
+def package_outputs(installable, selection='packages'):
+    packages = json.loads(subprocess.check_output([
+        'nix', 'eval', '--accept-flake-config', '--json',
+        installable, '--apply', '''
+          packages: builtins.mapAttrs (_: package:
+            builtins.listToAttrs (map (output: {
+              name = output;
+              value = package.${output}.outPath;
+            }) package.outputs)
+          ) ''' + selection], text=True))
+    return {f'{name}.{output}': path for name, outputs in packages.items()
+            for output, path in outputs.items()}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('flake', help='prefer a published, revision-pinned flake reference')
@@ -41,27 +55,23 @@ def main():
     parser.add_argument('--cross', action='store_true',
                         help='also check all outputs of the cross-built package targets')
     args = parser.parse_args()
-    roots = json.loads(subprocess.check_output([
-        'nix', 'eval', '--accept-flake-config', '--json',
-        f'{args.flake}#packages.x86_64-openbsd', '--apply',
-        'packages: builtins.mapAttrs (_: package: package.outPath) packages'], text=True))
+    roots = package_outputs(f'{args.flake}#packages.x86_64-openbsd')
+    # The system and personal template also use tools from the OpenBSD package scope.
+    tools = package_outputs(f'{args.flake}#legacyPackages.x86_64-openbsd.openbsd', '''
+        (builtins.intersectAttrs {
+          hexdump = null; kbd = null; ksh = null; nologin = null; vi = null; whereis = null;
+        } packages)
+    ''')
+    roots.update({f'openbsd.{name}': path for name, path in tools.items()})
     if args.cross:
-        cross = json.loads(subprocess.check_output([
-            'nix', 'eval', '--accept-flake-config', '--json',
-            f'{args.flake}#packages.x86_64-linux', '--apply', '''
-              packages: builtins.mapAttrs (_: package:
-                builtins.listToAttrs (map (output: {
-                  name = output;
-                  value = package.${output}.outPath;
-                }) package.outputs)
-              ) (builtins.removeAttrs packages [
-                "default" "native-vm" "native-system-image" "native-system"
-                "native-nix" "minimal-vm" "vm" "system-image" "toplevel"
-              ])
-            '''], text=True))
-        roots.update({f'cross.{name}.{output}': path
-                      for name, outputs in cross.items()
-                      for output, path in outputs.items()})
+        cross = package_outputs(f'{args.flake}#packages.x86_64-linux', '''
+            (builtins.removeAttrs packages [
+              "builder-vm" "default" "minimal-vm" "native-nix" "native-nix-binary-tarball"
+              "native-raw-image" "native-system" "native-system-image" "native-vm"
+              "system-image" "toplevel" "vm"
+            ])
+        ''')
+        roots.update({f'cross.{name}': path for name, path in cross.items()})
     bootstrap = {}
     if args.bootstrap:
         seeds = json.loads(subprocess.check_output([

@@ -20,6 +20,7 @@ A cached test can reuse their outputs.
 
 | Component | Result and scope |
 | --- | --- |
+| [Cache upgrade](testing.md#additional-checks) | A fresh `openbsd-8.0` VM rebuilt `native-system` at `52a9be1` on 2026-12-01. After evaluation, Nix fetched 106 paths and ran 45 local assembly steps. The resulting store path passed verification. |
 | Nix 2.35.2 | All 14 components rebuilt inside the sandbox on 2026-10-31. The self-hosted closure excludes the baseline components; native runtime, signed-cache, GC and local/user PTY checks passed. The compiler and kernel were reused. |
 | [Nix sandbox](build-isolation.md) | Rebuilt Nix passed all 38 isolation groups, including reboot recovery, on 2026-10-30. Self-hosted Nix passed all 37 runtime groups on 2026-10-31, covering filesystem/network isolation, compiler consumers, resource limits and lifecycle cleanup. |
 | Managed Nix daemon | Boot, rc.d restart, live switching, failed-activation recovery and rollback passed on 2026-10-31. Two fresh batches of all 11 package/workflow projects passed through the configured daemon with four concurrent builds. Cancellation/retry, detached-process and IPC cleanup, expected failures, restart and reboot recovery also passed, with no new cleanup leftovers at 14 checkpoints. |

@@ -63,7 +63,7 @@ C++ runtimes; prepare those with native suites or an existing VM.
 Isolation checks enable the OpenBSD sandbox in a temporary daemon inside one
 disposable VM. They cover regular-user builds, concurrent domains, cancellation,
 timeouts, abandoned workers and cleanup, plus descriptor inheritance, IPC
-permissions and domain 0 access. The reference system keeps sandboxing disabled
+permissions and domain 0 access. The native VM keeps sandboxing disabled
 by default.
 
 To build the package recipes with fresh outputs and their existing checks:
@@ -159,6 +159,14 @@ Inspect cache metadata with:
 
 ```sh
 python3 tests/cache/check.py path:"$PWD" --bootstrap --cross
+```
+
+Test a published update from a fresh OpenBSD 8.0 VM on amd64 Linux with KVM.
+The test checks the guest's build plan for uncached packages before rebuilding
+`native-system`.
+
+```sh
+python3 tests/cache/upgrade.py github:iamanaws/nix-openbsd/openbsd-8.0 github:iamanaws/nix-openbsd/REVISION
 ```
 
 Source-specific reproducers in `tests/upstream` remain manual.
