@@ -439,6 +439,14 @@ test "$(readlink -f /nix/var/nix/profiles/system)" = {personal}
         phases['personal'] = f'''
 test "$(readlink -f /run/current-system)" = {personal}
 test "$(hostname)" = my-openbsd
+ping=$(whereis ping)
+test -x "$ping"
+test "$ping" = "$(command -v ping)"
+bin=$(mktemp -d)
+ln -s "$ping" "$bin/ping"
+test "$(PATH="$bin:$PATH" whereis ping)" = "$bin/ping"
+rm "$bin/ping"
+rmdir "$bin"
 test "$(ulimit -Sc)" = 0
 test "$(su -l bestie -c 'ulimit -Sc')" = 0
 test "$SHELL" = /run/current-system/sw/bin/ksh

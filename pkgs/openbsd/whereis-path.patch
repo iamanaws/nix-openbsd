@@ -1,0 +1,27 @@
+--- a/usr.bin/which/which.c
++++ b/usr.bin/which/which.c
+@@ -72 +72,2 @@ main(int argc, char *argv[])
+-		path = _PATH_STDPATH;
++		if ((path = getenv("PATH")) == NULL || *path == '\0')
++			path = _PATH_STDPATH;
+--- a/usr.bin/which/whereis.1
++++ b/usr.bin/which/whereis.1
+@@ -43,12 +43,16 @@
+ .Sh DESCRIPTION
+ The
+ .Nm
+-utility checks the standard binary directories for the specified
++utility searches the directories in
++.Ev PATH
++for the specified
+ .Ar name ,
+ printing out the paths of any it finds that are executable by the
+ user.
+ .Pp
+-The path searched is:
++If
++.Ev PATH
++is unset or empty, the path searched is:
+ .\" The path below should be the expansion of _PATH_STDPATH from <paths.h>
+ .D1 /usr/bin:/bin:/usr/sbin:/sbin:/usr/X11R6/bin:/usr/local/bin:/usr/local/sbin
+ .Pp

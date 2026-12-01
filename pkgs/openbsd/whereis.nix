@@ -3,7 +3,8 @@ mkDerivation {
   pname = "whereis";
   path = "usr.bin/which";
 
-  # which.c selects the search path by the program name.
+  patches = [ ./whereis-path.patch ];
+
   makeFlags = [
     "PROG=whereis"
     "SRCS=which.c"
