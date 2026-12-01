@@ -112,6 +112,7 @@ final: prev:
       w = openbsdFinal.callPackage ../pkgs/openbsd/w.nix { };
     }
   );
-} // prev.lib.optionalAttrs prev.stdenv.hostPlatform.isOpenBSD {
+}
+// prev.lib.optionalAttrs prev.stdenv.hostPlatform.isOpenBSD {
   vi = final.openbsd.vi;
 }

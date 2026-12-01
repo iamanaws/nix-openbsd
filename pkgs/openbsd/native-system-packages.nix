@@ -1,135 +1,143 @@
-{ nativeNix, nixbsdSource, config ? { }, overlays ? [ ] }:
+{
+  nativeNix,
+  nixbsdSource,
+  config ? { },
+  overlays ? [ ],
+}:
 let
   base = nativeNix.nativePackageSet;
 in
 import base.path {
   localSystem = "x86_64-openbsd";
   config = base.lib.recursiveUpdate base.config config;
-  overlays = base.overlays ++ [
-    (
-      final: prev:
-      let
-        integration = prev.lib.composeExtensions (import (
-          nixbsdSource + "/overlays/openbsd.nix"
-        )) (import ../../overlays/nixbsd.nix) final prev;
-      in
-      {
-        go_1_26 = import ./native-go.nix {
-          pkgs = final;
-          go = prev.go_1_26;
-        };
-        llvmPackages_22 =
-          (import ./native-toolchain.nix {
-            pkgs = prev;
-            python3 = base.nativeTestPython;
-            llvmPackages = prev.llvmPackages_22;
-            # This package set has no bootstrap stages; use its native build tools.
-            tools = prev;
-          }).packages;
-        # Keep the tested native libraries; reuse NixBSD's boot and login fixes.
-        openssh = integration.openssh.overrideAttrs (old: {
-          # Disabled regression tests still pull in libredirect, which needs sys/xattr.h.
-          preCheck = if old.doCheck or false then old.preCheck else "";
-        });
-        openbsd = integration.openbsd.overrideScope (
-          openbsdFinal: openbsdPrev: {
-            mklocale = openbsdFinal.callPackage ./mklocale.nix { };
-            localeData = openbsdFinal.callPackage ./locale-data.nix { };
-            libcurses = openbsdPrev.libcurses.overrideAttrs (old: {
-              # Debug header paths otherwise bring the compiler into the runtime closure.
-              postInstall = (old.postInstall or "") + ''
-                find "$out/lib" -type f \( -name '*.a' -o -name '*.so.*' \) \
-                  -exec "''${STRIP:-strip}" --strip-debug {} +
-              '';
-            });
-            # Updating runtime Python must not invalidate the BSD source trees through rsync.
-            mkDerivation = openbsdPrev.mkDerivation.override { rsync = base.rsync; };
-            boot-config = (openbsdPrev.boot-config.override { compatHook = null; }).overrideAttrs (old: {
-              # Native OpenBSD supplies the libc interfaces emulated by the Linux hook.
-              meta = old.meta // {
-                platforms = prev.lib.platforms.openbsd;
-              };
-            });
-            sys = openbsdPrev.sys.overrideAttrs (old: {
-              # The kernel needs OpenBSD's linker features, provided by our native LLD.
-              preBuild = old.preBuild + ''
-                ln -sf ${final.stdenv.cc.bintools.bintools}/bin/ld.lld "$TMP/bin/ld"
-              '';
-            });
-          }
-        );
-        netbsd = prev.netbsd.overrideScope (
-          _: netbsdPrev: {
-            mkDerivation = netbsdPrev.mkDerivation.override { rsync = base.rsync; };
-          }
-        );
-        nix = nativeNix;
-        gitMinimal = prev.gitMinimal.overrideAttrs (old: {
-          # OpenBSD's regex implementation passes this upstream known-failure test.
-          postPatch = (old.postPatch or "") + ''
-            substituteInPlace t/t7815-grep-binary.sh \
-              --replace-fail "test_expect_failure !CYGWIN,!MACOS 'git grep .fi a'" \
-                "test_expect_success !CYGWIN,!MACOS 'git grep .fi a'"
-          '';
-        });
-        libressl = prev.libressl.overrideAttrs (old: {
-          # CMake detects OpenBSD's target architecture with arch -s.
-          nativeBuildInputs = (old.nativeBuildInputs or [ ]) ++ [ final.buildPackages.openbsd.arch ];
-        });
-        jq = prev.jq.overrideAttrs {
-          # OpenBSD rejects TZ files outside /usr/share/zoneinfo; use equivalent rules.
-          preInstallCheck = ''
-            substituteInPlace tests/shtest \
-              --replace-fail 'TZ=Asia/Tokyo' 'TZ=JST-9' \
-              --replace-fail 'TZ=Europe/Paris' 'TZ=CET-1CEST,M3.5.0,M10.5.0/3' \
-              --replace-fail 'TZ=Etc/GMT+7' 'TZ=GMT7'
-          '';
-        };
-        tmux = prev.tmux.overrideAttrs (old: {
-          postPatch = (old.postPatch or "") + ''
-            # OpenBSD 8.0 removed imsg_get; detect it before using the system imsg API.
-            substituteInPlace configure.ac \
-              --replace-fail 'AC_SEARCH_LIBS(imsg_add, util,' 'AC_SEARCH_LIBS(imsg_get, util,'
-          '';
-        });
-        python3 =
-          (prev.python3Minimal.override {
-            self = final.python3;
-            withOpenssl = true;
-            withSqlite = true;
-            packageOverrides = import ./python-package-overrides.nix;
-            __splices = prev.lib.genAttrs [
-              "pythonOnBuildForBuild"
-              "pythonOnBuildForHost"
-              "pythonOnBuildForTarget"
-              "pythonOnHostForHost"
-              "pythonOnTargetForTarget"
-            ] (_: final.python3);
-          }).overrideAttrs
-            (old: {
-              # Keep compression and ctypes alongside the optional standard-library modules.
-              buildInputs = old.buildInputs ++ [
-                final.zlib
-                final.libffi
-              ];
-              allowedReferences =
-                old.allowedReferences
-                ++ map prev.lib.getLib [
+  overlays =
+    base.overlays
+    ++ [
+      (
+        final: prev:
+        let
+          integration = prev.lib.composeExtensions (import (
+            nixbsdSource + "/overlays/openbsd.nix"
+          )) (import ../../overlays/nixbsd.nix) final prev;
+        in
+        {
+          go_1_26 = import ./native-go.nix {
+            pkgs = final;
+            go = prev.go_1_26;
+          };
+          llvmPackages_22 =
+            (import ./native-toolchain.nix {
+              pkgs = prev;
+              python3 = base.nativeTestPython;
+              llvmPackages = prev.llvmPackages_22;
+              # This package set has no bootstrap stages; use its native build tools.
+              tools = prev;
+            }).packages;
+          # Keep the tested native libraries; reuse NixBSD's boot and login fixes.
+          openssh = integration.openssh.overrideAttrs (old: {
+            # Disabled regression tests still pull in libredirect, which needs sys/xattr.h.
+            preCheck = if old.doCheck or false then old.preCheck else "";
+          });
+          openbsd = integration.openbsd.overrideScope (
+            openbsdFinal: openbsdPrev: {
+              mklocale = openbsdFinal.callPackage ./mklocale.nix { };
+              localeData = openbsdFinal.callPackage ./locale-data.nix { };
+              libcurses = openbsdPrev.libcurses.overrideAttrs (old: {
+                # Debug header paths otherwise bring the compiler into the runtime closure.
+                postInstall = (old.postInstall or "") + ''
+                  find "$out/lib" -type f \( -name '*.a' -o -name '*.so.*' \) \
+                    -exec "''${STRIP:-strip}" --strip-debug {} +
+                '';
+              });
+              # Updating runtime Python must not invalidate the BSD source trees through rsync.
+              mkDerivation = openbsdPrev.mkDerivation.override { rsync = base.rsync; };
+              boot-config = (openbsdPrev.boot-config.override { compatHook = null; }).overrideAttrs (old: {
+                # Native OpenBSD supplies the libc interfaces emulated by the Linux hook.
+                meta = old.meta // {
+                  platforms = prev.lib.platforms.openbsd;
+                };
+              });
+              sys = openbsdPrev.sys.overrideAttrs (old: {
+                # The kernel needs OpenBSD's linker features, provided by our native LLD.
+                preBuild = old.preBuild + ''
+                  ln -sf ${final.stdenv.cc.bintools.bintools}/bin/ld.lld "$TMP/bin/ld"
+                '';
+              });
+            }
+          );
+          netbsd = prev.netbsd.overrideScope (
+            _: netbsdPrev: {
+              mkDerivation = netbsdPrev.mkDerivation.override { rsync = base.rsync; };
+            }
+          );
+          nix = nativeNix;
+          gitMinimal = prev.gitMinimal.overrideAttrs (old: {
+            # OpenBSD's regex implementation passes this upstream known-failure test.
+            postPatch = (old.postPatch or "") + ''
+              substituteInPlace t/t7815-grep-binary.sh \
+                --replace-fail "test_expect_failure !CYGWIN,!MACOS 'git grep .fi a'" \
+                  "test_expect_success !CYGWIN,!MACOS 'git grep .fi a'"
+            '';
+          });
+          libressl = prev.libressl.overrideAttrs (old: {
+            # CMake detects OpenBSD's target architecture with arch -s.
+            nativeBuildInputs = (old.nativeBuildInputs or [ ]) ++ [ final.buildPackages.openbsd.arch ];
+          });
+          jq = prev.jq.overrideAttrs {
+            # OpenBSD rejects TZ files outside /usr/share/zoneinfo; use equivalent rules.
+            preInstallCheck = ''
+              substituteInPlace tests/shtest \
+                --replace-fail 'TZ=Asia/Tokyo' 'TZ=JST-9' \
+                --replace-fail 'TZ=Europe/Paris' 'TZ=CET-1CEST,M3.5.0,M10.5.0/3' \
+                --replace-fail 'TZ=Etc/GMT+7' 'TZ=GMT7'
+            '';
+          };
+          tmux = prev.tmux.overrideAttrs (old: {
+            postPatch = (old.postPatch or "") + ''
+              # OpenBSD 8.0 removed imsg_get; detect it before using the system imsg API.
+              substituteInPlace configure.ac \
+                --replace-fail 'AC_SEARCH_LIBS(imsg_add, util,' 'AC_SEARCH_LIBS(imsg_get, util,'
+            '';
+          });
+          python3 =
+            (prev.python3Minimal.override {
+              self = final.python3;
+              withOpenssl = true;
+              withSqlite = true;
+              packageOverrides = import ./python-package-overrides.nix;
+              __splices = prev.lib.genAttrs [
+                "pythonOnBuildForBuild"
+                "pythonOnBuildForHost"
+                "pythonOnBuildForTarget"
+                "pythonOnHostForHost"
+                "pythonOnTargetForTarget"
+              ] (_: final.python3);
+            }).overrideAttrs
+              (old: {
+                # Keep compression and ctypes alongside the optional standard-library modules.
+                buildInputs = old.buildInputs ++ [
                   final.zlib
                   final.libffi
-                  final.openssl
-                  final.sqlite
                 ];
-            });
-        python3Packages = final.python3.pkgs;
-        flock = (prev.flock.override { ronn = null; }).overrideAttrs (old: {
-          # Skip man-page generation, which otherwise pulls Ruby into the bootstrap.
-          makeFlags = (old.makeFlags or [ ]) ++ [ "man_MANS=" ];
-        });
-      }
-    )
-    (import ../../overlays/openbsd.nix)
-  ] ++ overlays;
+                allowedReferences =
+                  old.allowedReferences
+                  ++ map prev.lib.getLib [
+                    final.zlib
+                    final.libffi
+                    final.openssl
+                    final.sqlite
+                  ];
+              });
+          python3Packages = final.python3.pkgs;
+          flock = (prev.flock.override { ronn = null; }).overrideAttrs (old: {
+            # Skip man-page generation, which otherwise pulls Ruby into the bootstrap.
+            makeFlags = (old.makeFlags or [ ]) ++ [ "man_MANS=" ];
+          });
+        }
+      )
+      (import ../../overlays/openbsd.nix)
+    ]
+    ++ overlays;
   stdenvStages = { config, overlays, ... }: [
     (_: {
       inherit config overlays;

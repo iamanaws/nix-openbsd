@@ -83,19 +83,28 @@ let
     modules = [ { networking.interfaces.vio0.useDHCP = true; } ];
   };
   imageOnly = native.extendModules { modules = [ { system.switch.enable = false; } ]; };
-  liveServices = (flake.nixosConfigurations.openbsd-native.extendModules {
-    modules = [ {
-      openbsd.system.services.sshd.reload = false;
-      openbsd.system.services.example.reload = true;
-    } ];
-  }).config.openbsd.system.services;
+  liveServices =
+    (flake.nixosConfigurations.openbsd-native.extendModules {
+      modules = [
+        {
+          openbsd.system.services.sshd.reload = false;
+          openbsd.system.services.example.reload = true;
+        }
+      ];
+    }).config.openbsd.system.services;
 in
 assert base.config.users.users.bestie.isNormalUser;
 assert builtins.elem "wheel" base.config.users.users.bestie.extraGroups;
-assert base.config.users.users.root.initialHashedPassword == base.config.users.users.bestie.initialHashedPassword;
+assert
+  base.config.users.users.root.initialHashedPassword
+  == base.config.users.users.bestie.initialHashedPassword;
 assert !(native.config.users.users ? bestie);
 assert native.config.users.users.root.initialHashedPassword == "!";
-assert liveServices.example.files == [ "example.conf" "example" ];
+assert
+  liveServices.example.files == [
+    "example.conf"
+    "example"
+  ];
 assert !liveServices.sshd.reload;
 assert builtins.elem "ssh/sshd_config" liveServices.sshd.files;
 assert lib.hasInfix "/bin/sshd" liveServices.sshd.check;
@@ -112,7 +121,8 @@ assert base.config.system.switch.enable == false;
 assert base.config.virtualisation.vmVariant.fileSystems."/".noCheck;
 assert native.config.system.switch.enable;
 assert lib.hasInfix "$out/bin/switch-to-configuration" native.config.system.systemBuilderCommands;
-assert !lib.hasInfix "$out/bin/switch-to-configuration" imageOnly.config.system.systemBuilderCommands;
+assert
+  !lib.hasInfix "$out/bin/switch-to-configuration" imageOnly.config.system.systemBuilderCommands;
 assert base.config.openbsd.rc.services ? dhcpleased;
 assert !(base.config.openbsd.rc.services ? dhcpcd);
 assert legacy.config.openbsd.rc.services.dhcpcd.shellVariables.pexp == "dhcpcd: \\[manager\\].*";

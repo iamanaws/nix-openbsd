@@ -51,7 +51,12 @@ let
   };
   changed = { lib, pkgs, ... }: {
     networking.hostName = lib.mkOverride 40 "generation-b";
-    networking.interfaces.lo0.ipv4.addresses = [ { address = "192.0.2.22"; prefixLength = 32; } ];
+    networking.interfaces.lo0.ipv4.addresses = [
+      {
+        address = "192.0.2.22";
+        prefixLength = 32;
+      }
+    ];
     boot.kernel.sysctl."net.inet.ip.forwarding" = 1;
     environment.etc."generation-test".text = "generation B\n";
     nix.settings.connect-timeout = 17;
@@ -81,7 +86,10 @@ let
       ];
     };
   };
-  generationB = [ changed { services.cron.systemCronJobs = [ "* * * * * daemon ${job "b"}" ]; } ];
+  generationB = [
+    changed
+    { services.cron.systemCronJobs = [ "* * * * * daemon ${job "b"}" ]; }
+  ];
   systems = {
     a = system [
       ({ lib, ... }: {
@@ -90,16 +98,19 @@ let
       })
     ];
     b = system generationB;
-    pending-kernel = system (generationB ++ [
-      ({ lib, ... }: {
-        environment.etc."generation_probe/settings".text = "updated";
-        # A distinct bootable kernel path without rebuilding the kernel.
-        system.systemBuilderCommands = lib.mkAfter ''
-          cp -L "$out/kernel" "$out/test-kernel"
-          mv -T "$out/test-kernel" "$out/kernel"
-        '';
-      })
-    ]);
+    pending-kernel = system (
+      generationB
+      ++ [
+        ({ lib, ... }: {
+          environment.etc."generation_probe/settings".text = "updated";
+          # A distinct bootable kernel path without rebuilding the kernel.
+          system.systemBuilderCommands = lib.mkAfter ''
+            cp -L "$out/kernel" "$out/test-kernel"
+            mv -T "$out/test-kernel" "$out/kernel"
+          '';
+        })
+      ]
+    );
     routing = system [ ./routing.nix ];
     no-pf = system [ ({ lib, ... }: { services.pf.enable = lib.mkForce false; }) ];
     failed-pf-start = system [ { init.services.pf.postStart = "false"; } ];
@@ -115,9 +126,15 @@ let
     ];
     ikev1 = system [
       ({ lib, ... }: {
-        services.isakmpd = { enable = true; config = ""; };
+        services.isakmpd = {
+          enable = true;
+          config = "";
+        };
         services.openssh.hostKeys = lib.mkForce [
-          { type = "ed25519"; path = "/etc/ssh/generation_host_key"; }
+          {
+            type = "ed25519";
+            path = "/etc/ssh/generation_host_key";
+          }
         ];
       })
     ];

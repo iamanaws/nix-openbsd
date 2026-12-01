@@ -78,12 +78,15 @@ in
   # Accounts without an explicit password must start locked.
   options.users.users = lib.mkOption {
     type = lib.types.attrsOf (
-      lib.types.submodule ({ config, name, ... }: {
-        config.initialHashedPassword = lib.mkOverride 1100 "*";
-        # Prefer nologin to the inherited per-account Bash default.
-        config.shell = lib.mkIf (name != "root" && !config.isNormalUser && !config.useDefaultShell)
-          (lib.mkOverride 1400 (lib.getExe pkgs.openbsd.nologin));
-      })
+      lib.types.submodule (
+        { config, name, ... }: {
+          config.initialHashedPassword = lib.mkOverride 1100 "*";
+          # Prefer nologin to the inherited per-account Bash default.
+          config.shell = lib.mkIf (name != "root" && !config.isNormalUser && !config.useDefaultShell) (
+            lib.mkOverride 1400 (lib.getExe pkgs.openbsd.nologin)
+          );
+        }
+      )
     );
   };
   config = lib.mkIf pkgs.stdenv.hostPlatform.isOpenBSD {
@@ -94,7 +97,10 @@ in
       max = "infinity";
     };
     environment.shells = [ pkgs.openbsd.ksh ];
-    environment.systemPackages = [ pkgs.openbsd.nologin pkgs.openbsd.rcctl ];
+    environment.systemPackages = [
+      pkgs.openbsd.nologin
+      pkgs.openbsd.rcctl
+    ];
     # rc handles editor recovery at boot. Prepare its directory on first activation too.
     system.activationScripts.vi-recovery = {
       deps = [ "tempfiles" ];
@@ -181,8 +187,7 @@ in
       }
       (lib.mkIf config.services.nginx.enable {
         # nginx changes the master's process title after startup.
-        nginx.shellVariables.pexp =
-          "nginx: master process ${lib.escapeRegex "${config.services.nginx.package}/bin/nginx"}( .*)?";
+        nginx.shellVariables.pexp = "nginx: master process ${lib.escapeRegex "${config.services.nginx.package}/bin/nginx"}( .*)?";
       })
       (lib.mkIf dhcp {
         # dhcpcd changes the manager's process title after startup.

@@ -39,10 +39,14 @@
         inherit seedMetadata;
       } { };
       nativeNix = nativeSystemPackages.nix;
-      nixpkgsModule = { referenceUsers ? false }: import ./modules/system/nixpkgs.nix {
-        inherit nixbsd seedMetadata referenceUsers;
-        project = self.outPath;
-      };
+      nixpkgsModule =
+        {
+          referenceUsers ? false,
+        }:
+        import ./modules/system/nixpkgs.nix {
+          inherit nixbsd seedMetadata referenceUsers;
+          project = self.outPath;
+        };
       switchModule = nixbsd.outPath + "/modules/system/activation/switchable-system.nix";
       nativeModule = { config, pkgs, ... }: {
         system.build.images.raw-installer =
@@ -52,8 +56,15 @@
         imports = [
           # Keep the NixBSD option and install the OpenBSD activation program.
           (
-            { config, lib, pkgs, ... }:
-            { inherit (import switchModule { inherit config lib pkgs; }) options; }
+            {
+              config,
+              lib,
+              pkgs,
+              ...
+            }:
+            {
+              inherit (import switchModule { inherit config lib pkgs; }) options;
+            }
           )
           ./modules/system/generations.nix
           ./modules/system/locale.nix

@@ -47,7 +47,10 @@ in
 
   config = lib.mkIf cfg.enable {
     openbsd.system.services.pf = {
-      files = lib.mkDefault [ "pf.conf" "pf.os" ];
+      files = lib.mkDefault [
+        "pf.conf"
+        "pf.os"
+      ];
       check = lib.mkDefault (checkConfig {
         command = config.init.services.pf.startCommand;
         file = "pf.conf";

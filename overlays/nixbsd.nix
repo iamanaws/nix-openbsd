@@ -44,7 +44,9 @@ in
           name:
           # NixBSD applies its image-tool fixes outside the FreeBSD scope.
           prev.freebsd.${name}.overrideAttrs (old: {
-            meta = old.meta // { platforms = old.meta.platforms ++ prev.lib.platforms.linux; };
+            meta = old.meta // {
+              platforms = old.meta.platforms ++ prev.lib.platforms.linux;
+            };
           })
         )
       )
