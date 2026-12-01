@@ -3,6 +3,7 @@
   mkDerivation,
   stdenv,
   smtpd,
+  wrapperDir,
 }:
 mkDerivation {
   path = "usr.bin/calendar";
@@ -11,12 +12,12 @@ mkDerivation {
       --replace-fail '"/usr/bin/cpp"' '"${stdenv.cc.cc}/bin/clang-cpp"' \
       --replace-fail '-I/usr/share/calendar' "-I$out/share/calendar"
     substituteInPlace "$BSDSRCDIR/usr.bin/calendar/calendar.c" \
-      --replace-fail 'unveil(_PATH_SENDMAIL, "x")' 'unveil("/run/wrappers/bin/sendmail", "x")' \
+      --replace-fail 'unveil(_PATH_SENDMAIL, "x")' 'unveil("${wrapperDir}/sendmail", "x")' \
       --replace-fail 'if (unveil(_PATH_CPP, "x") == -1)' \
         'if (unveil("${smtpd}/bin/smtpctl", "x") == -1) err(1, "unveil smtpctl");
         if (unveil(_PATH_CPP, "x") == -1)'
     substituteInPlace "$BSDSRCDIR/usr.bin/calendar/io.c" \
-      --replace-fail '_PATH_SENDMAIL' '"/run/wrappers/bin/sendmail"'
+      --replace-fail '_PATH_SENDMAIL' '"${wrapperDir}/sendmail"'
   '';
   # The Makefile's beforeinstall target uses /usr/share/calendar and root:wheel.
   installPhase = ''

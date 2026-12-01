@@ -95,6 +95,15 @@ in
     };
     environment.shells = [ pkgs.openbsd.ksh ];
     environment.systemPackages = [ pkgs.openbsd.nologin pkgs.openbsd.rcctl ];
+    # rc handles editor recovery at boot. Prepare its directory on first activation too.
+    system.activationScripts.vi-recovery = {
+      deps = [ "tempfiles" ];
+      text = ''
+        if [ ! -d /tmp/vi.recover ] || [ ! -O /tmp/vi.recover ] || [ -L /tmp/vi.recover ]; then
+          ${pkgs.openbsd.vi.recover}/libexec/vi.recover
+        fi
+      '';
+    };
     # pwd_mkdb validates root's shell before the rest of /etc is activated.
     system.activationScripts.users.text = lib.mkBefore ''
       if [ "''${NIXOS_ACTION:-}" != dry-activate ]; then

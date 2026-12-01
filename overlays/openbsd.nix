@@ -6,6 +6,7 @@ final: prev:
 
   openbsd = prev.openbsd.overrideScope (
     openbsdFinal: openbsdPrev: {
+      wrapperDir = openbsdPrev.wrapperDir or (import ../pkgs/openbsd/runtime-paths.nix).wrapperDir;
       reboot = openbsdPrev.reboot.overrideAttrs (old: {
         postPatch = (old.postPatch or "") + ''
           # Preserve shutdown's authorized root identity in the rc shell child.
@@ -111,4 +112,6 @@ final: prev:
       w = openbsdFinal.callPackage ../pkgs/openbsd/w.nix { };
     }
   );
+} // prev.lib.optionalAttrs prev.stdenv.hostPlatform.isOpenBSD {
+  vi = final.openbsd.vi;
 }

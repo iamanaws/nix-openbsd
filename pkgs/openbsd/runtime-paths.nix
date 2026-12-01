@@ -1,0 +1,3 @@
+{
+  wrapperDir = "/run/wrappers/bin";
+}

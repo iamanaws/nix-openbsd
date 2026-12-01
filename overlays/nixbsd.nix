@@ -61,6 +61,8 @@ in
   });
   openbsd = prev.openbsd.overrideScope (
     openbsdFinal: openbsdPrev: {
+      wrapperDir = openbsdPrev.wrapperDir or (import ../pkgs/openbsd/runtime-paths.nix).wrapperDir;
+      vi = openbsdFinal.callPackage ../pkgs/openbsd/vi.nix { };
       kbd = openbsdFinal.callPackage ../pkgs/openbsd/kbd.nix { };
       ksh = openbsdFinal.callPackage ../pkgs/openbsd/ksh.nix { };
       nologin = openbsdFinal.callPackage ../pkgs/openbsd/nologin.nix { };
@@ -160,8 +162,7 @@ in
               'if [[ ''${iked_flags:-NO} != NO && ! -f $_iked_key ]]; then' \
             --replace-fail 'if [[ -d /var/crash ]]; then' \
               'if [[ -d /var/crash ]] && command -v savecore >/dev/null; then' \
-            --replace-fail "echo 'preserving editor files.'; /usr/libexec/vi.recover" \
-              "if [[ -x /usr/libexec/vi.recover ]]; then echo 'preserving editor files.'; /usr/libexec/vi.recover; fi"
+            --replace-fail '/usr/libexec/vi.recover' '${openbsdFinal.vi.recover}/libexec/vi.recover'
         '';
       });
       sys =

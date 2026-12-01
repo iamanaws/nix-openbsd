@@ -1,12 +1,16 @@
-{ lib, mkDerivation }:
+{
+  lib,
+  mkDerivation,
+  wrapperDir,
+}:
 mkDerivation {
   path = "usr.bin/mail";
   postPatch = ''
     substituteInPlace "$BSDSRCDIR/usr.bin/mail/pathnames.h" \
-      --replace-fail '"/usr/libexec/lockspool"' '"/run/wrappers/bin/lockspool"' \
+      --replace-fail '"/usr/libexec/lockspool"' '"${wrapperDir}/lockspool"' \
       --replace-fail '"/usr/share/misc/' '"'"$out/share/misc/"
     substituteInPlace "$BSDSRCDIR/usr.bin/mail/send.c" \
-      --replace-fail '_PATH_SENDMAIL;' '"/run/wrappers/bin/sendmail";'
+      --replace-fail '_PATH_SENDMAIL;' '"${wrapperDir}/sendmail";'
   '';
   postInstall = ''
     mkdir -p "$out/etc" "$out/share/misc"
