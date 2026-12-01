@@ -124,7 +124,7 @@ def main():
 '''
         (payload / 'probe.sh').write_text(setup + '''
  su -l bestie -c 'bash /tmp/client.sh'
- touch /root/persistence-check
+ sha256sum /etc/ssh/ssh_host_*_key.pub > /root/ssh-host-keys.sha256
 ''')
         if args.system_workflow:
             phases = prepare_public_workflow(payload, 'path:' + roots[0], expected, url,
@@ -194,7 +194,8 @@ def main():
                         elif phase == 'fresh':
                             probe = f"curl --noproxy '*' -fsS {url}/probe.sh -o /tmp/probe.sh && bash /tmp/probe.sh"
                         else:
-                            probe = "test -f /root/persistence-check && /etc/rc.d/nix_daemon check && su -l bestie -c 'test -x development-test/result/bin/hello && development-test/result/bin/hello'"
+                            probe = ("sha256sum -c /root/ssh-host-keys.sha256 && /etc/rc.d/nix_daemon check && "
+                                     "su -l bestie -c 'test -x development-test/result/bin/hello && development-test/result/bin/hello'")
                         if phase == 'fresh':
                             # Copying a local path exercises the same coroutine as a GitHub fetch.
                             probe = '(ulimit -c 0; nix flake prefetch "path:$(mktemp -d)") && ' + probe
