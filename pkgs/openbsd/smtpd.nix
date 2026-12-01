@@ -13,6 +13,8 @@
 
 mkDerivation {
   path = "usr.sbin/smtpd";
+  # The service grants setgid through its sendmail wrapper.
+  makeFlags = [ "BINMODE=555" ];
   buildInputs = [
     libevent
     libressl
