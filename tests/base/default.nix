@@ -90,6 +90,11 @@ let
     } ];
   }).config.openbsd.system.services;
 in
+assert base.config.users.users.bestie.isNormalUser;
+assert builtins.elem "wheel" base.config.users.users.bestie.extraGroups;
+assert base.config.users.users.root.initialHashedPassword == base.config.users.users.bestie.initialHashedPassword;
+assert !(native.config.users.users ? bestie);
+assert native.config.users.users.root.initialHashedPassword == "!";
 assert liveServices.example.files == [ "example.conf" "example" ];
 assert !liveServices.sshd.reload;
 assert builtins.elem "ssh/sshd_config" liveServices.sshd.files;

@@ -11,8 +11,10 @@ nix flake init -t github:iamanaws/nix-openbsd#native-system
 ```
 
 Edit `configuration.nix` to choose packages, [networking](networking.md) and
-[services](services.md). The template uses `lib.mkNativeSystem`, native packages,
-and the reference disk layout and root/bestie accounts. It omits the web demo.
+[services](services.md). The template uses the reference disk layout. Set the
+root [password file](installation.md#install-a-managed-system) at `/var/db/root.hash`
+before activation, or configure your own wheel user with an SSH key. When
+switching from the reference VM, replace its public root password.
 
 Keep `flake.lock`. Run `nix flake update nix-openbsd` to update the project input.
 In a Git checkout, add new configuration files before building.
@@ -80,9 +82,8 @@ IDs. When updating an installed system, use its existing DUID from `disklabel`.
 The template keeps the reference VM's device paths until these settings are
 uncommented.
 
-Build `result` inside OpenBSD as above. On the image host, use the same
-configuration and lock file, and copy that system closure from the VM. For the
-default local SSH port:
+In the reference VM, run `nixos-rebuild build --flake .#my-openbsd`. On the
+image host, use the same configuration and lock file to copy the closure:
 
 ```sh
 system_path=$(nix eval --raw .#nixosConfigurations.my-openbsd.config.system.build.toplevel.outPath)

@@ -18,6 +18,6 @@
 
   services.resolvd.enable = true;
 
-  # This example uses the reference VM's root/bestie logins and disk layout.
-  # Set your own account credentials before using it beyond the local VM.
+  # Provision this file before activation, or configure a wheel user with an SSH key.
+  users.users.root.hashedPasswordFile = "/var/db/root.hash";
 }

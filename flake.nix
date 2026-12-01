@@ -39,8 +39,8 @@
         inherit seedMetadata;
       } { };
       nativeNix = nativeSystemPackages.nix;
-      nixpkgsModule = import ./modules/system/nixpkgs.nix {
-        inherit nixbsd seedMetadata;
+      nixpkgsModule = { referenceUsers ? false }: import ./modules/system/nixpkgs.nix {
+        inherit nixbsd seedMetadata referenceUsers;
         project = self.outPath;
       };
       switchModule = nixbsd.outPath + "/modules/system/activation/switchable-system.nix";
@@ -217,7 +217,7 @@
       openbsdBase = nixbsd.nixosConfigurations.openbsd-base.extendModules {
         modules = [
           ./modules/system/openbsd.nix
-          nixpkgsModule
+          (nixpkgsModule { referenceUsers = true; })
           ({ pkgs, ... }: {
             nixpkgs.buildPlatform = system;
             system.switch.enable = lib.mkDefault pkgs.stdenv.buildPlatform.isOpenBSD;
@@ -365,7 +365,7 @@
           inherit specialArgs;
           modules = [
             ./modules/system/openbsd.nix
-            nixpkgsModule
+            (nixpkgsModule { })
             ./modules/profiles/common.nix
             nativeModule
             { system.stateVersion = "25.05"; }

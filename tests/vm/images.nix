@@ -94,7 +94,7 @@ assert rejects "/dev/sd1a" "/dev/sd1i";
 assert rejects "${diskId}.a" "/dev/sd0i";
 {
   passed = true;
-  personalSystem = configuration.config.system.build.toplevel;
+  personalSystem = (configuration.extendModules { modules = [ ./test-user.nix ]; }).config.system.build.toplevel;
   image = images.native-system-image;
   rawImage = images.native-raw-image;
 }

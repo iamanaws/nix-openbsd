@@ -9,11 +9,13 @@ let
   # Generate fixtures natively when preparation runs inside OpenBSD.
   environmentPkgs = if scriptPkgs == null then host else scriptPkgs;
   guestScriptPkgs = if scriptPkgs == null then pkgs else scriptPkgs;
+  seedMetadata = import ../../pkgs/openbsd/native-bootstrap.nix { inherit pkgs; };
   system = nixbsd.nixosConfigurations.openbsd-base.extendModules {
     modules = [
       ../../modules/system/openbsd.nix
       (import ../../modules/system/nixpkgs.nix {
-        inherit nixbsd;
+        inherit nixbsd seedMetadata;
+        referenceUsers = true;
         project = projectSource;
       })
       ({ lib, pkgs, ... }: {
@@ -213,7 +215,7 @@ let
       perlSources = host.perl.postPatch;
       # gnu-config embeds its two fetched scripts in unpackPhase rather than src.
       configScripts = host.gnu-config.unpackPhase;
-      bootstrap = import ../../pkgs/openbsd/native-bootstrap.nix { inherit pkgs; };
+      bootstrap = seedMetadata;
       make = make.outPath;
       bsdTools = map (p: p.outPath) [
         # OpenBSD provides fts; the NetBSD backport currently fails to compile.

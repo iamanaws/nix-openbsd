@@ -432,6 +432,9 @@ mkdir -p /root/my-openbsd
 cp {source}/templates/native-system/*.nix /root/my-openbsd/
 chmod u+w /root/my-openbsd/*.nix
 cd /root/my-openbsd
+cp {source}/tests/vm/test-user.nix .
+sed -i 's|[.]/configuration[.]nix|./configuration.nix ./test-user.nix|' flake.nix
+(umask 077 && awk -F: '$1 == "root" {{ print $2 }}' /etc/master.passwd > /var/db/root.hash)
 nix flake lock --override-input nix-openbsd path:{source}
 nixos-rebuild boot --flake .#my-openbsd
 test "$(readlink -f /nix/var/nix/profiles/system)" = {personal}

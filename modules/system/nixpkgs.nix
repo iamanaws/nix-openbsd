@@ -2,6 +2,7 @@
   nixbsd,
   project,
   seedMetadata,
+  referenceUsers,
 }:
 {
   config,
@@ -34,7 +35,8 @@ in
       base
       // {
         documentation = lib.mkIf (!pkgs.stdenv.buildPlatform.isOpenBSD) base.documentation;
-        users = removeAttrs base.users [ "defaultUserShell" ];
+        # Only the reference systems use the example's accounts and root password.
+        users = removeAttrs base.users ([ "defaultUserShell" ] ++ lib.optional (!referenceUsers) "users");
       }
     )
     (import ../security/doas.nix { nixpkgs = nixbsd.inputs.nixpkgs; })

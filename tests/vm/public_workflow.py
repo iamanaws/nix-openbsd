@@ -2,10 +2,13 @@
 import json
 import secrets
 import shlex
+import shutil
+from pathlib import Path
 
 
 def prepare_public_workflow(payload, source, expected, url, package_checks=''):
     ref = shlex.quote(source)
+    shutil.copyfile(Path(__file__).with_name('test-user.nix'), payload / 'test-user.nix')
     # A unique output cannot already be in the image or a previous test's cache.
     nonce = secrets.token_hex(12)
     (payload / 'native-build.nix').write_text('''let
@@ -45,6 +48,8 @@ in pkgs.hello.overrideAttrs (old: {
  mkdir my-openbsd
  cd my-openbsd
  nix flake init --accept-flake-config -t {ref}#native-system
+ curl --noproxy '*' -fsS {url}/test-user.nix -o test-user.nix
+ sed -i 's|[.]/configuration[.]nix|./configuration.nix ./test-user.nix|' flake.nix
  nix flake lock --override-input nix-openbsd {ref}
  drv=$(nix eval --raw .#nixosConfigurations.my-openbsd.config.system.build.toplevel.drvPath)
  nix-store --realise --dry-run "$drv" > build-plan.log 2>&1
@@ -68,6 +73,7 @@ curl --noproxy '*' -fsS {url}/client.sh -o /tmp/client.sh
 chmod 755 /tmp/client.sh
 su -l bestie -c 'bash /tmp/client.sh'
 personal=$(cat /home/bestie/public-test/personal-system)
+(umask 077 && awk -F: '$1 == "root" {{ print $2 }}' /etc/master.passwd > /var/db/root.hash)
 nixos-rebuild boot --store-path "$personal"
 ''',
         'personal': '''personal=$(cat /home/bestie/public-test/personal-system)
