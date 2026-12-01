@@ -56,5 +56,4 @@ pass with their replacements.
 
 ## Physical hardware
 
-Verify networking, persistence, generation updates and rollback on hardware.
-Test both offline and network updates.
+Test offline generation updates and persistent rollback on hardware.
