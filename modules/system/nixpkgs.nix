@@ -95,13 +95,18 @@ in
           in
           tools
           // {
-            nixos-version = tools.nixos-version.override { inherit replaceVarsWith; };
-          }
-          // lib.optionalAttrs pkgs.stdenv.buildPlatform.isOpenBSD {
-            nixos-rebuild = pkgs.callPackage ../../pkgs/openbsd/nixos-rebuild/package.nix {
-              inherit project;
-              nix = config.nix.package;
+            nixos-version = tools.nixos-version.override {
+              inherit replaceVarsWith;
+              nixosCodeName = config.system.nixos.codeName;
             };
+            nixos-rebuild =
+              if pkgs.stdenv.buildPlatform.isOpenBSD then
+                pkgs.callPackage ../../pkgs/openbsd/nixos-rebuild/package.nix {
+                  inherit project;
+                  nix = config.nix.package;
+                }
+              else
+                tools.nixos-rebuild;
           };
       in
       import installerTools {
