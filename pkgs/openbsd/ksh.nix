@@ -2,6 +2,7 @@
   lib,
   mkDerivation,
   libcurses,
+  withSystemRc ? false,
 }:
 mkDerivation {
   path = "bin/ksh";
@@ -11,7 +12,8 @@ mkDerivation {
   makeFlags = [
     "LINKS="
     "MAN=ksh.1"
-  ];
+  ]
+  ++ lib.optional withSystemRc "CPPFLAGS+=-DDEFAULT_ENV='\"/etc/kshrc\"'";
 
   passthru.shellPath = "/bin/ksh";
   meta.mainProgram = "ksh";

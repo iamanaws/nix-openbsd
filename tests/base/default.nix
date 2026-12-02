@@ -7,6 +7,7 @@ let
   inherit (flake.inputs.nixbsd.inputs.nixpkgs) lib;
   base = flake.nixosConfigurations.openbsd-base;
   native = flake.lib.mkNativeSystem { modules = [ ]; };
+  withoutKsh = native.extendModules { modules = [ { programs.ksh.enable = false; } ]; };
   minimal = native.extendModules { modules = [ flake.nixosModules.minimal ]; };
   minimalWithPing = minimal.extendModules {
     modules = [ ({ pkgs, ... }: { environment.defaultPackages = [ pkgs.openbsd.ping ]; }) ];
@@ -100,6 +101,13 @@ assert
   == base.config.users.users.bestie.initialHashedPassword;
 assert !(native.config.users.users ? bestie);
 assert native.config.users.users.root.initialHashedPassword == "!";
+assert native.config.users.defaultUserShell == native.config.programs.ksh.package;
+assert native.config.programs.ksh.package != native.pkgs.openbsd.ksh;
+assert withoutKsh.config.users.defaultUserShell == withoutKsh.pkgs.bashInteractive;
+assert native.config.environment.etc ? "ksh.kshrc";
+assert withoutKsh.config.environment.etc ? "ksh.kshrc";
+assert native.config.environment.etc ? kshrc;
+assert !(withoutKsh.config.environment.etc ? kshrc);
 assert
   liveServices.example.files == [
     "example.conf"

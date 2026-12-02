@@ -61,6 +61,7 @@ let
 in
 {
   imports = [
+    ../programs/ksh.nix
     ./nix-build-users.nix
     ./service-updates.nix
     ./tempfiles.nix
@@ -90,13 +91,18 @@ in
     );
   };
   config = lib.mkIf pkgs.stdenv.hostPlatform.isOpenBSD {
-    # Take precedence over the Bash module's mkDefault.
-    users.defaultUserShell = lib.mkOverride 990 pkgs.openbsd.ksh;
+    environment.etc."ksh.kshrc".source = pkgs.runCommandLocal "ksh.kshrc" { } ''
+      cp ${pkgs.openbsd.source}/etc/ksh.kshrc "$out"
+    '';
+    programs.ksh.enable = lib.mkDefault true;
+    # Prefer ksh to the Bash module's default login shell.
+    users.defaultUserShell = lib.mkIf config.programs.ksh.enable (
+      lib.mkOverride 990 config.programs.ksh.package
+    );
     users.classes.default.settings.coredumpsize = lib.mkOverride 990 {
       cur = "0B";
       max = "infinity";
     };
-    environment.shells = [ pkgs.openbsd.ksh ];
     environment.systemPackages = [
       pkgs.openbsd.nologin
       pkgs.openbsd.rcctl
