@@ -37,12 +37,33 @@
     "sys": "sys"
   },
   "unassigned": {
-    "common/002_nsd": "sha256-wBapkHJqRp8mROhqV2o0UW1KWi9sQQNsmW1ADgd7Pjk=",
-    "common/005_dbupdate": "sha256-hx5DMjgWvhy4vvRFRp5B+zJxFJjcDO8tHTlr90fNI4w=",
-    "common/007_xlibs": "sha256-TIHICfdzYvuSb96QdNOWP0OgUPn9EDhaM+t4EBlL8v8=",
-    "common/010_xserver": "sha256-S08igsymel4dn0Sio56ymnAETlYyu6t8SLfoLLxz/JQ=",
-    "common/011_zlib": "sha256-LzjhAJZBNQM+fAF60wifn1FKIDOXrocj2YPW3uL+h7E=",
-    "common/013_libressl": "sha256-BdqK60s+l6qcUoVdH41zabCHFryBzyVFMh5u90t+sI4=",
-    "common/020_xfontlibs": "sha256-BcNV6NJRHunLOFdoJeSJp854T2NH5w83XM/fqBd/lc8="
+    "common/002_nsd": {
+      "comment": "NSD 4.15.4 includes the simdzone fixes. The headless system does not ship NSD.",
+      "hash": "sha256-wBapkHJqRp8mROhqV2o0UW1KWi9sQQNsmW1ADgd7Pjk="
+    },
+    "common/005_dbupdate": {
+      "comment": "The managed system uses security.pki.caBundle for cert.pem and Nixpkgs tzdata for zoneinfo.",
+      "hash": "sha256-hx5DMjgWvhy4vvRFRp5B+zJxFJjcDO8tHTlr90fNI4w="
+    },
+    "common/007_xlibs": {
+      "comment": "X client libraries are outside the headless closure. Check each library when enabling X.",
+      "hash": "sha256-TIHICfdzYvuSb96QdNOWP0OgUPn9EDhaM+t4EBlL8v8="
+    },
+    "common/010_xserver": {
+      "comment": "Outside the headless closure. Use X server 21.1.26 or the corresponding fixes before shipping X.",
+      "hash": "sha256-S08igsymel4dn0Sio56ymnAETlYyu6t8SLfoLLxz/JQ="
+    },
+    "common/011_zlib": {
+      "comment": "The managed system uses zlib 1.4, including for Git. The kernel copy is covered by 012_syszlib.",
+      "hash": "sha256-LzjhAJZBNQM+fAF60wifn1FKIDOXrocj2YPW3uL+h7E="
+    },
+    "common/013_libressl": {
+      "comment": "Portable LibreSSL 4.4.1 in the managed closure includes both TLS fixes.",
+      "hash": "sha256-BdqK60s+l6qcUoVdH41zabCHFryBzyVFMh5u90t+sI4="
+    },
+    "common/020_xfontlibs": {
+      "comment": "Outside the headless closure. Check libXfont2 2.0.10 and libfontenc 1.1.10 or corresponding backports before shipping X.",
+      "hash": "sha256-BcNV6NJRHunLOFdoJeSJp854T2NH5w83XM/fqBd/lc8="
+    }
   }
 }

@@ -122,6 +122,9 @@ def update(archive, work, output, baseline, key):
                         result["packages"].setdefault(name, {})[path] = entry
                     del result["unassigned"][path]
                     break
+                entry = previous["unassigned"].get(path)
+                if isinstance(entry, dict):
+                    result["unassigned"][path] = entry
         data = json.dumps(result, indent=2, sort_keys=True) + "\n"
         if not output.exists() or output.read_text() != data:
             with tempfile.TemporaryDirectory(dir=output.parent) as staging:
@@ -149,7 +152,7 @@ def refresh(source, output):
     for name, patches in sorted(result["packages"].items()):
         print(f"{release} {name}: {len(patches)}")
     if result["unassigned"]:
-        print("Require package integration: " + ", ".join(sorted(result["unassigned"])), file=sys.stderr)
+        print("Unassigned patches: " + ", ".join(sorted(result["unassigned"])), file=sys.stderr)
 
 
 def selections(argv):

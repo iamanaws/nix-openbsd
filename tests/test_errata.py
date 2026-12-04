@@ -107,6 +107,19 @@ class ErrataTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.refresh({"amd64/001_amd": amd64, "amd64/001_sparc": sparc64})
 
+    def test_comment_survives_until_assignment(self):
+        entries = {"001_library": self.sign("001_library", ["lib/example/a.c"])}
+        key = "common/001_library"
+        previous = self.refresh(entries)
+        digest = previous["unassigned"][key]
+        previous["unassigned"][key] = {"hash": digest, "comment": "Provided by another package."}
+        self.output.write_text(json.dumps(previous))
+        self.assertEqual(self.refresh(entries), previous)
+        previous["unassigned"].clear()
+        previous["packages"]["library"] = {key: digest}
+        self.baseline = previous
+        self.assertEqual(self.refresh(entries), previous)
+
     def test_wrong_release_is_rejected(self):
         first = self.sign("001_first", ["sbin/isakmpd/a.c"])
         self.baseline["release"] = "7.9"

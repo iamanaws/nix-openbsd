@@ -53,19 +53,34 @@
   "unassigned": {
     "common/001_xserver": "sha256-FUGeLuV828Y4NAsz0Xk3IjcQnWHKbqtKGFxzYMSzEZU=",
     "common/002_smtpd": "sha256-3pLWBR3F/uIoVL7Btb1fPHJ+V/JQT4SXkIuNqWgS5gQ=",
-    "common/003_vmd": "sha256-jDbTG9E7TzNHJV5tB+niiO6IEROkgIBV9JvLZC4Z9/M=",
-    "common/008_npppd": "sha256-93KbBA+c+QeouVki/vZkn+lwuprKgFqe5+yBOd++8fo=",
+    "common/003_vmd": {
+      "comment": "The managed package set has no vmd recipe. This advisory covers amd64 and arm64.",
+      "hash": "sha256-jDbTG9E7TzNHJV5tB+niiO6IEROkgIBV9JvLZC4Z9/M="
+    },
+    "common/008_npppd": {
+      "comment": "The managed package set has no npppd recipe.",
+      "hash": "sha256-93KbBA+c+QeouVki/vZkn+lwuprKgFqe5+yBOd++8fo="
+    },
     "common/009_iked": "sha256-aK6VviFVNhd5vttBJGe6T279lup7x8tDYYZlVoGCUwk=",
     "common/014_expat": "sha256-RIoCDm8KkIfiG+zDfqycI3b46eEmrRfrfZHA58pKXdE=",
     "common/015_smtpd": "sha256-aqEjYpnTLA/o7/PJJzsoPvjtoXJhRbQzcVy1pPGzaQM=",
     "common/019_expat": "sha256-ZHcTvAzmDmdIIrs4RtMy0PJse2z96B43GGmmni83pRk=",
     "common/020_xserver": "sha256-blnmCkaOaaZqxbRc2xXSxErHuE4RIZjHoU0gdyrRbgo=",
-    "common/021_ldapd": "sha256-8gzOVFnPSGGr/6vrcP53cCIeRAuij9CPVRlaIyMyfgY=",
+    "common/021_ldapd": {
+      "comment": "The managed package set has no ldapd recipe.",
+      "hash": "sha256-8gzOVFnPSGGr/6vrcP53cCIeRAuij9CPVRlaIyMyfgY="
+    },
     "common/022_nsd": "sha256-KexSzJORbeY9JomViYMr3IRb/xBqv8A+LE+8DtQbM2w=",
-    "common/023_unbound": "sha256-pNEXRbLgGL71oaPt9mZk5Zzm55IOud8NrMm2FaeWNuI=",
+    "common/023_unbound": {
+      "comment": "Review both the Unbound package and the libunbound sources compiled into unwind.",
+      "hash": "sha256-pNEXRbLgGL71oaPt9mZk5Zzm55IOud8NrMm2FaeWNuI="
+    },
     "common/024_libressl": "sha256-edHh6JUA/vSgwoNlHukDzInM3MtTkgpY4txtiPlSgno=",
     "common/027_iked": "sha256-1zJNLakFodfiN4+/pVonv38cDwnBNTJlvzHzPJtUDow=",
-    "common/030_uidrange": "sha256-E4frHDFs2PW/AbwusuQBzcw4HW++Ipj0vM2TWZ14/tI=",
+    "common/030_uidrange": {
+      "comment": "Split the changes across libc, libutil, smtpd and ypldap. The advisory also calls for relinking init, mountd and chroot.",
+      "hash": "sha256-E4frHDFs2PW/AbwusuQBzcw4HW++Ipj0vM2TWZ14/tI="
+    },
     "common/032_xserver": "sha256-z+tKoB3FVYgsZBa865MxaWFM1XRG7R2mhOwj21zDbMs=",
     "common/033_expat": "sha256-tppCYHkndhcveYHfdXpni/PeU20FV7tqYwBPw+OUoJk=",
     "common/037_nsd": "sha256-gd+G9ALTSf3VFsROhK2B6pOS7UsN3MaxFYZjMN0hcgs=",
@@ -74,7 +89,10 @@
     "common/045_xserver": "sha256-o1cxxZXWXU4hp8pJHKGPBQqtW8K6gPwdTpBQsJUPK+s=",
     "common/046_zlib": "sha256-qSJqZ+Pm8X6V2tSgKnYg+rVO6WK/THLWrBRYec9yjOY=",
     "common/048_libressl": "sha256-h1O0lJ1gh58N3TA5jq/8Y6MiiTkm1JjFaNnO76ugPYY=",
-    "common/050_libcasr": "sha256-+813tt/5E04XecPhxIYfxLcHzYVQv9uLbeNcAiyVzjg=",
+    "common/050_libcasr": {
+      "comment": "Review the 7.9 bootstrap libc and relink the programs listed in the advisory.",
+      "hash": "sha256-+813tt/5E04XecPhxIYfxLcHzYVQv9uLbeNcAiyVzjg="
+    },
     "common/055_xfontlibs": "sha256-/+uE9TJ0s/atQPfezalyK63tmlHXcf7mthi4CvKsbwQ="
   }
 }

@@ -123,7 +123,8 @@ several packages own the changes, each gets its own files. A directory can
 list several packages that compile the same sources. An unknown directory
 or a program that only needs relinking leaves the erratum in `unassigned`
 until its build dependencies have been checked. Refreshes preserve reviewed
-package assignments for the same signed patch.
+package assignments. An unassigned entry may include a `comment`, which
+refreshes preserve for the same signed patch.
 
 When adding a release, add its source and installer hashes to
 [releases.json](../pkgs/openbsd/releases.json), create its versioned registry
