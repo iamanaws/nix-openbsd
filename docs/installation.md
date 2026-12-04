@@ -8,29 +8,22 @@ with optional root encryption.
 
 The bootstrap targets OpenBSD 8.0/amd64. It packages the project's native Nix
 closure with Nix's own single-user installer, using OpenBSD's `cp` flags and
-a gzip archive that the base system can extract. The tested archive is 47 MiB.
+a gzip archive that the base system can extract.
 It does not install a daemon, build users, a kernel, boot files or system
 activation scripts.
 
-Download the prebuilt installer for OpenBSD 8.0/amd64 from the installer pin
-on [Cachix](https://app.cachix.org/cache/nix-openbsd#pins).
+On OpenBSD, download the amd64 installer tarball from the installer pin on
+[Cachix](https://app.cachix.org/cache/nix-openbsd#pins) into an empty
+directory. To verify it, compare `sha256 -q nix-*-x86_64-openbsd.tar.gz`
+with the [checksum for your tarball](SHA256).
+
 To build your own copy on a [supported image host](vm.md#hosts), use:
 
 ```sh
 nix build .#native-nix-binary-tarball -o result-installer
 ```
 
-If you built the archive, copy
-`result-installer/nix-2.35.2-x86_64-openbsd.tar.gz` to the OpenBSD host.
-For the published Nix 2.35.2 archive, check its SHA-256 before extracting:
-
-```sh
-sha256 -q nix-2.35.2-x86_64-openbsd.tar.gz
-```
-
-```text
-751e6441b2297e9ca887cb98fcbe28e1b8cacf03cbabab12378cf014aea0a2a8
-```
+Copy the resulting tarball into an empty directory on the OpenBSD host.
 
 As the regular user who will own the store:
 
@@ -38,7 +31,7 @@ As the regular user who will own the store:
 uname -sr
 uname -m
 df -h /
-tar -xzf nix-2.35.2-x86_64-openbsd.tar.gz
+tar -xzf nix-*-x86_64-openbsd.tar.gz
 ```
 
 As root, create an empty `/nix` owned by that user, replacing `alice`:
@@ -58,7 +51,7 @@ installer does not partition disks or change mounts.
 Back as the regular user:
 
 ```sh
-sh nix-2.35.2-x86_64-openbsd/install --no-daemon \
+sh nix-*-x86_64-openbsd/install --no-daemon \
   --no-channel-add --no-modify-profile
 . "$HOME/.nix-profile/etc/profile.d/nix.sh"
 nix --version
