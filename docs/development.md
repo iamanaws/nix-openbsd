@@ -88,11 +88,14 @@ Publication is manual.
 2. Use [cache-bundle.nix](../tools/cache-bundle.nix) to retain packages,
    documentation, tools, bootstrap seeds and sources. Exclude VM images,
    launchers and build history.
-3. Preserve release pins, including `openbsd-8.0` and `openbsd-8.0-packages`.
-   Future releases get separate versioned tags and pins.
-4. Use the `main` pin with `--keep-revisions 1` to retain the latest development
-   bundle until replaced. Retire obsolete development pins with one day of
-   retention; release retirement is separate.
+3. Include the base system used by the release's builder VM. Verify substitution
+   and boot from a fresh VM before promoting the release.
+4. Name the system and package pins after the upstream OpenBSD release
+   (for example, `openbsd-8.0` and `openbsd-8.0-packages`). Update those
+   same pins for subsequent builds of that release. Keep one revision of each.
+5. Pin the latest single-user installer and record its digest in [SHA256](SHA256).
+   Keep one installer revision. Set superseded pins to one-day retention.
+   Development builds stay unpinned.
 
 Generate the package and bootstrap roots for the bundle with:
 
