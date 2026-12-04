@@ -44,7 +44,7 @@ let
   # The image copier rejects overlapping destinations. Keep the database and
   # generation profiles in one tree instead of copying /nix/var/nix twice.
   layout = pkgs.runCommand "native-system-layout" { } ''
-    mkdir -p $out/boot/efi $out/var/db $out/etc
+    mkdir -p $out/boot/efi $out/var/{db,run} $out/etc
     mkdir -p $out/nix/var/nix/profiles
     cp -a ${database}/db $out/nix/var/nix/db
     ln -s ${system} $out/nix/var/nix/profiles/system-1-link
@@ -53,7 +53,25 @@ let
     install -m 600 /dev/null $out/var/db/host.random
     ${pkgs.python3}/bin/python3 ${./seed.py} reserve $out/etc/random.seed
   '';
-  devices = guestInput (cross.openbsd.callPackage (source + "/lib/openbsd-makedev-mtree.nix") { });
+  devices = guestInput (
+    (cross.openbsd.callPackage (source + "/lib/openbsd-makedev-mtree.nix") {
+      # Generate the guest's device list using a shell that runs on the build host.
+      makedev = cross.openbsd.makedev.override { runtimeShell = cross.buildPackages.runtimeShell; };
+    }).overrideAttrs
+      (old: {
+        # MAKEDEV uses the accounts from its own source tree (including wscons on -current).
+        buildCommand =
+          builtins.replaceStrings
+            [ "chmod() {" ]
+            [
+              ''
+                while IFS=: read -r name _ uid _; do uidmap["$name"]=$uid; done < ${cross.openbsd.source}/etc/master.passwd
+                while IFS=: read -r name _ gid _; do gidmap["$name"]=$gid; done < ${cross.openbsd.source}/etc/group
+                chmod() {''
+            ]
+            old.buildCommand;
+      })
+  );
   bootloader = guestInput cross.openbsd.stand;
   makedev = guestInput cross.openbsd.makedev;
   boot = pkgs.runCommand "native-system-boot" { } ''

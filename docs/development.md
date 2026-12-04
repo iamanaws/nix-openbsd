@@ -130,3 +130,26 @@ When adding a release, add its source and installer hashes to
 and copy the base public key from the source tree's `etc/signify` directory
 to `tools/errata/`.
 
+## OpenBSD-current
+
+The experimental `openbsd-current` configuration builds its kernel, userland
+and bootstrap from one [source revision](../pkgs/openbsd/current.json).
+The installer ISO has its own signed checksum. OpenBSD publishes its build
+time in `BUILDINFO`. The exact source revision used for that binary is unknown.
+
+To use the same source pins in a host configuration:
+
+```nix
+{
+  openbsd.release = "current";
+}
+```
+
+Inspect the native build plan, including the Linux-built seed tools:
+
+```sh
+nix build --dry-run .#nixosConfigurations.openbsd-current.config.system.build.toplevel
+```
+
+Keep the installer ISO in the cache when advancing the pin. OpenBSD replaces
+the files in the snapshots directory.

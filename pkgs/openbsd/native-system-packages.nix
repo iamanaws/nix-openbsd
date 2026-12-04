@@ -2,6 +2,7 @@
   nativeNix,
   nixbsdSource,
   config ? { },
+  errata,
   overlays ? [ ],
 }:
 let
@@ -136,6 +137,10 @@ import base.path {
         }
       )
       (import ../../overlays/openbsd.nix)
+      (import ./errata.nix {
+        registryFile = errata;
+        select = name: name != "libcMinimal";
+      })
     ]
     ++ overlays;
   stdenvStages = { config, overlays, ... }: [

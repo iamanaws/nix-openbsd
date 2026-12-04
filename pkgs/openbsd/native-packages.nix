@@ -2,6 +2,8 @@
 {
   nixpkgs,
   bootstrap,
+  release ? (import ./release.nix).default,
+  errata ? ((import ./release.nix).get release).errata,
   localSystem ? "x86_64-openbsd",
   config ? { },
   overlays ? [ ],
@@ -36,7 +38,12 @@ in
 import nixpkgs {
   inherit localSystem;
   overlays = [
+    (_: _: { openbsdRelease = release; })
     (import ./package-overrides.nix)
+    (import ./errata.nix {
+      registryFile = errata;
+      select = name: name == "libcMinimal";
+    })
   ]
   ++ overlays;
   # config.guess on OpenBSD otherwise needs arch from the base system.

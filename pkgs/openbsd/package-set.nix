@@ -1,7 +1,19 @@
 {
   nixpkgs,
   nixbsdSource,
-  seedMetadata,
+  publishedBootstrap,
+  release ? (import ./release.nix).default,
+  errata ? ((import ./release.nix).get release).errata,
+  seedMetadata ? import ./native-bootstrap.nix {
+    pkgs = import ./cross-packages.nix {
+      inherit
+        nixpkgs
+        nixbsdSource
+        release
+        errata
+        ;
+    };
+  },
 }:
 {
   system ? "x86_64-openbsd",
@@ -11,23 +23,24 @@
 assert system == "x86_64-openbsd";
 let
   lib = import (nixpkgs + "/lib");
-  # Match the VM's seed references: store outputs, without Linux build derivations.
+  # Published bootstrap outputs are store inputs on the native builder.
+  # Changed outputs keep their cross-build derivations.
   seed = lib.mapAttrsRecursive (
-    _: value:
-    if builtins.isString value && lib.hasPrefix "/nix/store/" value then
+    keys: value:
+    if
+      builtins.isString value
+      && lib.hasPrefix "${builtins.storeDir}/" value
+      && value == lib.attrByPath keys null publishedBootstrap
+    then
       let
         path = builtins.unsafeDiscardStringContext value;
       in
-      builtins.appendContext path {
-        "${path}" = {
-          path = true;
-        };
-      }
+      builtins.appendContext path { "${path}".path = true; }
     else
       value
   ) seedMetadata;
   nativePackages = import ./native-packages.nix {
-    inherit nixpkgs;
+    inherit nixpkgs release errata;
     bootstrap = lib.mapAttrs (
       _: p:
       removeAttrs p [ "path" ]
@@ -47,6 +60,7 @@ import ./native-system-packages.nix {
     nativeNix
     nixbsdSource
     config
+    errata
     overlays
     ;
 }

@@ -32,19 +32,42 @@
       ];
       forAllHosts = lib.genAttrs hostSystems;
 
-      seedMetadata = import ./pkgs/openbsd/native-bootstrap.nix { pkgs = openbsdBase.pkgs; };
-      nativeSystemPackages = import ./pkgs/openbsd/package-set.nix {
+      releases = import ./pkgs/openbsd/release.nix;
+      stable = {
+        release = releases.default;
+        errata = (releases.get releases.default).errata;
+      };
+      packageSources = {
         nixpkgs = nixbsd.inputs.nixpkgs.outPath;
         nixbsdSource = nixbsd.outPath;
-        inherit seedMetadata;
-      } { };
+      };
+      crossPackagesFor =
+        settings:
+        if settings == stable then
+          openbsdBase.pkgs
+        else
+          import ./pkgs/openbsd/cross-packages.nix (packageSources // settings);
+      bootstrapFor =
+        settings: import ./pkgs/openbsd/native-bootstrap.nix { pkgs = crossPackagesFor settings; };
+      publishedBootstrap = import (builderBase + "/pkgs/openbsd/native-bootstrap.nix") {
+        pkgs = builderBase.nixosConfigurations.openbsd-base.pkgs;
+      };
+      mkNativePackages =
+        settings:
+        import ./pkgs/openbsd/package-set.nix {
+          inherit (packageSources) nixpkgs nixbsdSource;
+          inherit publishedBootstrap;
+          inherit (settings) release errata;
+          seedMetadata = bootstrapFor settings;
+        } { };
+      nativeSystemPackages = mkNativePackages stable;
       nativeNix = nativeSystemPackages.nix;
       nixpkgsModule =
         {
           referenceUsers ? false,
         }:
         import ./modules/system/nixpkgs.nix {
-          inherit nixbsd seedMetadata referenceUsers;
+          inherit nixbsd referenceUsers publishedBootstrap;
           project = self.outPath;
         };
       switchModule = nixbsd.outPath + "/modules/system/activation/switchable-system.nix";
@@ -81,10 +104,14 @@
           info.enable = lib.mkDefault false;
           nixos.enable = lib.mkDefault false;
         };
-        nix.package = lib.mkDefault nativeNix;
+        nix.package = lib.mkDefault pkgs.nix;
         security.doas.enable = lib.mkDefault true;
         services.smtpd.enable = lib.mkDefault true;
-        nixpkgs.pkgs = nativeSystemPackages;
+        nixpkgs.pkgs =
+          if config.openbsd.release == stable.release && config.openbsd.errata == stable.errata then
+            nativeSystemPackages
+          else
+            mkNativePackages { inherit (config.openbsd) release errata; };
         nixpkgs.overlays = lib.mkForce [ ];
         nixpkgs.buildPlatform = lib.mkForce "x86_64-openbsd";
         boot.kernel.package = lib.mkForce (
@@ -128,6 +155,7 @@
         let
           # macOS uses its matching Linux builder for image assembly.
           imageSystem = if system == "aarch64-darwin" then "aarch64-linux" else system;
+          settings = { inherit (configuration.config.openbsd) release errata; };
           rootDevice = configuration.config.fileSystems."/".device;
           efiDevice = configuration.config.fileSystems."/boot/efi".device;
           duid = builtins.match "([0-9a-f]{16})[.]a" rootDevice;
@@ -138,6 +166,7 @@
             import ./vm/native.nix (
               imageArgs imageSystem
               // {
+                cross = if settings == stable then openbsdWebserver.pkgs else crossPackagesFor settings;
                 inherit buildNativeSystem;
                 nativeSystem = configuration.config.system.build.toplevel;
                 console = configuration.config.boot.loader.stand-openbsd.console;
@@ -173,6 +202,7 @@
               "The installer supports an FFS root and EFI partition. Use the stock installer for other layouts.";
             import ./installer/image.nix {
               pkgs = hostPackages.${imageSystem};
+              release = releases.get settings.release;
               inherit rootDevice efiDevice;
               inherit (configuration.config.boot.loader.stand-openbsd) console;
               installSet = (imagesFor true).installSet;
@@ -240,7 +270,7 @@
         modules = [
           ./modules/profiles/common.nix
           ({ lib, pkgs, ... }: {
-            nix.package = nativeNix;
+            nix.package = if pkgs.stdenv.buildPlatform.isOpenBSD then pkgs.nix else nativeNix;
             networking.hostName = lib.mkForce "openbsd-webserver";
             system.stateVersion = "25.05";
 
@@ -394,6 +424,9 @@
       nixosConfigurations.openbsd-base = openbsdBase;
       nixosConfigurations.openbsd-webserver = openbsdWebserver;
       nixosConfigurations.openbsd-native = openbsdNative;
+      nixosConfigurations.openbsd-current = openbsdNative.extendModules {
+        modules = [ { openbsd.release = "current"; } ];
+      };
 
       legacyPackages.x86_64-openbsd = nativeSystemPackages;
       devShells.x86_64-openbsd.default = nativeSystemPackages.mkShell {
@@ -483,7 +516,7 @@
           x86_64-openbsd =
             (import ./tests/packages {
               pkgs = nativeSystemPackages;
-              bootstrap = seedMetadata;
+              bootstrap = bootstrapFor stable;
             })
             // {
               go = (import ./tests/go { pkgs = nativeSystemPackages; }).all;

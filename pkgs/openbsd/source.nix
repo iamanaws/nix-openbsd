@@ -1,18 +1,25 @@
 {
   callPackage,
   path,
+  fetchFromGitHub,
+  openbsdRelease ? (import ./release.nix).default,
 }:
 let
-  version = "8.0";
+  release = (import ./release.nix).get openbsdRelease;
 in
 {
-  inherit version;
-  # Use the Nixpkgs recipe with the 8.0 hash until the input is updated.
+  inherit (release) version;
   source =
-    (callPackage (path + "/pkgs/os-specific/bsd/openbsd/pkgs/source.nix") {
-      inherit version;
-    }).overrideAttrs
-      {
-        outputHash = "sha256-bA2o0Bco+AsJr3RON8WTzjd0E+hyObNEv0VNzMsr99k=";
-      };
+    if openbsdRelease == "current" then
+      fetchFromGitHub {
+        owner = "openbsd";
+        repo = "src";
+        inherit (release) rev;
+        hash = release.sourceHash;
+      }
+    else
+      (callPackage (path + "/pkgs/os-specific/bsd/openbsd/pkgs/source.nix") {
+        inherit (release) version;
+      }).overrideAttrs
+        { outputHash = release.sourceHash; };
 }

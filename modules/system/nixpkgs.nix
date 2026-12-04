@@ -1,8 +1,8 @@
 {
   nixbsd,
   project,
-  seedMetadata,
   referenceUsers,
+  publishedBootstrap,
 }:
 {
   config,
@@ -11,6 +11,7 @@
   ...
 }:
 let
+  releases = import ../../pkgs/openbsd/release.nix;
   moduleArgs = { inherit config lib pkgs; };
   nixosModules = "${nixbsd.inputs.nixpkgs}/nixos/modules";
   daemon = "${nixbsd}/modules/services/system/nix-daemon.nix";
@@ -27,7 +28,8 @@ in
     activation
   ];
   imports = [
-    (import ./package-lookup.nix { inherit nixbsd seedMetadata; })
+    "${nixosModules}/programs/nushell.nix"
+    (import ./package-lookup.nix { inherit nixbsd publishedBootstrap; })
     (
       let
         base = import baseConfiguration moduleArgs;
@@ -152,5 +154,20 @@ in
       "enable"
     ] "FUSE integration is not supported on OpenBSD.")
   ];
-  nixpkgs.overlays = lib.mkAfter [ (import ../../overlays/nixbsd.nix) ];
+  options.openbsd.release = lib.mkOption {
+    type = lib.types.enum releases.names;
+    default = releases.default;
+    description = "OpenBSD source release or pinned development snapshot.";
+  };
+  options.openbsd.errata = lib.mkOption {
+    type = lib.types.nullOr lib.types.path;
+    default = (releases.get config.openbsd.release).errata;
+    description = "OpenBSD source errata registry for the managed system.";
+  };
+  config.users.groups.wscons = lib.mkIf (config.openbsd.release == "current") { gid = 32765; };
+  config.nixpkgs.overlays = lib.mkAfter [
+    (_: _: { openbsdRelease = config.openbsd.release; })
+    (import ../../overlays/nixbsd.nix)
+    (import ../../pkgs/openbsd/errata.nix { registryFile = config.openbsd.errata; })
+  ];
 }

@@ -1,6 +1,7 @@
 {
   pkgs,
   installSet,
+  release,
   rootDevice,
   efiDevice,
   console,
@@ -24,9 +25,10 @@ let
       "0000000000000000"
       mediaId
     ];
+  cdName = "cd${lib.replaceStrings [ "." ] [ "" ] release.version}.iso";
   cd = pkgs.fetchurl {
-    url = "https://cdn.openbsd.org/pub/OpenBSD/8.0/amd64/cd80.iso";
-    sha256 = "f52aac4a19d1bb4a12712b4f169d0cfc41408a03f3a444d2e0e89886d2a2af51";
+    url = "https://cdn.openbsd.org/pub/OpenBSD/${release.directory}/amd64/${cdName}";
+    sha256 = release.installerHash;
   };
   install = pkgs.replaceVars ./install.sh { inherit rootId efiId mediaId; };
 in
@@ -46,8 +48,8 @@ pkgs.runCommand "openbsd-raw-installer"
   }
   ''
     mkdir -p root/etc esp/efi/boot "$out"
-    bsdtar -xOf ${cd} 8.0/amd64/bsd.rd > root/bsd.rd
-    bsdtar -xOf ${cd} 8.0/amd64/eficdboot > eficdboot
+    bsdtar -xOf ${cd} ${release.version}/amd64/bsd.rd > root/bsd.rd
+    bsdtar -xOf ${cd} ${release.version}/amd64/eficdboot > eficdboot
     mcopy -i eficdboot ::/efi/boot/bootx64.efi esp/efi/boot/BOOTX64.EFI
     printf 'set tty %s\nboot /bsd.rd\n' ${lib.escapeShellArg console} > root/etc/boot.conf
     cp ${install} root/install

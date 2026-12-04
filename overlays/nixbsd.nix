@@ -1,5 +1,6 @@
 final: prev:
 let
+  openbsdVersion = final.openbsd.version;
   upstream = prev.path + "/pkgs/os-specific/bsd/openbsd/pkgs";
   adapters = import (prev.path + "/pkgs/stdenv/adapters.nix") {
     inherit (prev) lib config;
