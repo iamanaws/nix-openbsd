@@ -8,7 +8,7 @@
 let
   cfg = config.services.relayd;
   configPath = "/etc/relayd.conf";
-  relayd = "${cfg.package}/bin/relayd";
+  relayd = lib.getExe' cfg.package "relayd";
 in
 {
   options.services.relayd = {

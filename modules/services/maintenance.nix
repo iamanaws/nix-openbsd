@@ -89,7 +89,7 @@ in
     ];
     services.cron.systemCronJobs = map (
       period:
-      "${cfg.${period}.schedule} root cd /var/log && HOME=/var/log ${pkgs.oksh}/bin/oksh /etc/${period}"
+      "${cfg.${period}.schedule} root cd /var/log && HOME=/var/log ${lib.getExe pkgs.oksh} /etc/${period}"
     ) (builtins.filter (period: cfg.${period}.enable) periods);
     environment.etc = lib.mkMerge (
       [

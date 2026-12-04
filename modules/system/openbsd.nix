@@ -20,10 +20,10 @@ let
     ${lib.concatMapStringsSep "\n" (i: ''
       interface=${lib.escapeShellArg i.name}
       if [ ! -e "/run/.openbsd-mtu/$interface" ]; then
-        current=$(${pkgs.openbsd.ifconfig}/bin/ifconfig "$interface")
-        printf '%s\n' "$current" | ${pkgs.gawk}/bin/awk 'NR == 1 { print $NF }' > "/run/.openbsd-mtu/$interface"
+        current=$(${lib.getExe' pkgs.openbsd.ifconfig "ifconfig"} "$interface")
+        printf '%s\n' "$current" | ${lib.getExe' pkgs.gawk "awk"} 'NR == 1 { print $NF }' > "/run/.openbsd-mtu/$interface"
       fi
-      ${pkgs.openbsd.ifconfig}/bin/ifconfig ${lib.escapeShellArg i.name} mtu ${toString i.mtu}
+      ${lib.getExe' pkgs.openbsd.ifconfig "ifconfig"} ${lib.escapeShellArg i.name} mtu ${toString i.mtu}
     '') mtuInterfaces}
     ${lib.optionalString hasGateway (
       let
@@ -44,15 +44,15 @@ let
         );
       in
       ''
-        ${pkgs.openbsd.route}/bin/route -n add ${args} ||
-          ${pkgs.openbsd.route}/bin/route -n change ${args}
+        ${lib.getExe' pkgs.openbsd.route "route"} -n add ${args} ||
+          ${lib.getExe' pkgs.openbsd.route "route"} -n change ${args}
       ''
     )}
     ${lib.optionalString hasStaticIPv6 ''
       # Match netstart(8): allow IPv6 Duplicate Address Detection to finish
       # before daemons bind their configured listen addresses.
       count=0
-      while [ "$count" -lt 10 ] && [ "$(${pkgs.openbsd.sysctl}/bin/sysctl -n net.inet6.ip6.dad_pending)" != 0 ]; do
+      while [ "$count" -lt 10 ] && [ "$(${lib.getExe pkgs.openbsd.sysctl} -n net.inet6.ip6.dad_pending)" != 0 ]; do
         sleep 1
         count=$((count + 1))
       done
@@ -166,12 +166,12 @@ in
     environment.etc."rc".text = lib.mkBefore ''
       export PATH="${lib.makeBinPath config.system.fsPackages}:$PATH"
       # Record boot defaults before rc loads sysctl.conf or sets interface MTUs.
-      ${pkgs.coreutils}/bin/rm -rf /run/.openbsd-sysctl /run/.openbsd-mtu
+      ${lib.getExe' pkgs.coreutils "rm"} -rf /run/.openbsd-sysctl /run/.openbsd-mtu
       if [ -r /etc/sysctl.conf ]; then
-        ${pkgs.coreutils}/bin/install -d -m 0700 /run/.openbsd-sysctl
+        ${lib.getExe' pkgs.coreutils "install"} -d -m 0700 /run/.openbsd-sysctl
         while IFS='=' read -r key value; do
           case "$key" in ""|*[!a-zA-Z0-9_.-]*) continue ;; esac
-          if initial=$(${pkgs.openbsd.sysctl}/bin/sysctl -n "$key"); then
+          if initial=$(${lib.getExe pkgs.openbsd.sysctl} -n "$key"); then
             printf '%s\n' "$initial" > "/run/.openbsd-sysctl/$key"
           fi
         done < /etc/sysctl.conf
@@ -193,7 +193,7 @@ in
       }
       (lib.mkIf config.services.nginx.enable {
         # nginx changes the master's process title after startup.
-        nginx.shellVariables.pexp = "nginx: master process ${lib.escapeRegex "${config.services.nginx.package}/bin/nginx"}( .*)?";
+        nginx.shellVariables.pexp = "nginx: master process ${lib.escapeRegex (lib.getExe' config.services.nginx.package "nginx")}( .*)?";
       })
       (lib.mkIf dhcp {
         # dhcpcd changes the manager's process title after startup.
@@ -219,7 +219,7 @@ in
           dependencies = [ "FILESYSTEMS" ];
           startType = "oneshot";
           startCommand = [
-            "${lib.getExe pkgs.openbsd.kbd}"
+            (lib.getExe pkgs.openbsd.kbd)
             config.console.keyMap
           ];
         };
@@ -233,7 +233,7 @@ in
       (lib.mkIf (config.boot.kernel.sysctl != { }) (
         lib.genAttrs [ "sysctl" "sysctl-lastload" ] (_: {
           startCommand = lib.mkForce [
-            "${pkgs.openbsd.sysctl}/bin/sysctl"
+            (lib.getExe pkgs.openbsd.sysctl)
             "-f"
             "/etc/sysctl.conf"
           ];

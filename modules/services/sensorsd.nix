@@ -8,7 +8,7 @@
 let
   cfg = config.services.sensorsd;
   configPath = "/etc/sensorsd.conf";
-  sensorsd = "${cfg.package}/bin/sensorsd";
+  sensorsd = lib.getExe' cfg.package "sensorsd";
 in
 {
   options.services.sensorsd = {

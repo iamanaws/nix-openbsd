@@ -19,7 +19,7 @@ mkDerivation {
   postPatch = ''
     sed -i '/DPADD/d' "$BSDSRCDIR/sbin/isakmpd/Makefile"
     substituteInPlace "$BSDSRCDIR/sbin/isakmpd/Makefile" \
-      --replace-fail "/bin/sh" "${buildPackages.bash}/bin/bash"
+      --replace-fail "/bin/sh" "${lib.getExe buildPackages.bash}"
   '';
 
   meta.mainProgram = "isakmpd";

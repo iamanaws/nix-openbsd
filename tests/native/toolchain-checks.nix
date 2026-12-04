@@ -37,10 +37,10 @@
         -L${lib.getLib toolchain.llvm}/lib -Wl,-rpath,${lib.getLib toolchain.llvm}/lib \
         -lLLVM -o llvm-wait
       timeout 30 ./llvm-wait
-      ${python3}/bin/python3 ${../upstream/lld-openbsd.py} \
-        --clang ${toolchain.clang}/bin/clang \
-        --lld ${toolchain.lld}/bin/ld.lld \
-        --ar ${toolchain.llvm}/bin/llvm-ar \
+      ${lib.getExe' python3 "python3"} ${../upstream/lld-openbsd.py} \
+        --clang ${lib.getExe' toolchain.clang "clang"} \
+        --lld ${lib.getExe' toolchain.lld "ld.lld"} \
+        --ar ${lib.getExe' toolchain.llvm "llvm-ar"} \
         --readelf "$READELF"
     '';
     installPhase = old.installPhase + ''

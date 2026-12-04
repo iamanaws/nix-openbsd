@@ -16,7 +16,7 @@ mkDerivation {
     cp -R "$BSDSRCDIR/usr.sbin/pkg_add/OpenBSD" "$out/libdata/perl5/"
     install -m755 "$BSDSRCDIR/usr.sbin/pkg_add/pkg_add" "$out/bin/pkg_info"
     substituteInPlace "$out/bin/pkg_info" \
-      --replace-fail '#! /usr/bin/perl' '#!${perl}/bin/perl' \
+      --replace-fail '#! /usr/bin/perl' '#!${lib.getExe perl}' \
       --replace-fail 'use v5.36;' "use lib '$out/libdata/perl5'; use v5.36;"
     runHook postInstall
   '';

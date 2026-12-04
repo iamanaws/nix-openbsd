@@ -34,7 +34,7 @@ let
   }
   // import ./workflows.nix { inherit pkgs; };
   hook = name: event: ''
-    ${pkgs.python3}/bin/python3 -B ${./guard.py} ${
+    ${pkgs.lib.getExe' pkgs.python3 "python3"} -B ${./guard.py} ${
       pkgs.lib.escapeShellArgs [
         name
         nonce

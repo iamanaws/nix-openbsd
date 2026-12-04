@@ -16,13 +16,13 @@ let
     i: i.useSLAAC == false || (i.useSLAAC == null && i.ipv6.addresses != [ ])
   ) interfaces;
   included = builtins.filter (i: i.useSLAAC == true) interfaces;
-  ifconfig = "${pkgs.openbsd.ifconfig}/bin/ifconfig";
-  grep = "${pkgs.gnugrep}/bin/grep";
+  ifconfig = lib.getExe' pkgs.openbsd.ifconfig "ifconfig";
+  grep = lib.getExe pkgs.gnugrep;
   configure = ''
     slaac_interfaces=
     interface_status=$(${ifconfig} -a) || exit $?
     interface_names=$(printf '%s\n' "$interface_status" |
-      ${pkgs.gnused}/bin/sed -nE 's/^([^[:space:]:]+): flags=.*/\1/p')
+      ${lib.getExe pkgs.gnused} -nE 's/^([^[:space:]:]+): flags=.*/\1/p')
     for interface in $interface_names; do
       case "$interface" in
         lo[0-9]*) continue ;;
@@ -57,8 +57,8 @@ let
     if [ -n "$slaac_interfaces" ]; then
       attempt=0
       while [ "$attempt" -lt 20 ]; do
-        ${pkgs.openbsd.route}/bin/route -n show -inet6 | ${grep} -q '^default[[:space:]]' && break
-        ${pkgs.coreutils}/bin/sleep .5
+        ${lib.getExe' pkgs.openbsd.route "route"} -n show -inet6 | ${grep} -q '^default[[:space:]]' && break
+        ${lib.getExe' pkgs.coreutils "sleep"} .5
         attempt=$((attempt + 1))
       done
     fi
@@ -137,7 +137,7 @@ in
         "NETWORKING"
       ];
       startType = "forking";
-      startCommand = [ "${cfg.package}/bin/slaacd" ] ++ cfg.extraFlags;
+      startCommand = [ (lib.getExe' cfg.package "slaacd") ] ++ cfg.extraFlags;
     };
     init.services.network_interfaces.postStart = lib.mkAfter configure;
   };

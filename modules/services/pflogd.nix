@@ -7,7 +7,7 @@
 
 let
   cfg = config.services.pflogd;
-  pflogd = "${cfg.package}/bin/pflogd";
+  pflogd = lib.getExe' cfg.package "pflogd";
 in
 {
   options.services.pflogd = {

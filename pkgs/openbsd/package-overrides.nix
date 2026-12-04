@@ -35,7 +35,7 @@ final: prev: {
         # Keep the header generator out of the install-directory rewrite.
         postPatch = (attrs.postPatch or "") + ''
           substituteInPlace "$BSDSRCDIR/lib/libcrypto/Makefile" \
-            --replace-fail '/usr/bin/perl' '${final.perl}/bin/perl'
+            --replace-fail '/usr/bin/perl' '${prev.lib.getExe final.perl}'
         '';
         postInstall = (attrs.postInstall or "") + ''
           test -s "$out/include/openssl/obj_mac.h"

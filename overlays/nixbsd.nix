@@ -139,9 +139,9 @@ in
                     --replace-fail ' ''${_ssh_mldsa}.pub; then' \
                       ' ''${_ssh_mldsa}.pub && ssh -Q key-plain | grep -Fxq ssh-mldsa44-ed25519; then'
                   substituteInPlace "$BSDSRCDIR/etc/rc" \
-                    --replace-fail 'stat -f %Hr' '${openbsdFinal.stat}/bin/stat -f %Hr' \
-                    --replace-fail 'stat -f %Lr' '${openbsdFinal.stat}/bin/stat -f %Lr' \
-                    --replace-fail 'stat -qf %Hr,%Lr' '${openbsdFinal.stat}/bin/stat -qf %Hr,%Lr' \
+                    --replace-fail 'stat -f %Hr' '${prev.lib.getExe' openbsdFinal.stat "stat"} -f %Hr' \
+                    --replace-fail 'stat -f %Lr' '${prev.lib.getExe' openbsdFinal.stat "stat"} -f %Lr' \
+                    --replace-fail 'stat -qf %Hr,%Lr' '${prev.lib.getExe' openbsdFinal.stat "stat"} -qf %Hr,%Lr' \
                     --replace-fail 'proto icmp6' 'proto 58' \
                     --replace-fail 'proto carp' 'proto 112' \
                     --replace-fail 'xargs -r0J % find -d %' 'xargs -r0I % find % -depth' \
@@ -149,11 +149,11 @@ in
                   substituteInPlace "$BSDSRCDIR/etc/rc.d/rc.subr" \
                     --replace-fail \
                       'local _rcexec="su -fl -c ''${daemon_class} -s /bin/sh ''${daemon_user} -c"' \
-                      'local _rcexec="${openbsdFinal.su}/bin/su -fl -c ''${daemon_class} -s ${final.runtimeShell} ''${daemon_user} -c"' \
+                      'local _rcexec="${prev.lib.getExe openbsdFinal.su} -fl -c ''${daemon_class} -s ${final.runtimeShell} ''${daemon_user} -c"' \
                     --replace-fail '"''${_set_monitor}; \' \
                       '"''${_set_monitor}; ''${nixbsd_environment:-:}; \' \
-                    --replace-fail '"$(id -R)"' '"$(${openbsdFinal.id}/bin/id -R)"' \
-                    --replace-fail '"$(id -u)"' '"$(${openbsdFinal.id}/bin/id -u)"'
+                    --replace-fail '"$(id -R)"' '"$(${prev.lib.getExe' openbsdFinal.id "id"} -R)"' \
+                    --replace-fail '"$(id -u)"' '"$(${prev.lib.getExe' openbsdFinal.id "id"} -u)"'
                 '';
               });
         in

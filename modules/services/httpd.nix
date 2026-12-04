@@ -8,7 +8,7 @@
 let
   cfg = config.services.httpd;
   configPath = "/etc/httpd.conf";
-  httpd = "${cfg.package}/bin/httpd";
+  httpd = lib.getExe' cfg.package "httpd";
 in
 {
   options.services.httpd = {

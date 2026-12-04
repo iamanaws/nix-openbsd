@@ -12,7 +12,7 @@ let
       lib.mapAttrsToList (
         path: dir:
         lib.escapeShellArgs [
-          "${pkgs.coreutils}/bin/install"
+          (lib.getExe' pkgs.coreutils "install")
           "-d"
           "-m"
           dir.mode

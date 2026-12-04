@@ -150,16 +150,16 @@ assert lib.hasInfix "change -inet6 default 2001:db8::1 -ifp vio0 -priority 10" s
   probe = ''
     if bash -eu <<'OPENBSD_NETWORK_PROBE'
       check_network() {
-        ${network.pkgs.openbsd.ifconfig}/bin/ifconfig vio0 | grep 'mtu 1400'
-        ${network.pkgs.openbsd.ifconfig}/bin/ifconfig vio0 | grep 'inet6 2001:db8::2 '
-        ${network.pkgs.openbsd.route}/bin/route -n get -inet6 default | grep 'gateway: 2001:db8::1'
+        ${lib.getExe' network.pkgs.openbsd.ifconfig "ifconfig"} vio0 | grep 'mtu 1400'
+        ${lib.getExe' network.pkgs.openbsd.ifconfig "ifconfig"} vio0 | grep 'inet6 2001:db8::2 '
+        ${lib.getExe' network.pkgs.openbsd.route "route"} -n get -inet6 default | grep 'gateway: 2001:db8::1'
       }
       check_network
       /etc/rc.d/network_interfaces start
       check_network
-      ${network.pkgs.openbsd.ifconfig}/bin/ifconfig pflog0 create 2>/dev/null ||
-        ${network.pkgs.openbsd.ifconfig}/bin/ifconfig pflog0
-      ${network.pkgs.openbsd.ifconfig}/bin/ifconfig pflog0 up
+      ${lib.getExe' network.pkgs.openbsd.ifconfig "ifconfig"} pflog0 create 2>/dev/null ||
+        ${lib.getExe' network.pkgs.openbsd.ifconfig "ifconfig"} pflog0
+      ${lib.getExe' network.pkgs.openbsd.ifconfig "ifconfig"} pflog0 up
       ${lib.concatMapStringsSep "\n"
         (name: ''
           service=/etc/rc.d/${name}
@@ -168,9 +168,9 @@ assert lib.hasInfix "change -inet6 default 2001:db8::1 -ifp vio0 -priority 10" s
           # This base test keeps PF disabled, which also disables pflogd in rc.conf.
           "$service" -f start
           "$service" check
-          ${network.pkgs.openbsd.pkill}/bin/pgrep -xf "$pattern"
+          ${lib.getExe' network.pkgs.openbsd.pkill "pgrep"} -xf "$pattern"
           "$service" stop
-          if "$service" check || ${network.pkgs.openbsd.pkill}/bin/pgrep -xf "$pattern"; then
+          if "$service" check || ${lib.getExe' network.pkgs.openbsd.pkill "pgrep"} -xf "$pattern"; then
             echo '${name} survived stop' >&2
             exit 1
           fi

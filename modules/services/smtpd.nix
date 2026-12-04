@@ -6,7 +6,7 @@
 }:
 let
   cfg = config.services.smtpd;
-  smtpd = "${cfg.package}/bin/smtpd";
+  smtpd = lib.getExe' cfg.package "smtpd";
   # Text tables avoid a writable aliases database and become part of each generation.
   aliases = pkgs.writeText "smtpd-aliases" cfg.aliases;
 in
@@ -77,13 +77,13 @@ in
 
     # smtpctl uses its invocation name to provide sendmail compatibility.
     security.wrappers.sendmail = {
-      source = "${cfg.package}/bin/sendmail";
+      source = lib.getExe' cfg.package "sendmail";
       owner = "root";
       group = "_smtpq";
       setgid = true;
     };
     security.wrappers.lockspool = {
-      source = "${pkgs.openbsd.lockspool}/bin/lockspool";
+      source = lib.getExe pkgs.openbsd.lockspool;
       owner = "root";
       group = "wheel";
       setuid = true;

@@ -14,7 +14,7 @@ let
       set -eu
       umask 077
       test "$(id -un)" = daemon
-      ${pkgs.sqlite}/bin/sqlite3 /var/lib/cron-test/jobs.db \
+      ${pkgs.lib.getExe pkgs.sqlite} /var/lib/cron-test/jobs.db \
         "create table if not exists runs (generation text, uid integer); insert into runs values ('${name}', $(id -u));"
     '';
   cron = { lib, pkgs, ... }: {
@@ -24,7 +24,7 @@ let
       controlPackage = lib.mkIf (!withCronctl) null;
       systemCronJobs = lib.mkBefore [
         ''MAILTO=""''
-        "@reboot daemon ${pkgs.coreutils}/bin/echo boot >> /var/lib/cron-test/boots"
+        "@reboot daemon ${pkgs.lib.getExe' pkgs.coreutils "echo"} boot >> /var/lib/cron-test/boots"
       ];
     };
     services.tempfiles.directories = {
@@ -81,7 +81,7 @@ let
       dependencies = [ "DAEMON" ];
       startType = "foreground";
       startCommand = [
-        "${pkgs.coreutils}/bin/sleep"
+        (pkgs.lib.getExe' pkgs.coreutils "sleep")
         "12345"
       ];
     };

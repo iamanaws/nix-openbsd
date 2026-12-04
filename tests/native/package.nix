@@ -41,19 +41,19 @@ let
       test "$EUID" -ne 0
       case "$CC" in /*) test -x "$CC";; *) command -v "$CC";; esac
       case ":$PATH:" in *:/bin:*|*:/usr/bin:*|*:/usr/local/bin:*) exit 1;; esac
-      test "$BASH" = "${tools.bashNonInteractive}/bin/bash"
-      test "$(command -v diff)" = "${tools.diffutils}/bin/diff"
-      test "$(command -v find)" = "${tools.findutils}/bin/find"
-      test "$(command -v grep)" = "${tools.gnugrep}/bin/grep"
-      test "$(command -v awk)" = "${tools.gawk}/bin/awk"
-      test "$(command -v tar)" = "${tools.gnutar}/bin/tar"
-      test "$(command -v bzip2)" = "${lib.getBin tools.bzip2}/bin/bzip2"
-      test "$(command -v patch)" = "${tools.patch}/bin/patch"
-      test "$(command -v patchelf)" = "${tools.patchelf}/bin/patchelf"
-      test "$(command -v sed)" = "${tools.gnused}/bin/sed"
-      test "$(command -v gzip)" = "${tools.gzip}/bin/gzip"
-      test "$(command -v file)" = "${tools.file}/bin/file"
-      test "$(command -v xz)" = "${lib.getBin tools.xz}/bin/xz"
+      test "$BASH" = "${lib.getExe' tools.bashNonInteractive "bash"}"
+      test "$(command -v diff)" = "${lib.getExe' tools.diffutils "diff"}"
+      test "$(command -v find)" = "${lib.getExe' tools.findutils "find"}"
+      test "$(command -v grep)" = "${lib.getExe' tools.gnugrep "grep"}"
+      test "$(command -v awk)" = "${lib.getExe' tools.gawk "awk"}"
+      test "$(command -v tar)" = "${lib.getExe' tools.gnutar "tar"}"
+      test "$(command -v bzip2)" = "${lib.getExe' tools.bzip2 "bzip2"}"
+      test "$(command -v patch)" = "${lib.getExe' tools.patch "patch"}"
+      test "$(command -v patchelf)" = "${lib.getExe' tools.patchelf "patchelf"}"
+      test "$(command -v sed)" = "${lib.getExe' tools.gnused "sed"}"
+      test "$(command -v gzip)" = "${lib.getExe' tools.gzip "gzip"}"
+      test "$(command -v file)" = "${lib.getExe' tools.file "file"}"
+      test "$(command -v xz)" = "${lib.getExe' tools.xz "xz"}"
       for tool in cat cp mkdir rm sort stat sha256sum factor; do
         test "$(command -v "$tool")" = "${tools.coreutils}/bin/$tool"
       done
@@ -75,9 +75,9 @@ let
       ];
       buildPhase = ''
         runHook preBuild
-        test "$(command -v make)" = "${tools.gnumake}/bin/make"
-        "${ncurses}/bin/tic" -V
-        "${ncurses}/bin/infocmp" -A "${ncurses}/share/terminfo" xterm > /dev/null
+        test "$(command -v make)" = "${lib.getExe' tools.gnumake "make"}"
+        "${lib.getExe' ncurses "tic"}" -V
+        "${lib.getExe' ncurses "infocmp"}" -A "${ncurses}/share/terminfo" xterm > /dev/null
         printf '#define _XOPEN_SOURCE 700\n#include <sys/types.h>\n#include <sys/stat.h>\n' \
           | "$CC" -std=c23 -Werror -x c -fsyntax-only -
         test "$(${seed.coreutils.path}/bin/expr 484 + 1)" = 485
@@ -173,7 +173,7 @@ let
         sha256sum -c hello.sha256
         test "$(printf '2\n1\n2\n' | sort -nu)" = $'1\n2'
         test "$(factor 18446744073709551617)" = '18446744073709551617: 274177 67280421310721'
-        "$READELF" -d ${tools.coreutils}/bin/coreutils | grep 'NEEDED.*libgmp.so'
+        "$READELF" -d ${lib.getExe' tools.coreutils "coreutils"} | grep 'NEEDED.*libgmp.so'
         "$CXX" -Wall -Wextra -Werror ${builtins.toFile "hello.cc" ''
           #include <iostream>
           int main() { std::cout << "native C++ stdenv passed\n"; }
@@ -279,6 +279,7 @@ in
     python3 = testPython;
   };
   cxxChecks = import ./cxx-checks.nix {
+    inherit lib;
     libcxx = stdenv.cc.libcxx;
     llvmSrc = pkgs.llvmPackages.llvm.monorepoSrc;
     python3 = testPython;

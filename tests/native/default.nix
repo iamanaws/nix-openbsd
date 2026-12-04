@@ -254,6 +254,6 @@ in
     ;
   test = host.writeShellScriptBin "test-openbsd-native" ''
     export PATH=${host.nix}/bin:$PATH
-    exec ${host.python3}/bin/python3 ${./run.py} ${vm}/bin/run-native-packages-vm ${guestTest} "$@"
+    exec ${host.lib.getExe' host.python3 "python3"} ${./run.py} ${host.lib.getExe' vm "run-native-packages-vm"} ${guestTest} "$@"
   '';
 }

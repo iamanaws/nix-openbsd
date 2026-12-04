@@ -9,7 +9,7 @@
 let
   cfg = config.services.ospfd;
   configPath = "/etc/ospfd.conf";
-  ospfd = "${cfg.package}/bin/ospfd";
+  ospfd = lib.getExe' cfg.package "ospfd";
 in
 {
   options.services.ospfd = {

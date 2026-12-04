@@ -9,7 +9,7 @@
 let
   cfg = config.services.snmpd;
   configPath = "/etc/snmpd.conf";
-  snmpd = "${cfg.package}/bin/snmpd";
+  snmpd = lib.getExe' cfg.package "snmpd";
 in
 {
   options.services.snmpd = {

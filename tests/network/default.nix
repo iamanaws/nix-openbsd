@@ -108,16 +108,16 @@ let
           };
           init.services.network_interfaces = {
             preStart = ''
-              ${pkgs.openbsd.ifconfig}/bin/ifconfig pair0 >/dev/null 2>&1 || ${pkgs.openbsd.ifconfig}/bin/ifconfig pair0 create
-              ${pkgs.openbsd.ifconfig}/bin/ifconfig pair1 >/dev/null 2>&1 || ${pkgs.openbsd.ifconfig}/bin/ifconfig pair1 create
-              ${pkgs.openbsd.ifconfig}/bin/ifconfig pair1 rdomain 1
-              ${pkgs.openbsd.ifconfig}/bin/ifconfig pair0 patch pair1
+              ${lib.getExe' pkgs.openbsd.ifconfig "ifconfig"} pair0 >/dev/null 2>&1 || ${lib.getExe' pkgs.openbsd.ifconfig "ifconfig"} pair0 create
+              ${lib.getExe' pkgs.openbsd.ifconfig "ifconfig"} pair1 >/dev/null 2>&1 || ${lib.getExe' pkgs.openbsd.ifconfig "ifconfig"} pair1 create
+              ${lib.getExe' pkgs.openbsd.ifconfig "ifconfig"} pair1 rdomain 1
+              ${lib.getExe' pkgs.openbsd.ifconfig "ifconfig"} pair0 patch pair1
             '';
             postStart = ''
-              ${pkgs.openbsd.route}/bin/route -T 1 -n add -inet default ${lan4 number}.1 ||
-                ${pkgs.openbsd.route}/bin/route -T 1 -n change -inet default ${lan4 number}.1
-              ${pkgs.openbsd.route}/bin/route -T 1 -n add -inet6 default 2001:db8:${local}::1 ||
-                ${pkgs.openbsd.route}/bin/route -T 1 -n change -inet6 default 2001:db8:${local}::1
+              ${lib.getExe' pkgs.openbsd.route "route"} -T 1 -n add -inet default ${lan4 number}.1 ||
+                ${lib.getExe' pkgs.openbsd.route "route"} -T 1 -n change -inet default ${lan4 number}.1
+              ${lib.getExe' pkgs.openbsd.route "route"} -T 1 -n add -inet6 default 2001:db8:${local}::1 ||
+                ${lib.getExe' pkgs.openbsd.route "route"} -T 1 -n change -inet6 default 2001:db8:${local}::1
             '';
           };
           environment.systemPackages = [

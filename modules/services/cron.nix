@@ -7,7 +7,7 @@
 
 let
   cfg = config.services.cron;
-  cron = "${cfg.package}/bin/cron";
+  cron = lib.getExe' cfg.package "cron";
 in
 {
   options.services.cron = {
@@ -66,10 +66,10 @@ in
       check = lib.mkDefault (
         lib.optionalString (
           cfg.controlPackage != null
-        ) "${cfg.controlPackage}/bin/cronctl check \"$target/etc/crontab\"\n"
+        ) "${lib.getExe' cfg.controlPackage "cronctl"} check \"$target/etc/crontab\"\n"
         + ''
           for maintenance_file in daily weekly monthly daily.local weekly.local monthly.local; do
-            [ ! -e "$target/etc/$maintenance_file" ] || ${pkgs.oksh}/bin/oksh -n "$target/etc/$maintenance_file" || exit $?
+            [ ! -e "$target/etc/$maintenance_file" ] || ${lib.getExe pkgs.oksh} -n "$target/etc/$maintenance_file" || exit $?
           done
         ''
       );
@@ -96,7 +96,7 @@ in
     openbsd.rc.services.cron.hooks.rc_reload =
       if cfg.controlPackage != null then
         ''
-          ${cfg.controlPackage}/bin/cronctl reload
+          ${lib.getExe' cfg.controlPackage "cronctl"} reload
         ''
       else
         ''

@@ -35,7 +35,7 @@
               lib.escapeShellArg arg;
         in
         lib.optionalString
-          (command != [ ] && builtins.head command == "${config.services.nginx.package}/bin/nginx")
+          (command != [ ] && builtins.head command == lib.getExe' config.services.nginx.package "nginx")
           ''
             # rc_pre creates the directories nginx -t needs on its first start.
             if [ "''${service_action:-reload}" != start ]; then
@@ -53,7 +53,7 @@
         # rc_pre creates newly declared host keys when starting the listener.
         flag=-t
         case "''${service_action:-reload}" in start|restart) flag=-G ;; esac
-        ${config.programs.ssh.package}/bin/sshd "$flag" -f "$target/etc/ssh/sshd_config" >/dev/null
+        ${lib.getExe' config.programs.ssh.package "sshd"} "$flag" -f "$target/etc/ssh/sshd_config" >/dev/null
       '';
       reload = lib.mkDefault true;
     };

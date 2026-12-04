@@ -37,11 +37,11 @@ mkDerivation {
       --replace-fail '"/usr/sbin/smtpctl"' "\"$out/bin/smtpctl\"" \
       --replace-fail '"/usr/local/libexec/smtpd"' "\"$out/bin\""
     substituteInPlace "$BSDSRCDIR/usr.sbin/smtpd/smtpd-defines.h" \
-      --replace-fail '"/usr/libexec/mail.local"' '"${mail-local}/bin/mail.local"' \
+      --replace-fail '"/usr/libexec/mail.local"' '"${lib.getExe' mail-local "mail.local"}"' \
       --replace-fail '"/usr/sbin/makemap"' "\"$out/bin/makemap\""
     substituteInPlace "$BSDSRCDIR/usr.sbin/smtpd/smtpctl.c" \
-      --replace-fail '"/bin/cat"' '"${coreutils}/bin/cat"' \
-      --replace-fail '"/usr/bin/gzcat"' '"${gzip}/bin/zcat"'
+      --replace-fail '"/bin/cat"' '"${lib.getExe' coreutils "cat"}"' \
+      --replace-fail '"/usr/bin/gzcat"' '"${lib.getExe' gzip "zcat"}"'
   '';
 
   postInstall = ''

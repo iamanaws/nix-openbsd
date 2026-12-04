@@ -8,7 +8,7 @@
 let
   cfg = config.services.isakmpd;
   configPath = "/etc/isakmpd/isakmpd.conf";
-  isakmpd = "${cfg.package}/bin/isakmpd";
+  isakmpd = lib.getExe' cfg.package "isakmpd";
 in
 {
   options.services.isakmpd = {

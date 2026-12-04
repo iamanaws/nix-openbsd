@@ -9,7 +9,7 @@
 let
   cfg = config.services.bgpd;
   configPath = "/etc/bgpd.conf";
-  bgpd = "${cfg.package}/bin/bgpd";
+  bgpd = lib.getExe' cfg.package "bgpd";
 in
 {
   options.services.bgpd = {

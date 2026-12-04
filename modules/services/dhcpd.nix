@@ -10,7 +10,7 @@ let
   cfg = config.services.dhcpd;
   configPath = "/etc/dhcpd.conf";
   leasePath = "/var/db/dhcpd.leases";
-  dhcpd = "${cfg.package}/bin/dhcpd";
+  dhcpd = lib.getExe' cfg.package "dhcpd";
   commonArgs = [
     "-c"
     configPath

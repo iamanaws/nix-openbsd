@@ -9,7 +9,7 @@
 let
   cfg = config.services.ipsec;
   configPath = "/etc/ipsec.conf";
-  ipsecctl = "${cfg.package}/bin/ipsecctl";
+  ipsecctl = lib.getExe' cfg.package "ipsecctl";
 in
 {
   options.services.ipsec = {

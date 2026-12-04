@@ -8,7 +8,7 @@
 let
   cfg = config.services.unwind;
   configPath = "/etc/unwind.conf";
-  unwind = "${cfg.package}/bin/unwind";
+  unwind = lib.getExe' cfg.package "unwind";
 in
 {
   options.services.unwind = {

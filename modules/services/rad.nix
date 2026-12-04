@@ -9,7 +9,7 @@
 let
   cfg = config.services.rad;
   configPath = "/etc/rad.conf";
-  rad = "${cfg.package}/bin/rad";
+  rad = lib.getExe' cfg.package "rad";
 in
 {
   options.services.rad = {

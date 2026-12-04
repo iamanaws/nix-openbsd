@@ -129,7 +129,7 @@ assert
 assert base.config.openbsd.rc.services.slaacd.shellVariables.rc_reload == false;
 assert
   server.config.init.services.sysctl.startCommand == [
-    "${pkgs.openbsd.sysctl}/bin/sysctl"
+    (lib.getExe pkgs.openbsd.sysctl)
     "-f"
     "/etc/sysctl.conf"
   ];

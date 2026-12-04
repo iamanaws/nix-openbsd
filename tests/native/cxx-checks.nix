@@ -1,4 +1,5 @@
 {
+  lib,
   libcxx,
   llvmSrc,
   python3,
@@ -42,7 +43,7 @@
   ];
   preConfigure = (old.preConfigure or "") + ''
     # run.py clears the environment; filesystem tests need mkdir, chmod and rm.
-    executor="${python3}/bin/python3 $PWD/../libcxx/utils/run.py --env PATH=$PATH"
+    executor="${lib.getExe' python3 "python3"} $PWD/../libcxx/utils/run.py --env PATH=$PATH"
     cmakeFlagsArray+=(
       "-DLLVM_LIT_ARGS=-sv -j$NIX_BUILD_CORES --timeout=1800"
       "-DLIBCXX_TEST_PARAMS=executor=$executor"

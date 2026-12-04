@@ -8,7 +8,7 @@
 let
   cfg = config.services.newsyslog;
   configPath = "/etc/newsyslog.conf";
-  newsyslog = "${cfg.package}/bin/newsyslog";
+  newsyslog = lib.getExe' cfg.package "newsyslog";
 in
 {
   options.services.newsyslog = {

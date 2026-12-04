@@ -10,14 +10,14 @@ let
           {
             users = [ "bestie" ];
             runAs = "daemon";
-            cmd = "${pkgs.coreutils}/bin/id";
+            cmd = pkgs.lib.getExe' pkgs.coreutils "id";
             args = [ "-u" ];
             noPass = true;
           }
           {
             users = [ "bestie" ];
             runAs = "daemon";
-            cmd = "${pkgs.coreutils}/bin/env";
+            cmd = pkgs.lib.getExe' pkgs.coreutils "env";
             args = [ ];
             noPass = true;
           }
@@ -32,7 +32,7 @@ let
       {
         users = [ "bestie" ];
         runAs = "root";
-        cmd = "${pkgs.coreutils}/bin/echo";
+        cmd = pkgs.lib.getExe' pkgs.coreutils "echo";
         args = [ name ];
         noPass = true;
       }

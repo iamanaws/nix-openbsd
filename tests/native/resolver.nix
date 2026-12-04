@@ -77,7 +77,7 @@ pkgs.buildPackages.runCommand "openbsd-resolver-linkage"
       grep -F 'RUNPATH' dynamic | grep -Fq '${libc}/lib'
       grep -F 'NEEDED' dynamic | grep -Fq '[libc.so.'
     done
-    for exe in ${checkStatic pkgs.openbsd.kdump}/bin/kdump ${checkStatic pkgs.openbsd.ktrace}/bin/ktrace ${lookup}/static; do
+    for exe in ${lib.getExe' (checkStatic pkgs.openbsd.kdump) "kdump"} ${lib.getExe' (checkStatic pkgs.openbsd.ktrace) "ktrace"} ${lookup}/static; do
       llvm-readelf -lW "$exe" > interp
       if grep -q INTERP interp; then exit 1; fi
     done

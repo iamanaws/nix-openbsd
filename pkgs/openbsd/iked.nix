@@ -25,7 +25,7 @@ mkDerivation {
   postPatch = ''
     sed -i '/DPADD/d' "$BSDSRCDIR/sbin/iked/Makefile"
     substituteInPlace "$BSDSRCDIR/sbin/iked/Makefile" \
-      --replace-fail "/bin/sh" "${buildPackages.bash}/bin/bash"
+      --replace-fail "/bin/sh" "${lib.getExe buildPackages.bash}"
   '';
 
   meta.mainProgram = "iked";

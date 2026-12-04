@@ -92,7 +92,7 @@ let
         inet6 = autoconf "slaacd" "useSLAAC" "ipv6";
       };
       ipsecCommand = lib.optionals config.services.ipsec.enable (
-        [ "${config.services.ipsec.package}/bin/ipsecctl" ] ++ config.services.ipsec.extraFlags
+        [ (lib.getExe' config.services.ipsec.package "ipsecctl") ] ++ config.services.ipsec.extraFlags
       );
       boot = {
         console = config.boot.loader.stand-openbsd.console;

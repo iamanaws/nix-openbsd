@@ -9,7 +9,7 @@
 let
   cfg = config.services.ripd;
   configPath = "/etc/ripd.conf";
-  ripd = "${cfg.package}/bin/ripd";
+  ripd = lib.getExe' cfg.package "ripd";
 in
 {
   options.services.ripd = {

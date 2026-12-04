@@ -18,7 +18,7 @@ let
       allowSubstitutes = false;
       preferLocalBuild = true;
       preUnpack = ''
-        ${pkgs.python3}/bin/python3 -B ${../sandbox-packages/guard.py} ${
+        ${pkgs.lib.getExe' pkgs.python3 "python3"} -B ${../sandbox-packages/guard.py} ${
           pkgs.lib.escapeShellArgs [
             final.pname
             nonce
@@ -30,7 +30,7 @@ let
       ''
       + (old.preUnpack or "");
       postFixup = (old.postFixup or "") + ''
-        ${pkgs.python3}/bin/python3 -B ${../sandbox-packages/guard.py} ${
+        ${pkgs.lib.getExe' pkgs.python3 "python3"} -B ${../sandbox-packages/guard.py} ${
           pkgs.lib.escapeShellArgs [
             final.pname
             nonce

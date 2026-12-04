@@ -21,7 +21,7 @@ let
       ''
     else
       ''
-        ${final.buildPackages.patchutils}/bin/filterdiff \
+        ${lib.getExe' final.buildPackages.patchutils "filterdiff"} \
           ${
             lib.escapeShellArgs (map (file: "--include=${file}") entry.files)
           } ${signed} > "$TMPDIR/erratum.patch"

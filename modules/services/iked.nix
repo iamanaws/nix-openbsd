@@ -9,7 +9,7 @@
 let
   cfg = config.services.iked;
   configPath = "/etc/iked.conf";
-  iked = "${cfg.package}/bin/iked";
+  iked = lib.getExe' cfg.package "iked";
 in
 {
   options.services.iked = {

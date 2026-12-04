@@ -13,7 +13,7 @@
 
   openbsd.system.services.doas_check = lib.mkIf config.security.doas.enable {
     files = lib.mkDefault [ "doas.conf" ];
-    check = lib.mkDefault "${config.security.doas.package}/bin/doas -C \"$target/etc/doas.conf\"";
+    check = lib.mkDefault "${lib.getExe' config.security.doas.package "doas"} -C \"$target/etc/doas.conf\"";
   };
 
   init.services = lib.mkIf config.security.doas.enable {
@@ -23,7 +23,7 @@
       before = [ "LOGIN" ];
       startType = "oneshot";
       startCommand = [
-        "${config.security.doas.package}/bin/doas"
+        (lib.getExe' config.security.doas.package "doas")
         "-C"
         "/etc/doas.conf"
       ];

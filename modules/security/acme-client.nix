@@ -8,7 +8,7 @@
 let
   cfg = config.security.acme-client;
   configPath = "/etc/acme-client.conf";
-  acmeClient = "${cfg.package}/bin/acme-client";
+  acmeClient = lib.getExe' cfg.package "acme-client";
   renewalHook = lib.concatStringsSep "; " (
     lib.filter (hook: hook != "") [
       (lib.optionalString cfg.reloadHttpd "/etc/rc.d/httpd reload")

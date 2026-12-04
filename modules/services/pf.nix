@@ -9,7 +9,7 @@
 let
   cfg = config.services.pf;
   configPath = "/etc/pf.conf";
-  pfctl = "${cfg.package}/bin/pfctl";
+  pfctl = lib.getExe' cfg.package "pfctl";
   commonArgs = cfg.extraFlags ++ [
     "-f"
     configPath

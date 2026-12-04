@@ -51,7 +51,7 @@ let
     ln -s system-1-link $out/nix/var/nix/profiles/system
     install -d -m 700 $out/var/authpf
     install -m 600 /dev/null $out/var/db/host.random
-    ${pkgs.python3}/bin/python3 ${./seed.py} reserve $out/etc/random.seed
+    ${lib.getExe' pkgs.python3 "python3"} ${./seed.py} reserve $out/etc/random.seed
   '';
   devices = guestInput (
     (cross.openbsd.callPackage (source + "/lib/openbsd-makedev-mtree.nix") {

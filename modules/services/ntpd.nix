@@ -8,7 +8,7 @@
 let
   cfg = config.services.ntpd;
   configPath = "/etc/ntpd.conf";
-  ntpd = "${cfg.package}/bin/ntpd";
+  ntpd = lib.getExe' cfg.package "ntpd";
 in
 {
   options.services.ntpd = {

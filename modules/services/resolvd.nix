@@ -7,7 +7,7 @@
 
 let
   cfg = config.services.resolvd;
-  resolvd = "${cfg.package}/bin/resolvd";
+  resolvd = lib.getExe' cfg.package "resolvd";
   updateResolver = ''
     (
       temporary=$(mktemp /etc/.resolv.conf.XXXXXXXX) || exit 1

@@ -99,12 +99,12 @@ mkDerivation {
       --replace-fail '/usr/libexec/security' "$out/libexec/security"
     substituteInPlace "$out/etc/weekly" \
       --replace-fail '/usr/libexec/locate.updatedb' '${locate}/libexec/locate.updatedb' \
-      --replace-fail '/usr/sbin/makewhatis' '${mandoc}/bin/makewhatis'
+      --replace-fail '/usr/sbin/makewhatis' '${lib.getExe' mandoc "makewhatis"}'
     install -m755 "$BSDSRCDIR/libexec/security/security" "$out/libexec/security"
     substituteInPlace "$out/libexec/security" \
-      --replace-fail '#!/usr/bin/perl -T' '#!${perl}/bin/perl -T' \
+      --replace-fail '#!/usr/bin/perl -T' '#!${lib.getExe perl} -T' \
       --replace-fail "'/bin:/usr/bin:/sbin:/usr/sbin'" "'${runtimePath}:/run/current-system/sw/bin:/bin:/usr/bin'" \
-      --replace-fail '/bin/ksh -c' '${oksh}/bin/oksh -c'
+      --replace-fail '/bin/ksh -c' '${lib.getExe oksh} -c'
     cp "$BSDSRCDIR/etc/mtree/special" "$out/etc/mtree/special"
     cp "$BSDSRCDIR/etc/changelist" "$out/etc/changelist"
     runHook postInstall

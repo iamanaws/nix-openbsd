@@ -8,7 +8,7 @@
 let
   cfg = config.services.syslogd;
   configPath = "/etc/syslog.conf";
-  syslogd = "${cfg.package}/bin/syslogd";
+  syslogd = lib.getExe' cfg.package "syslogd";
 in
 {
   options.services.syslogd = {

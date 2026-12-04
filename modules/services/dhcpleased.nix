@@ -14,15 +14,15 @@ let
     i: i.useDHCP == false || (i.useDHCP == null && i.ipv4.addresses != [ ])
   ) interfaces;
   included = builtins.filter (i: i.useDHCP == true) interfaces;
-  ifconfig = "${pkgs.openbsd.ifconfig}/bin/ifconfig";
-  route = "${pkgs.openbsd.route}/bin/route";
-  grep = "${pkgs.gnugrep}/bin/grep";
-  daemon = "${cfg.package}/bin/dhcpleased";
+  ifconfig = lib.getExe' pkgs.openbsd.ifconfig "ifconfig";
+  route = lib.getExe' pkgs.openbsd.route "route";
+  grep = lib.getExe pkgs.gnugrep;
+  daemon = lib.getExe' cfg.package "dhcpleased";
   configure = ''
     dhcp_interfaces=
     interface_status=$(${ifconfig} -a) || exit $?
     interface_names=$(printf '%s\n' "$interface_status" |
-      ${pkgs.gnused}/bin/sed -nE 's/^([^[:space:]:]+): flags=.*/\1/p')
+      ${lib.getExe pkgs.gnused} -nE 's/^([^[:space:]:]+): flags=.*/\1/p')
     for interface in $interface_names; do
       case "$interface" in
         lo[0-9]*) continue ;;
@@ -57,7 +57,7 @@ let
       attempt=0
       while [ "$attempt" -lt 20 ]; do
         ${route} -n show -inet | ${grep} -q '^default[[:space:]]' && break
-        ${pkgs.coreutils}/bin/sleep .5
+        ${lib.getExe' pkgs.coreutils "sleep"} .5
         attempt=$((attempt + 1))
       done
     fi
