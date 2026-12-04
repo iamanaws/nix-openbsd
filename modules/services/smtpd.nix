@@ -46,11 +46,16 @@ in
       files = lib.mkDefault [
         "mail/smtpd.conf"
         "mail/aliases"
+        "mail/mailname"
       ];
       check = lib.mkDefault ''${smtpd} -n -f "$target/etc/mail/smtpd.conf"'';
     };
     environment.etc."mail/smtpd.conf".text = cfg.config;
     environment.etc."mail/aliases".source = aliases;
+    # Without mailname, smtpd looks up the local hostname in DNS at startup.
+    environment.etc."mail/mailname" = lib.mkIf (config.networking.hostName != "") {
+      text = lib.mkDefault (config.networking.fqdnOrHostName + "\n");
+    };
     environment.systemPackages = [ cfg.package ];
 
     users.users._smtpd = {
