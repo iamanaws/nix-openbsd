@@ -1,15 +1,3 @@
---- a/test/test-fs-event.c
-+++ b/test/test-fs-event.c
-@@ -156,7 +156,7 @@ static void fs_event_cb_del_dir(uv_fs_event_t* handle,
--  /* There is a bug in the FreeBSD kernel where the filename is sometimes NULL.
-+  /* Kqueue backends may not recover the name of a deleted directory.
-    * Refs: https://github.com/libuv/libuv/issues/4606
-    */
--  #if defined(__FreeBSD__)
-+  #if defined(__FreeBSD__) || defined(__OpenBSD__)
-   ASSERT(filename == NULL || strcmp(filename, "watch_del_dir") == 0);
-   #else
-   ASSERT_OK(strcmp(filename, "watch_del_dir"));
 --- a/test/test-tcp-close-while-connecting.c
 +++ b/test/test-tcp-close-while-connecting.c
 @@ -40,12 +40,13 @@ static void close_cb(uv_handle_t* handle) {
@@ -64,3 +52,24 @@
    CHECK_HANDLE(req->handle);
  
    sv_send_cb_called++;
+--- a/test/test-sizeof.c
++++ b/test/test-sizeof.c
+@@ -631,11 +631,16 @@
+ #  define SIZEOF_UV_SHUTDOWN_T          80
+ #  define SIZEOF_UV_WRITE_T            192
+ #  define SIZEOF_UV_CONNECT_T           96
+-#  define SIZEOF_UV_UDP_SEND_T         320
++#  if defined(__OpenBSD__)
++#   define SIZEOF_UV_UDP_SEND_T        448
++#   define SIZEOF_UV_GETNAMEINFO_T     672
++#  else
++#   define SIZEOF_UV_UDP_SEND_T        320
++#   define SIZEOF_UV_GETNAMEINFO_T    1320
++#  endif
+ #  define SIZEOF_UV_FS_T               440
+ #  define SIZEOF_UV_WORK_T             128
+ #  define SIZEOF_UV_GETADDRINFO_T      160
+-#  define SIZEOF_UV_GETNAMEINFO_T     1320
+ #  define SIZEOF_UV_RANDOM_T           144
+ #  define SIZEOF_UV_LIB_T               16
+ #  define SIZEOF_UV_BUF_T               16

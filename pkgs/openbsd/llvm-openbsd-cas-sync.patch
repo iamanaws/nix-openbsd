@@ -1,9 +1,11 @@
 OpenBSD needs msync() before reading shared mapping changes through pread().
 Publish new CAS headers before another opener checks their capacity and offset.
-See https://man.openbsd.org/msync.2.
+OpenBSD arena: https://github.com/openbsd/src/blob/230707077ab002dbbf4b4ad17316a9e9a2f05d8c/gnu/llvm/llvm/lib/CAS/MappedFileRegionArena.cpp#L254-L263
+LLVM sync API: https://github.com/llvm/llvm-project/pull/153632
+OpenBSD msync(2): https://man.openbsd.org/msync.2
 
---- a/llvm/lib/CAS/MappedFileRegionArena.cpp
-+++ b/llvm/lib/CAS/MappedFileRegionArena.cpp
+--- a/lib/CAS/MappedFileRegionArena.cpp
++++ b/lib/CAS/MappedFileRegionArena.cpp
 @@ -258,6 +258,11 @@ Expected<MappedFileRegionArena> MappedFileRegionArena::create(
  
      Result.H->HeaderOffset.exchange(HeaderOffset);

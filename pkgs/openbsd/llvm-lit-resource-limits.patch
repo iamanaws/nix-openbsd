@@ -1,8 +1,9 @@
 Check for RLIMIT_AS before using it in lit tests; OpenBSD does not provide it.
-Keep the file-size, descriptor and stack-limit tests enabled.
+Keep the generic file-size and descriptor checks enabled.
+OpenBSD ports skips both test files: https://github.com/openbsd/ports/commit/7bffb684f2858b536e4fe0c3e2f16b3bc51308de
 
---- a/llvm/utils/lit/tests/Inputs/shtest-ulimit/print_limits.py
-+++ b/llvm/utils/lit/tests/Inputs/shtest-ulimit/print_limits.py
+--- a/utils/lit/tests/Inputs/shtest-ulimit/print_limits.py
++++ b/utils/lit/tests/Inputs/shtest-ulimit/print_limits.py
 @@ -1,6 +1,7 @@
  import resource
  
@@ -12,8 +13,8 @@ Keep the file-size, descriptor and stack-limit tests enabled.
  print("RLIMIT_NOFILE=" + str(resource.getrlimit(resource.RLIMIT_NOFILE)[0]))
  print("RLIMIT_STACK=" + str(resource.getrlimit(resource.RLIMIT_STACK)[0]))
  print("RLIMIT_FSIZE=" + str(resource.getrlimit(resource.RLIMIT_FSIZE)[0]))
---- a/llvm/utils/lit/tests/lit.cfg
-+++ b/llvm/utils/lit/tests/lit.cfg
+--- a/utils/lit/tests/lit.cfg
++++ b/utils/lit/tests/lit.cfg
 @@ -140,3 +140,12 @@
  config.environment["PATH"] = os.path.pathsep.join(
      (test_bin, config.environment["PATH"])
@@ -27,8 +28,8 @@ Keep the file-size, descriptor and stack-limit tests enabled.
 +else:
 +    if hasattr(resource, "RLIMIT_AS"):
 +        config.available_features.add("rlimit-as")
---- a/llvm/utils/lit/tests/shtest-ulimit-nondarwin.py
-+++ b/llvm/utils/lit/tests/shtest-ulimit-nondarwin.py
+--- a/utils/lit/tests/shtest-ulimit-nondarwin.py
++++ b/utils/lit/tests/shtest-ulimit-nondarwin.py
 @@ -3,6 +3,8 @@
  # ulimit does not work on non-POSIX platforms.
  # These tests are specific to options that Darwin does not support.

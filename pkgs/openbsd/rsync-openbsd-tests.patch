@@ -1,0 +1,42 @@
+Backport the locale and symlink mode test fixes from rsync PR #1122.
+https://github.com/RsyncProject/rsync/commit/570af7addad5d3351ab78699e2fe42f8b2b8a505
+
+--- a/testsuite/output-control-chars_test.py
++++ b/testsuite/output-control-chars_test.py
+@@ -6,13 +6,15 @@
+ 
+ 
+ def available_locales():
+-    proc = subprocess.run(['locale', '-a'], stdout=subprocess.PIPE,
+-                          stderr=subprocess.DEVNULL)
++    try:
++        proc = subprocess.run(['locale', '-a'], stdout=subprocess.PIPE,
++                              stderr=subprocess.DEVNULL)
++    except FileNotFoundError:
++        return {}
+     if proc.returncode != 0:
+         return {}
+     return {name.lower(): name for name in proc.stdout.decode('ascii', 'ignore').splitlines()}
+ 
+-
+ LOCALES = available_locales()
+ 
+ 
+--- a/testsuite/symlink-unix-perms_test.py
++++ b/testsuite/symlink-unix-perms_test.py
+@@ -102,7 +102,14 @@
+     target, access = symlink
+ 
+     os.symlink(target, FROMDIR / f'symlink-{n}', target_is_directory=(target == testdirectory))
+-    os.chmod(FROMDIR / f'symlink-{n}', access, follow_symlinks=False)
++    try:
++        os.chmod(FROMDIR / f'symlink-{n}', access, follow_symlinks=False)
++    except OSError as e:
++        if (os.geteuid() == 0 or e.errno != getattr(errno, 'EFTYPE', -1)
++                or not (access & stat.S_ISVTX)):
++            raise
++        # NetBSD reserves sticky bits on non-directories for root
++        os.chmod(FROMDIR / f'symlink-{n}', access & ~stat.S_ISVTX, follow_symlinks=False)
+ 
+ #   Now, use rsync to copy the source directory to the destination.
+ 

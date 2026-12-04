@@ -1,0 +1,254 @@
+--- a/include/llvm/ExecutionEngine/Orc/OrcABISupport.h
++++ b/include/llvm/ExecutionEngine/Orc/OrcABISupport.h
+@@ -171,6 +171,24 @@
+                                          ExecutorAddr ReentryCtxAddr);
+ };
+ 
++/// OpenBSD amd64 indirect entries must start with an IBT landing pad.
++class OrcX86_64_OpenBSD : public OrcX86_64_SysV {
++public:
++  static constexpr unsigned TrampolineSize = 16;
++  static constexpr unsigned StubSize = 16;
++  static constexpr unsigned ResolverCodeSize =
++      OrcX86_64_SysV::ResolverCodeSize + 4;
++
++  LLVM_ABI static void writeTrampolines(char *Mem, ExecutorAddr Addr,
++                                        ExecutorAddr Resolver, unsigned Count);
++  LLVM_ABI static void writeIndirectStubsBlock(char *Mem, ExecutorAddr Addr,
++                                               ExecutorAddr Pointers,
++                                               unsigned Count);
++  LLVM_ABI static void writeResolverCode(char *Mem, ExecutorAddr Addr,
++                                         ExecutorAddr ReentryFn,
++                                         ExecutorAddr ReentryCtx);
++};
++
+ /// X86_64 support for Win32.
+ ///
+ /// X86_64_Win32 supports lazy JITing.
+--- a/lib/ExecutionEngine/JITLink/JITLink.cpp
++++ b/lib/ExecutionEngine/JITLink/JITLink.cpp
+@@ -486,6 +486,22 @@
+   case Triple::aarch64:
+     return aarch64::createAnonymousPointerJumpStub;
+   case Triple::x86_64:
++    if (TT.isOSOpenBSD())
++      return [](LinkGraph &G, Section &S, Symbol &Dest) -> Symbol & {
++        // An exported stub is an indirect call target. Use the IBT PLT entry
++        // from lld's x86-64 backend.
++        static constexpr uint8_t Entry[] = {
++            0xf3, 0x0f, 0x1e, 0xfa,            // endbr64
++            0xff, 0x25, 0x00, 0x00, 0x00, 0x00 // jmpq *ptr(%rip)
++        };
++        auto &B = G.createContentBlock(
++            S,
++            ArrayRef<char>(reinterpret_cast<const char *>(Entry),
++                           sizeof(Entry)),
++            orc::ExecutorAddr(~uint64_t(sizeof(Entry) - 1)), 1, 0);
++        B.addEdge(x86_64::BranchPCRel32, 6, Dest, 0);
++        return G.addAnonymousSymbol(B, 0, sizeof(Entry), true, false);
++      };
+     return x86_64::createAnonymousPointerJumpStub;
+   case Triple::x86:
+     return x86::createAnonymousPointerJumpStub;
+--- a/lib/ExecutionEngine/Orc/EPCIndirectionUtils.cpp
++++ b/lib/ExecutionEngine/Orc/EPCIndirectionUtils.cpp
+@@ -263,6 +263,8 @@
+     return CreateWithABI<OrcRiscv64>(EPC);
+ 
+   case Triple::x86_64:
++    if (TT.isOSOpenBSD())
++      return CreateWithABI<OrcX86_64_OpenBSD>(EPC);
+     if (TT.getOS() == Triple::OSType::Win32)
+       return CreateWithABI<OrcX86_64_Win32>(EPC);
+     else
+--- a/lib/ExecutionEngine/Orc/IndirectionUtils.cpp
++++ b/lib/ExecutionEngine/Orc/IndirectionUtils.cpp
+@@ -189,6 +189,9 @@
+     }
+ 
+     case Triple::x86_64: {
++      if (T.isOSOpenBSD())
++        return LocalJITCompileCallbackManager<OrcX86_64_OpenBSD>::Create(
++            ES, ErrorHandlerAddress);
+       if (T.getOS() == Triple::OSType::Win32) {
+         typedef orc::LocalJITCompileCallbackManager<orc::OrcX86_64_Win32> CCMgrT;
+         return CCMgrT::Create(ES, ErrorHandlerAddress);
+@@ -255,6 +258,11 @@
+       };
+ 
+     case Triple::x86_64:
++      if (T.isOSOpenBSD())
++        return []() {
++          return std::make_unique<
++              LocalIndirectStubsManager<OrcX86_64_OpenBSD>>();
++        };
+       if (T.getOS() == Triple::OSType::Win32) {
+         return [](){
+           return std::make_unique<
+--- a/lib/ExecutionEngine/Orc/LazyReexports.cpp
++++ b/lib/ExecutionEngine/Orc/LazyReexports.cpp
+@@ -143,6 +143,9 @@
+                                                            ErrorHandlerAddr);
+ 
+   case Triple::x86_64:
++    if (T.isOSOpenBSD())
++      return LocalLazyCallThroughManager::Create<OrcX86_64_OpenBSD>(
++          ES, ErrorHandlerAddr);
+     if (T.getOS() == Triple::OSType::Win32)
+       return LocalLazyCallThroughManager::Create<OrcX86_64_Win32>(
+           ES, ErrorHandlerAddr);
+--- a/lib/ExecutionEngine/Orc/OrcABISupport.cpp
++++ b/lib/ExecutionEngine/Orc/OrcABISupport.cpp
+@@ -7,6 +7,7 @@
+ //===----------------------------------------------------------------------===//
+ 
+ #include "llvm/ExecutionEngine/Orc/OrcABISupport.h"
++#include "llvm/Support/Endian.h"
+ #include "llvm/Support/FormatVariadic.h"
+ #include "llvm/Support/raw_ostream.h"
+ 
+@@ -250,10 +251,56 @@
+     Stub[I] = 0xF1C40000000025ff | PtrOffsetField;
+ }
+ 
+-void OrcX86_64_SysV::writeResolverCode(char *ResolverWorkingMem,
+-                                       ExecutorAddr ResolverTargetAddress,
+-                                       ExecutorAddr ReentryFnAddr,
+-                                       ExecutorAddr ReentryCtxAddr) {
++static constexpr uint8_t Endbr64[] = {0xf3, 0x0f, 0x1e, 0xfa};
++
++// endbr64 followed by a six-byte indirect branch through a RIP-relative
++// pointer.
++static constexpr unsigned IBTEntrySize = sizeof(Endbr64) + 6;
++enum class IBTBranch : uint8_t { Call = 0x15, Jump = 0x25 };
++
++static void writeIBTEntry(char *Mem, IBTBranch Operation,
++                          int64_t Displacement) {
++  assert(isInt<32>(Displacement) && "Indirect pointer out of range");
++  memcpy(Mem, Endbr64, sizeof(Endbr64));
++  Mem[4] = static_cast<char>(0xff);
++  Mem[5] = static_cast<char>(Operation);
++  support::endian::write32le(Mem + 6, Displacement);
++  static_assert(OrcX86_64_OpenBSD::TrampolineSize ==
++                OrcX86_64_OpenBSD::StubSize);
++  memset(Mem + IBTEntrySize, 0xcc, OrcX86_64_OpenBSD::StubSize - IBTEntrySize);
++}
++
++void OrcX86_64_OpenBSD::writeTrampolines(char *Mem, ExecutorAddr Addr,
++                                         ExecutorAddr Resolver,
++                                         unsigned Count) {
++  // All entries call through the resolver pointer at the end of this block.
++  size_t PointerOffset = size_t(Count) * TrampolineSize;
++  support::endian::write64le(Mem + PointerOffset, Resolver.getValue());
++  for (unsigned I = 0; I < Count; ++I, Mem += TrampolineSize)
++    writeIBTEntry(Mem, IBTBranch::Call,
++                  PointerOffset - size_t(I) * TrampolineSize - IBTEntrySize);
++}
++
++void OrcX86_64_OpenBSD::writeIndirectStubsBlock(char *Mem, ExecutorAddr Addr,
++                                                ExecutorAddr Pointers,
++                                                unsigned Count) {
++  for (unsigned I = 0; I < Count; ++I, Mem += StubSize) {
++    writeIBTEntry(Mem, IBTBranch::Jump, Pointers - (Addr + IBTEntrySize));
++    Pointers += PointerSize;
++    Addr += StubSize;
++  }
++}
++
++static void writeX86_64SysVResolver(char *ResolverWorkingMem,
++                                    ExecutorAddr ResolverTargetAddress,
++                                    ExecutorAddr ReentryFnAddr,
++                                    ExecutorAddr ReentryCtxAddr, bool IBT) {
++  if (IBT) {
++    memcpy(ResolverWorkingMem, Endbr64, sizeof(Endbr64));
++    ResolverWorkingMem += sizeof(Endbr64);
++  }
++  // The resolver identifies the calling trampoline from its return address.
++  const uint8_t CallEndOffset = IBT ? IBTEntrySize : 6;
+ 
+   LLVM_DEBUG({
+     dbgs() << "Writing resolver code to "
+@@ -286,7 +333,7 @@
+       0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+ 
+       0x48, 0x8b, 0x75, 0x08,                   // 0x30: movq      8(%rbp), %rsi
+-      0x48, 0x83, 0xee, 0x06,                   // 0x34: subq      $6, %rsi
++      0x48, 0x83, 0xee, CallEndOffset,          // 0x34: subq      $CallEndOffset, %rsi
+       0x48, 0xb8,                               // 0x38: movabsq   <REntry>, %rax
+ 
+       // 0x3a: JIT re-entry fn addr:
+@@ -314,6 +361,9 @@
+       0xc3,                                     // 0x6b: retq
+  };
+ 
++  static_assert(sizeof(ResolverCode) == OrcX86_64_SysV::ResolverCodeSize);
++  static_assert(sizeof(ResolverCode) + sizeof(Endbr64) ==
++                OrcX86_64_OpenBSD::ResolverCodeSize);
+   const unsigned ReentryFnAddrOffset = 0x3a;
+   const unsigned ReentryCtxAddrOffset = 0x28;
+ 
+@@ -322,6 +372,18 @@
+          sizeof(uint64_t));
+   memcpy(ResolverWorkingMem + ReentryCtxAddrOffset, &ReentryCtxAddr,
+          sizeof(uint64_t));
++}
++
++void OrcX86_64_SysV::writeResolverCode(char *Mem, ExecutorAddr Addr,
++                                       ExecutorAddr ReentryFn,
++                                       ExecutorAddr ReentryCtx) {
++  writeX86_64SysVResolver(Mem, Addr, ReentryFn, ReentryCtx, false);
++}
++
++void OrcX86_64_OpenBSD::writeResolverCode(char *Mem, ExecutorAddr Addr,
++                                          ExecutorAddr ReentryFn,
++                                          ExecutorAddr ReentryCtx) {
++  writeX86_64SysVResolver(Mem, Addr, ReentryFn, ReentryCtx, true);
+ }
+ 
+ void OrcX86_64_Win32::writeResolverCode(char *ResolverWorkingMem,
+--- a/unittests/ExecutionEngine/Orc/IndirectionUtilsTest.cpp
++++ b/unittests/ExecutionEngine/Orc/IndirectionUtilsTest.cpp
+@@ -6,9 +6,12 @@
+ //
+ //===----------------------------------------------------------------------===//
+ 
+-#include "llvm/ExecutionEngine/Orc/IndirectionUtils.h"
+ #include "OrcTestCommon.h"
+ #include "llvm/ADT/SmallVector.h"
++#include "llvm/ExecutionEngine/Orc/IndirectionUtils.h"
++#include "llvm/ExecutionEngine/Orc/OrcABISupport.h"
++#include "llvm/Support/Process.h"
++#include "llvm/TargetParser/Host.h"
+ #include "gtest/gtest.h"
+ 
+ using namespace llvm;
+@@ -47,3 +50,29 @@
+ }
+ 
+ }
++
++TEST(IndirectionUtilsTest, OpenBSDIndirectStubPages) {
++  using namespace llvm::orc;
++  Triple T(sys::getProcessTriple());
++  if (!T.isOSOpenBSD() || T.getArch() != Triple::x86_64)
++    GTEST_SKIP();
++  auto first = +[]() { return 1; };
++  auto second = +[]() { return 2; };
++  unsigned Count =
++      sys::Process::getPageSizeEstimate() / OrcX86_64_OpenBSD::StubSize + 2;
++  auto makeManager = createLocalIndirectStubsManagerBuilder(T);
++  ASSERT_TRUE(makeManager);
++  auto manager = makeManager();
++  for (unsigned i = 0; i < Count; ++i)
++    cantFail(manager->createStub(std::to_string(i),
++                                 ExecutorAddr::fromPtr(i % 2 ? first : second),
++                                 JITSymbolFlags::Exported));
++  for (unsigned i = 0; i < Count; ++i) {
++    auto symbol = manager->findStub(std::to_string(i), true);
++    auto entry = symbol.getAddress().toPtr<int (*)()>();
++    ASSERT_EQ(entry(), i % 2 ? 1 : 2);
++    cantFail(manager->updatePointer(std::to_string(i),
++                                    ExecutorAddr::fromPtr(second)));
++    ASSERT_EQ(entry(), 2);
++  }
++}

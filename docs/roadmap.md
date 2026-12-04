@@ -2,7 +2,7 @@
 
 ## Nix sandbox backend
 
-Native Nix 2.35.2 includes an opt-in [OpenBSD sandbox backend](build-isolation.md).
+Native Nix includes an experimental [OpenBSD sandbox backend](build-isolation.md).
 Use [`sandbox-packages` and `sandbox-nix`](testing.md#development-runs) for fresh
 package and Nix rebuilds. Polish the backend and explore its limits: shared IPC
 and process state, domain-0 access, descriptor inheritance and cleanup under
@@ -22,16 +22,28 @@ and rollback before publishing a release. Preserve amd64 release pins.
 
 ## OpenBSD upgrades
 
-OpenBSD 8.0 is the [validated baseline](status.md). Check the 7.9-to-8.0 path
-separately against [upgrade notes](https://www.openbsd.org/faq/upgrade80.html)
-and [errata](https://www.openbsd.org/errata80.html). The project uses release
-sources; difftime and kernel Clang backports are removed, while the private
-semaphore fix remains.
+Check cache coverage on a fresh builder before updating the builder pin.
+The [rebuild plan](toolchain-rebuild.md) tracks the remaining errata review.
 
-Track verified source errata in the Nix package set and rebuild affected store
-outputs; stock `syspatch` cannot update them. Define and test a release upgrade
-transition before supporting managed major upgrades. See
-[maintenance ownership](installation.md#maintain-a-nix-managed-base).
+Review device nodes, persistent service data and disk bootloader changes
+before supporting another release. Run the [managed upgrade and rollback
+test](testing.md#managed-release-upgrades) for each release pair.
+
+Validate the [pinned snapshot](development.md#openbsd-current) with its
+native bootstrap before offering it for deployment.
+
+## Language toolchains
+
+Test each toolchain on native OpenBSD with its upstream suite and a package
+that has dependencies. Start with the workflows already exercised in the VM.
+
+1. Extend Perl XS, Python C extension and Go/cgo coverage.
+2. Build Lua modules with LuaRocks, Ruby gems with Bundler and PHP packages
+   with Composer. Exercise a native extension for each runtime.
+3. Bring up Rust and Cargo, then test Git's Rust support.
+4. Run JavaScript and TypeScript on Node.js. Build from lockfiles with npm,
+   pnpm and Yarn, including a native Node addon.
+5. Build a Zig package against libc and a Haskell package with GHC and Cabal.
 
 ## Existing installations
 
@@ -53,7 +65,3 @@ the installed system.
 [Patch review](upstream.md) tracks package and toolchain cleanup.
 Keep local NixBSD adapters until FreeBSD evaluation and OpenBSD runtime checks
 pass with their replacements.
-
-## Physical hardware
-
-Test offline generation updates and persistent rollback on hardware.

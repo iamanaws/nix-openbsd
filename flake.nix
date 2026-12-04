@@ -11,7 +11,7 @@
   inputs = {
     builderBase.url = "github:iamanaws/nix-openbsd/openbsd-8.0";
     nixbsd.url = "github:iamanaws/nixbsd/openbsd";
-    nixbsd.inputs.nixpkgs.url = "github:NixOS/nixpkgs/8e56e26b262bdca13c4bff7002c7c88b23b2a5ce";
+    nixbsd.inputs.nixpkgs.url = "github:NixOS/nixpkgs/478c8314389ef60a6286b825d8ab363ab62f73bd";
   };
 
   outputs =
@@ -114,9 +114,7 @@
             mkNativePackages { inherit (config.openbsd) release errata; };
         nixpkgs.overlays = lib.mkForce [ ];
         nixpkgs.buildPlatform = lib.mkForce "x86_64-openbsd";
-        boot.kernel.package = lib.mkForce (
-          nativeSystemPackages.openbsd.sys.override { baseConfig = "GENERIC.MP"; }
-        );
+        boot.kernel.package = lib.mkForce (pkgs.openbsd.sys.override { baseConfig = "GENERIC.MP"; });
         nix.settings = {
           cores = 0; # Use the CPUs available inside the guest.
           max-jobs = 1;

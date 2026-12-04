@@ -37,13 +37,24 @@ let
         ];
       }
     )).overrideAttrs
-      {
+      (old: {
+        sourceRoot = old.src.name;
+        patchFlags = [ "-p0" ];
+        patches = (old.patches or [ ]) ++ [
+          # OpenBSD ports devel/llvm/21
+          # https://github.com/llvm/llvm-project/pull/164341.
+          ./libunwind-openbsd-cet.patch
+          ./libunwind-resume-test.patch
+        ];
+        postPatch = (old.postPatch or "") + ''
+          cd runtimes
+        '';
         doCheck = true;
         checkTarget = "check-unwind";
-        preConfigure = ''
+        preConfigure = (old.preConfigure or "") + ''
           cmakeFlagsArray+=("-DLLVM_LIT_ARGS=-sv -j$NIX_BUILD_CORES")
         '';
-      };
+      });
   libcxx =
     (pkgs.llvmPackages.libcxx.override (
       buildTools

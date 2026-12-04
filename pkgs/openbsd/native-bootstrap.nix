@@ -1,6 +1,18 @@
 # Cross-built seed metadata shared by native builds and the test VM.
 { pkgs }:
 let
+  # The seed omits the Python tools. LLVM still uses Linux Python during the build.
+  withoutHostPython =
+    pkg:
+    pkg.overrideAttrs (old: {
+      buildInputs = builtins.filter (input: pkgs.lib.getName input != "python3") old.buildInputs;
+    });
+  seedLLVM = pkgs.llvmPackages.overrideScope (
+    _: prev: {
+      libllvm = withoutHostPython prev.libllvm;
+      libclang = withoutHostPython prev.libclang;
+    }
+  );
   libc = pkgs.openbsd.libc.override {
     librthread = pkgs.openbsd.librthread.overrideAttrs (old: {
       patches = (old.patches or [ ]) ++ [ ./librthread-private-semaphores.patch ];
@@ -66,7 +78,7 @@ pkgs.lib.mapAttrs (_: package) {
     expand-response-params
     ;
   inherit (pkgs.llvmPackages) libcxx compiler-rt libunwind;
-  clang = pkgs.llvmPackages.clang-unwrapped;
-  bintools = pkgs.llvmPackages.bintools-unwrapped;
+  clang = seedLLVM.clang-unwrapped;
+  bintools = seedLLVM.bintools-unwrapped;
   inherit libc;
 }

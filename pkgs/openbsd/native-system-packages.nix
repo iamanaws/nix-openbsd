@@ -20,12 +20,16 @@ import base.path {
           integration = prev.lib.composeExtensions (import (
             nixbsdSource + "/overlays/openbsd.nix"
           )) (import ../../overlays/nixbsd.nix) final prev;
+          nativeGo =
+            go:
+            import ./native-go.nix {
+              pkgs = final;
+              inherit go;
+            };
         in
         {
-          go_1_26 = import ./native-go.nix {
-            pkgs = final;
-            go = prev.go_1_26;
-          };
+          go_1_26 = nativeGo prev.go_1_26;
+          go_1_27 = nativeGo prev.go_1_27;
           llvmPackages_22 =
             (import ./native-toolchain.nix {
               pkgs = prev;
@@ -72,7 +76,7 @@ import base.path {
             }
           );
           nix = nativeNix;
-          gitMinimal = prev.gitMinimal.overrideAttrs (old: {
+          gitMinimal = (prev.gitMinimal.override { rustSupport = false; }).overrideAttrs (old: {
             # OpenBSD's regex implementation passes this upstream known-failure test.
             postPatch = (old.postPatch or "") + ''
               substituteInPlace t/t7815-grep-binary.sh \

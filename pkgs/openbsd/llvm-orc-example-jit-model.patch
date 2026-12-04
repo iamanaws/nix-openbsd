@@ -1,0 +1,15 @@
+Select the JIT code model so LLVM emits IBT landing pads when built with CET.
+OpenBSD example: https://github.com/openbsd/src/blob/230707077ab002dbbf4b4ad17316a9e9a2f05d8c/gnu/llvm/llvm/examples/OrcV2Examples/OrcV2CBindingsAddObjectFile/OrcV2CBindingsAddObjectFile.c#L98-L101
+LLVM JIT support: https://github.com/llvm/llvm-project/commit/01a32f2bd3fad4331cebe9f4faa270d7c082d281
+
+--- a/examples/OrcV2Examples/OrcV2CBindingsAddObjectFile/OrcV2CBindingsAddObjectFile.c
++++ b/examples/OrcV2Examples/OrcV2CBindingsAddObjectFile/OrcV2CBindingsAddObjectFile.c
+@@ -98,7 +98,7 @@
+     // Construct a TargetMachine.
+     LLVMTargetMachineRef TM =
+         LLVMCreateTargetMachine(Target, Triple, "", "", LLVMCodeGenLevelNone,
+-                                LLVMRelocDefault, LLVMCodeModelDefault);
++                                LLVMRelocDefault, LLVMCodeModelJITDefault);
+ 
+     // Run CodeGen to produce the buffer.
+     if (LLVMTargetMachineEmitToMemoryBuffer(TM, M, LLVMObjectFile, &ErrorMsg,

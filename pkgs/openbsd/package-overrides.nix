@@ -1,7 +1,8 @@
 # Package fixes shared by the native OpenBSD bootstrap stages.
 final: prev: {
+  gmp6 = import ./gmp prev.gmp6;
   rsync = prev.rsync.overrideAttrs (old: {
-    patches = (old.patches or [ ]) ++ [ ./rsync-exclude-timestamps.patch ];
+    patches = (old.patches or [ ]) ++ [ ./rsync-openbsd-tests.patch ];
   });
   cmakeMinimal = prev.cmakeMinimal.overrideAttrs (old: {
     # Bundled libarchive needs iconv, which OpenBSD's libc does not provide.
@@ -69,7 +70,7 @@ final: prev: {
     makeFlags = (old.makeFlags or [ ]) ++ [ "libcrypt_la_LIBADD=-Wl,-lc" ];
   });
   libuv = prev.libuv.overrideAttrs (old: {
-    # Allow missing kqueue filenames and OpenBSD's no-network error in tests.
+    # Match OpenBSD's network errors and amd64 struct sizes.
     patches = (old.patches or [ ]) ++ [ ./libuv-openbsd-tests.patch ];
   });
   libxml2 = prev.libxml2.overrideAttrs (old: {
@@ -167,10 +168,6 @@ final: prev: {
           --replace-fail "check-missing " ""
       fi
     '';
-  });
-  gzip = prev.gzip.overrideAttrs (old: {
-    # Gzip's bundled gnulib predates OpenBSD's opaque FILE type.
-    patches = (old.patches or [ ]) ++ [ ./gnulib-openbsd-fseeko.patch ];
   });
   gnumake = prev.gnumake.overrideAttrs (old: {
     # make check silently skips the regression suite without Perl.
