@@ -23,7 +23,13 @@ and rollback before publishing a release. Preserve amd64 release pins.
 ## OpenBSD upgrades
 
 Check cache coverage on a fresh builder before updating the builder pin.
-The [rebuild plan](toolchain-rebuild.md) tracks the remaining errata review.
+
+The [7.9 errata registry](../pkgs/openbsd/errata/7.9.json) still has pending
+libc, libutil and daemon fixes. Check programs that need relinking before
+extending 7.9 support beyond the upgrade and rollback tests.
+
+Before shipping X on 8.0, update the X server, libXfont2 and libfontenc
+for [advisories 010 and 020](https://www.openbsd.org/errata80.html).
 
 Review device nodes, persistent service data and disk bootloader changes
 before supporting another release. Run the [managed upgrade and rollback
