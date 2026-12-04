@@ -102,3 +102,31 @@ jq '[.roots[], .bootstrap[]] | unique' cache.json > roots.json
 ```
 
 Include these paths alongside the other tools and sources retained by the pin.
+
+## OpenBSD errata
+
+From the repository root, refresh the errata registries.
+
+```sh
+nix run .#update-errata
+```
+
+With no arguments, the updater refreshes every maintained release in
+`pkgs/openbsd/errata/<release>.json`. Use `--release 7.9` to refresh one.
+An existing output file selects its own release. A new output file uses the
+project's default release unless you pass `--release`. The updater verifies
+every signed patch. Builds select `common/` and their machine's directory.
+
+`targets` maps source directories to package names. The updater checks both
+the changed files and the rebuild instructions in each signed patch. When
+several packages own the changes, each gets its own files. A directory can
+list several packages that compile the same sources. An unknown directory
+or a program that only needs relinking leaves the erratum in `unassigned`
+until its build dependencies have been checked. Refreshes preserve reviewed
+package assignments for the same signed patch.
+
+When adding a release, add its source and installer hashes to
+[releases.json](../pkgs/openbsd/releases.json), create its versioned registry
+and copy the base public key from the source tree's `etc/signify` directory
+to `tools/errata/`.
+

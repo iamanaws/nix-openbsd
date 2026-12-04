@@ -80,6 +80,7 @@ final: prev:
       ripd = openbsdFinal.callPackage ../pkgs/openbsd/ripd.nix { };
       sa = openbsdFinal.callPackage ../pkgs/openbsd/sa.nix { };
       sensorsd = openbsdFinal.callPackage ../pkgs/openbsd/sensorsd.nix { };
+      signify = openbsdFinal.callPackage ../pkgs/openbsd/signify.nix { };
       smtpd = openbsdFinal.callPackage ../pkgs/openbsd/smtpd.nix { };
       snmp = openbsdFinal.callPackage ../pkgs/openbsd/snmp.nix { };
       snmp_mibs = openbsdFinal.callPackage ../pkgs/openbsd/snmp_mibs.nix { };

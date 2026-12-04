@@ -1,0 +1,45 @@
+{
+  "packages": {
+    "isakmpd": {
+      "common/006_isakmpd": "sha256-LmRxviWpsTd6N4SXh9JbaDr2umG8vR9ed1I+lCLFJ98="
+    },
+    "sys": {
+      "common/001_ppp": "sha256-uHqU5xdJ1ofmbvB4Jt34H9k5+R1LZede1ATOnyDGNOk=",
+      "common/003_aesgmac": "sha256-T6zsssfKJfMVS7UVha5jbnlQwSGrAhj4hV/r6s0x2Cw=",
+      "common/004_video": "sha256-b2RheEsypDsPisxYvUACecoeC0RgLSW1kejRQ0LaSWo=",
+      "common/008_pffq": "sha256-EyG66dRznmSaB/E7mYZBbtp3Tn/8dyAuK/nwlrRbBTI=",
+      "common/009_unveil": "sha256-BNcTioqfl9ZScBfgbLJhzf9vfEwQm0YZuBW/MxCAk9A=",
+      "common/012_syszlib": "sha256-H0IiYTL1y1CtYR5HUg6HmcSbTDwVrGHMfJkVzXb40iQ=",
+      "common/014_kbind": "sha256-CZA9mOU8f/p0BvxoCGExKl+CpGPcbUnpWb/dug5aJ5k=",
+      "common/016_tcpsack": "sha256-cbCwHr/cLxCE4sq83c29MA5qZOiAbJFJ/0qOP4g4e5o=",
+      "common/017_tcpsyn": "sha256-AfJfENhW1iWOcSoiFrOx7RIoRaAsfrcaCPFUqlD1Hjg=",
+      "common/018_nd6dad": "sha256-26AAEkPoBoTfulvu5BCVd9ayh57k8QA+bxw5PJqiFBU=",
+      "common/019_wscons": "sha256-J3kb5OtMvCkLMmuVrvEuDdyxS7EQEdJZx7+V/ys4UEY=",
+      "common/021_pty": "sha256-z70vnwWE+OpOlZto9XMgCwPywGtitmD8iP6TjKVZiBM=",
+      "common/022_kqueue": "sha256-sfO2w1Oz5Lq7jfHEETATTjT2STf32ZMNH+vbw6S4bnI=",
+      "common/023_vnode": "sha256-zT52uOs7VyJqmgGRYPxGHPAdh+XXf5g5nnMFlpAqhBQ=",
+      "common/024_swpgonly": "sha256-wt/ZrC0DAR3h91+KHcis3jbXOtelhGgYNX9OqW0FM8g=",
+      "common/025_mxcsr": "sha256-g8vWtezhDbntiHPiE8Ju92xADiWIuRSOyQc01nr2ZT4=",
+      "common/026_wsdelete": "sha256-jEHvy81ARKJ1gp89PFenSOPG3m8ujU7NQp6H1uryQ9c=",
+      "common/027_sppp": "sha256-fuRLJ6es+w9dTj7gnnfXNkNc+93qJTJv86mvC3izI9o=",
+      "common/028_tcpqlen": "sha256-xyXDc4Ie8GsTLxMgPZz9/VRxR8f4+T8dJ4nM4WceUbg=",
+      "common/029_tcpfinwait": "sha256-wjlrUbS6wf1AggHWWXAoZtOyRHEj3/wj73MdmreanJc=",
+      "common/030_uvmiomin": "sha256-tlMSToaGJ71SxCjlH1pu8+FRt7xYxolhRDquYhlTqg0=",
+      "common/031_pfkeyunref": "sha256-FQKiPoigmXPhH81xDfqrP1FjUncYtmrwZbyzWTPbk9o="
+    }
+  },
+  "release": "8.0",
+  "targets": {
+    "sbin/isakmpd": "isakmpd",
+    "sys": "sys"
+  },
+  "unassigned": {
+    "common/002_nsd": "sha256-wBapkHJqRp8mROhqV2o0UW1KWi9sQQNsmW1ADgd7Pjk=",
+    "common/005_dbupdate": "sha256-hx5DMjgWvhy4vvRFRp5B+zJxFJjcDO8tHTlr90fNI4w=",
+    "common/007_xlibs": "sha256-TIHICfdzYvuSb96QdNOWP0OgUPn9EDhaM+t4EBlL8v8=",
+    "common/010_xserver": "sha256-S08igsymel4dn0Sio56ymnAETlYyu6t8SLfoLLxz/JQ=",
+    "common/011_zlib": "sha256-LzjhAJZBNQM+fAF60wifn1FKIDOXrocj2YPW3uL+h7E=",
+    "common/013_libressl": "sha256-BdqK60s+l6qcUoVdH41zabCHFryBzyVFMh5u90t+sI4=",
+    "common/020_xfontlibs": "sha256-BcNV6NJRHunLOFdoJeSJp854T2NH5w83XM/fqBd/lc8="
+  }
+}

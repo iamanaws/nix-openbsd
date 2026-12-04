@@ -1,17 +1,20 @@
 { pkgs, source }:
 pkgs.runCommand "openbsd-local-tests"
   {
-    nativeBuildInputs = with pkgs; [
-      python3
-      bash
-      coreutils
-      findutils
-      gnugrep
-      gnused
-      gawk
-      jq
-      stdenv.cc
-    ];
+    nativeBuildInputs =
+      with pkgs;
+      [
+        python3
+        bash
+        coreutils
+        findutils
+        gnugrep
+        gnused
+        gawk
+        jq
+        stdenv.cc
+      ]
+      ++ lib.optional (lib.meta.availableOn stdenv.hostPlatform signify) signify;
   }
   ''
     export HOME="$TMPDIR/home" PYTHONDONTWRITEBYTECODE=1

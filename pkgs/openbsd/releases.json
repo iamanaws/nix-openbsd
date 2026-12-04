@@ -1,0 +1,13 @@
+{
+  "default": "8.0",
+  "releases": {
+    "7.9": {
+      "sourceHash": "sha256-n6pkgjCvqAGpZzLZnsO8FT7HMtBH3i7SLfhFBqQ9jmE=",
+      "installerHash": "sha256-2m7tSRhefU5RmeT7FSUtU6N35Kfa1XKDhwW/6/t6wKs="
+    },
+    "8.0": {
+      "sourceHash": "sha256-bA2o0Bco+AsJr3RON8WTzjd0E+hyObNEv0VNzMsr99k=",
+      "installerHash": "sha256-9SqsShnRu0oScStPFp0M/EFAigPzpETS4OiYhtKir1E="
+    }
+  }
+}

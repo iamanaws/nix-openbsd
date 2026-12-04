@@ -400,64 +400,85 @@
         name = "openbsd-development";
       };
 
-      apps = forAllHosts (hostSystem: {
-        nixos-rebuild = {
-          type = "app";
-          program = lib.getExe (
-            hostPackages.${hostSystem}.callPackage ./pkgs/openbsd/nixos-rebuild/package.nix {
-              project = self.outPath;
-            }
-          );
-        };
-        with-builder = {
-          type = "app";
-          program = "${
-            import ./vm/with-builder.nix {
-              pkgs = hostPackages.${hostSystem};
-              project = self.outPath;
-            }
-          }/bin/with-builder";
-        };
-        build-image = {
-          type = "app";
-          program = "${
-            import ./installer/command.nix {
-              pkgs = hostPackages.${hostSystem};
-              project = self.outPath;
-            }
-          }/bin/build-image";
-        };
-        test = {
-          type = "app";
-          program = "${
-            import ./tests {
-              pkgs = hostPackages.${hostSystem};
-              source = self.outPath;
-            }
-          }/bin/test-openbsd";
-        };
-        native-vm = {
-          type = "app";
-          program = "${nativeVMs.${hostSystem}.launcher}/bin/run-openbsd-native-vm";
-        };
-        test-native-vm = {
-          type = "app";
-          program = "${
-            import ./tests/vm/default.nix {
-              pkgs = hostPackages.${hostSystem};
-              source = self.outPath;
-            }
-          }/bin/test-openbsd-native-vm";
-        };
-      });
+      apps = forAllHosts (
+        hostSystem:
+        let
+          pkgs = hostPackages.${hostSystem};
+        in
+        {
+          nixos-rebuild = {
+            type = "app";
+            program = lib.getExe (
+              pkgs.callPackage ./pkgs/openbsd/nixos-rebuild/package.nix {
+                project = self.outPath;
+              }
+            );
+          };
+          with-builder = {
+            type = "app";
+            program = "${
+              import ./vm/with-builder.nix {
+                inherit pkgs;
+                project = self.outPath;
+              }
+            }/bin/with-builder";
+          };
+          build-image = {
+            type = "app";
+            program = "${
+              import ./installer/command.nix {
+                inherit pkgs;
+                project = self.outPath;
+              }
+            }/bin/build-image";
+          };
+          test = {
+            type = "app";
+            program = "${
+              import ./tests {
+                inherit pkgs;
+                source = self.outPath;
+              }
+            }/bin/test-openbsd";
+          };
+          native-vm = {
+            type = "app";
+            program = "${nativeVMs.${hostSystem}.launcher}/bin/run-openbsd-native-vm";
+          };
+          test-native-vm = {
+            type = "app";
+            program = "${
+              import ./tests/vm/default.nix {
+                inherit pkgs;
+                source = self.outPath;
+              }
+            }/bin/test-openbsd-native-vm";
+          };
+        }
+        // lib.optionalAttrs (lib.meta.availableOn pkgs.stdenv.hostPlatform pkgs.signify) {
+          update-errata = {
+            type = "app";
+            program = lib.getExe (pkgs.callPackage ./tools/errata { });
+          };
+        }
+      );
 
       checks =
-        forAllHosts (hostSystem: {
-          local = import ./tests/local.nix {
-            pkgs = hostPackages.${hostSystem};
-            source = self.outPath;
-          };
-        })
+        forAllHosts (
+          hostSystem:
+          {
+            local = import ./tests/local.nix {
+              pkgs = hostPackages.${hostSystem};
+              source = self.outPath;
+            };
+          }
+          // lib.optionalAttrs (hostSystem == system) {
+            resolver = import ./tests/native/resolver.nix {
+              inherit lib;
+              base = openbsdBase;
+            };
+          }
+        )
         // {
           x86_64-openbsd =
             (import ./tests/packages {
@@ -481,6 +502,9 @@
         })
         // {
           x86_64-openbsd = {
+            update-errata = nativeSystemPackages.callPackage ./tools/errata {
+              inherit (nativeSystemPackages.openbsd) signify;
+            };
             native-nix = nativeNix;
             native-system = openbsdNative.config.system.build.toplevel;
             inherit (nativeSystemPackages)
