@@ -62,6 +62,7 @@ let
   oneshots = map (service: lib.replaceStrings [ "-" ] [ "_" ] service.name) (
     lib.filter (service: service.startType == "oneshot") (builtins.attrValues config.init.services)
   );
+  release = (import ../../pkgs/openbsd/release.nix).get config.openbsd.release;
   metadata = pkgs.writeText "openbsd-system.json" (
     builtins.toJSON {
       version = 1;
@@ -117,6 +118,7 @@ in
   config = {
     openbsd.system.services = lib.mapAttrs' (_: svc: lib.nameValuePair svc.name { }) services;
     system.systemBuilderCommands = ''
+      echo ${lib.escapeShellArg release.id} > $out/openbsd-version
       mkdir -p $out/bin
       ln -s ${metadata} $out/openbsd-system.json
     ''

@@ -567,6 +567,10 @@
           };
 
           ${system} = {
+            inherit (hostPackages.${system}.callPackage ./vm/stock-7.9.nix { })
+              openbsd79-install-iso
+              openbsd79-kernel
+              ;
             builder-vm = nativeVM.builder;
             native-vm = nativeVM.launcher;
             native-system-image = nativeVM.image;

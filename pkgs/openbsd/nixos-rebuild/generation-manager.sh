@@ -10,7 +10,13 @@ profile=/nix/var/nix/profiles/system
 boot=/boot/nixos
 
 die() { echo "switch-to-configuration: $*" >&2; exit 1; }
-test "$#" = 1 || die "expected one activation action"
+if [[ $# == 2 && $1 == boot ]]; then
+    target=$(realpath -- "$2")
+elif [[ $# == 1 ]]; then
+    target=$(readlink -f "$(dirname "$0")/..")
+else
+    die "expected one activation action"
+fi
 action=$1
 case "$action" in
     boot|test|switch|dry-activate) ;;
@@ -50,7 +56,6 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-target=$(readlink -f "$(dirname "$0")/..")
 case "$target" in /nix/store/*) ;; *) die "target must be a system in the Nix store" ;; esac
 test "$(cat "$target/system")" = x86_64-openbsd || die "target is not an x86_64-openbsd system"
 test -f "$target/kernel" && test -x "$target/bin/activate-init-native" || die "target is not bootable"

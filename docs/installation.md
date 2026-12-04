@@ -95,29 +95,8 @@ daemon or boot selection to undo.
 
 ## Keep the stock base
 
-The stock system continues to own `/bsd`, the base directories, bootloader and
-native service startup. Apply base errata with
-[`syspatch`](https://man.openbsd.org/OpenBSD-8.0/syspatch.8), and follow the
-release's [upgrade guide](https://www.openbsd.org/faq/upgrade80.html) and
-[`sysupgrade`](https://man.openbsd.org/OpenBSD-8.0/sysupgrade.8) for release
-upgrades. Handle configuration merges and `pkg_add -u` as directed by OpenBSD.
-Nix updates its own packages and profiles separately.
-
-The bootstrap passed package/cache commands, an unprivileged build and store
-verification on a stock 8.0 VM with a separate `/nix`. All five available
-official syspatches installed successfully; Nix and its packages still worked
-after reboot. This covers errata within 8.0, not an upgrade between releases.
-
-`syspatch` does not update copies of OpenBSD libraries inside `/nix/store`.
-Those need rebuilt Nix packages too. After a stock release upgrade, use a
-package set validated for that kernel; old Nix packages are not guaranteed to
-work across OpenBSD releases.
-
-Declarative services on a stock host need a separate activation target that
-owns only the selected service files. It should use standard `rc.d` and
-`rcctl`, retain the stock boot process, detect conflicts with existing services
-and record enough state to remove its changes. The current full-system module
-activation is not suitable for this path.
+Single-user Nix manages its store and profiles. OpenBSD continues to manage
+the kernel, base system and services.
 
 ## Convert an existing installation
 
@@ -274,24 +253,25 @@ password step above in `/mnt/var/db`. Then run `reboot`.
 
 ## Maintain a Nix-managed base
 
-The project currently pins OpenBSD release sources. It does not yet track and
-apply every upstream erratum. A release tag records a tested package set; it
-does not imply that later errata have been incorporated. Check the current
-[OpenBSD errata](https://www.openbsd.org/errata80.html).
+The [release registries](../pkgs/openbsd/errata) list patches by
+package. Kernel updates take effect after reboot. To track errata independently
+of your nix-openbsd pin, generate a registry in your configuration repository.
 
-Maintenance needs verified source errata added to the pinned recipes, rebuilds
-of the affected packages and kernel, closure testing, and a new system
-generation. Kernel updates require reboot. Stock `syspatch` cannot patch these
-store outputs and is designed for official OpenBSD releases.
+```sh
+nix run --inputs-from . nix-openbsd#update-errata -- openbsd-errata.json
+```
 
-Major upgrades need a separately validated transition for the kernel,
-userland, package set, configuration and persistent data. Stock `sysupgrade`
-replaces conventional base files and uses `/bsd.upgrade`; it is not integrated
-with the project's generation bootloader. OpenBSD also
-[does not support release upgrades by rebuilding source alone](https://www.openbsd.org/faq/faq5.html).
-The managed upgrade design must account for that installation transition;
-changing the source version is insufficient.
+```nix
+{
+  openbsd.errata = ./openbsd-errata.json;
+}
+```
 
-Full-system release upgrades remain unimplemented. Generation rollback
-restores code and configuration, not filesystem formats or application data
-migrations.
+Keep the JSON file with your configuration. Its release must match your
+OpenBSD sources. Patches under `unassigned` still need package integration.
+
+A generation contains the kernel, userland and system configuration.
+To change `openbsd.release`, run `nixos-rebuild boot` and reboot.
+To return to the previous generation, run `nixos-rebuild boot --rollback`
+and reboot. Home directories, service data and disk boot files live outside
+the store. See [upgrade status](status.md#limitations) for tested releases.

@@ -60,14 +60,17 @@ if test "$action" = --set; then
     number=1
     while test -e "$profile-$number-link"; do number=$((number + 1)); done
     ln -s "$value" "$profile-$number-link"
-elif test "$action" = --rollback; then
-    number=$(basename "$(readlink "$profile")" -link)
-    number=${number#system-}
-    while test "$number" -gt 1; do
-        number=$((number - 1))
-        test ! -e "$profile-$number-link" || break
+elif test "$action" = --list-generations; then
+    for link in "$profile"-*-link; do
+        number=${link#"$profile"-}; number=${number%-link}
+        current=
+        if test "$(readlink "$profile")" = "system-$number-link"; then current='(current)'; fi
+        echo "$number 2000-01-01 00:00:00 $current"
     done
-    test "$(readlink "$profile")" != "system-$number-link" || exit 1
+    exit
+elif test "$action" = --switch-generation; then
+    number=$value
+    test -e "$profile-$number-link"
 else
     exit 1
 fi
@@ -84,6 +87,7 @@ ln -sfn "system-$number-link" "$profile"
         path = self.root / 'nix/store' / name
         (path / 'bin').mkdir(parents=True)
         (path / 'system').write_text('x86_64-openbsd')
+        (path / 'openbsd-version').write_text('8.0')
         (path / 'kernel').touch()
         (path / 'bin/activate-init-native').touch(mode=0o755)
         (path / 'bin/switch-to-configuration').symlink_to(self.root / 'activation')
@@ -111,6 +115,38 @@ ln -sfn "system-$number-link" "$profile"
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.profile.resolve(), self.a)
         self.assertIn(str(self.b), self.default.read_text())
+
+    def test_release_transition_uses_running_tools(self):
+        (self.a / 'openbsd-version').write_text('7.9')
+        (self.b / 'openbsd-version').write_text('8.0')
+        manager = self.b / 'bin/switch-to-configuration'
+        manager.unlink()
+        self.executable('incompatible-userland', 'exit 95')
+        manager.symlink_to(self.root / 'bin/incompatible-userland')
+        old_entry = self.default.read_text()
+        for action in ('switch', 'test', 'dry-activate'):
+            result = self.run_rebuild(action, '--store-path', self.b, success=False)
+            self.assertIn('requires', result.stderr)
+            self.assertEqual(self.profile.resolve(), self.a)
+            self.assertEqual(self.default.read_text(), old_entry)
+        self.run_rebuild('boot', '--store-path', self.b)
+        self.assertIn(str(self.b), self.default.read_text())
+        self.assertEqual((self.root / 'run/current-system').resolve(), self.a)
+
+        # After reboot, the previous generation can also require a different ABI.
+        manager.unlink()
+        manager.symlink_to(self.script)
+        (self.a / 'bin/switch-to-configuration').unlink()
+        (self.a / 'bin/switch-to-configuration').symlink_to(self.root / 'bin/incompatible-userland')
+        for name in ('current-system', 'booted-system'):
+            link = self.root / 'run' / name
+            link.unlink()
+            link.symlink_to(self.b)
+        self.run_rebuild('switch', '--rollback', success=False)
+        self.assertEqual(self.profile.resolve(), self.b)
+        self.run_rebuild('boot', '--rollback')
+        self.assertEqual(self.profile.resolve(), self.a)
+        self.assertIn(str(self.a), self.default.read_text())
 
     def test_generation_entries_keep_their_own_consoles(self):
         for system, console in [(self.a, 'com0'), (self.b, 'pc0')]:

@@ -78,6 +78,9 @@ class RebuildTests(unittest.TestCase):
             target = root / 'nix/store/system'
             (target / 'bin').mkdir(parents=True)
             (target / 'system').write_text('x86_64-openbsd')
+            (target / 'openbsd-version').write_text('8.0')
+            (root / 'run').mkdir()
+            (root / 'run/booted-system').symlink_to(target)
             (target / 'kernel').touch()
             (target / 'bin/activate-init-native').touch(mode=0o755)
             (root / 'boot/nixos').mkdir(parents=True)
@@ -159,7 +162,7 @@ echo "$PWD/nix/store/system"
             self.assertNotEqual(run('boot', *file_args, FAIL_BUILD='1').returncode, 0)
             self.assertFalse((root / 'activated').exists())
             self.assertEqual(run('boot', *file_args).returncode, 0)
-            self.assertEqual((root / 'activated').read_text(), 'boot\n')
+            self.assertEqual((root / 'activated').read_text().splitlines(), ['boot', str(target)])
             self.assertEqual((root / 'profile-args').read_text().splitlines(),
                              ['--profile', str(profile), '--set', str(target)])
 
@@ -196,7 +199,7 @@ echo "$PWD/nix/store/system"
                 self.assertFalse((root / 'profile-args').exists())
             self.assertEqual(run('--rollback', 'boot', PROFILE_STATUS='7').returncode, 7)
             self.assertEqual((root / 'profile-args').read_text().splitlines(),
-                             ['--profile', str(profile), '--rollback'])
+                             ['--profile', str(profile), '--list-generations'])
 
             invalid = [[], ['rollback'], ['build', '--rollback'], ['test', '--rollback'],
                        ['switch', '--rollback', '--build-host', 'builder'], ['test', '--sudo'],

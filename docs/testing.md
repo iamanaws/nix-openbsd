@@ -44,6 +44,20 @@ reboot, GC and console recovery:
 nix run .#test -- --suite dns --live-only
 ```
 
+## Managed release upgrades
+
+Use two managed releases with release-aware `nixos-rebuild` and the older
+generation's VM launcher. On amd64 Linux with KVM, run:
+
+```sh
+python3 tests/generations/release-upgrade.py --launcher ./old-vm \
+  --from-system ./old-system --to-system ./new-system
+```
+
+The VM boots without external network access and imports the new closure
+from a read-only disk. It verifies rollback, Nix builds,
+SSH, the Nix daemon and a file in the root home directory.
+
 ## Development runs
 
 The runner starts with the published `openbsd-8.0` VM, builds fixtures inside

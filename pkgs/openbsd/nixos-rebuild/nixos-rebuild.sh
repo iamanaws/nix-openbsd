@@ -130,8 +130,19 @@ if [[ "$action" != build-image && "$mode" != --rollback && "$mode" != --store-pa
     echo "building the system configuration..." >&2
 fi
 if test "$mode" = --rollback; then
-    nix-env --profile "$profile" --rollback
-    target=$(readlink -f "$profile")
+    # Identify the previous generation before changing the profile or running its tools.
+    generations=$(nix-env --profile "$profile" --list-generations)
+    previous=
+    selected=
+    while read -r number date time selected; do
+        if [[ "$selected" == "(current)" ]]; then break; fi
+        previous=$number
+    done <<< "$generations"
+    if [[ "$selected" != "(current)" || ! "$previous" =~ ^[0-9]+$ ]]; then
+        echo "No previous system generation." >&2
+        exit 1
+    fi
+    target=$(readlink -f "$profile-$previous-link")
 elif test "$mode" = --store-path; then
     target=$(realpath -- "$reference")
 else
@@ -214,7 +225,30 @@ if [[ "$target" != /nix/store/* ]] || ! test -x "$target/bin/switch-to-configura
     echo "Invalid OpenBSD system: $target" >&2
     exit 1
 fi
-if [[ "$action" = boot || "$action" = switch ]] && test "$mode" != --rollback; then
+booted=$(readlink -f /run/booted-system)
+if [[ "$(cat "$booted/system")" != x86_64-openbsd ]]; then
+    echo "Local activation requires a booted OpenBSD system." >&2
+    exit 1
+fi
+activate=("$target/bin/switch-to-configuration" "$action")
+if test "$action" = boot; then
+    # The target userland may require system calls absent from the running kernel.
+    activate=("$booted/bin/switch-to-configuration" boot "$target")
+    if [[ ! -x "${activate[0]}" ]]; then
+        echo "The booted generation has no activation program." >&2
+        exit 1
+    fi
+else
+    running_release=$(<"$booted/openbsd-version")
+    target_release=$(<"$target/openbsd-version")
+    if [[ "$running_release" != "$target_release" ]]; then
+        echo "Changing OpenBSD from $running_release to $target_release requires 'nixos-rebuild boot' and a reboot." >&2
+        exit 1
+    fi
+fi
+if [[ "$mode" == --rollback ]]; then
+    nix-env --profile "$profile" --switch-generation "$previous"
+elif [[ "$action" = boot || "$action" = switch ]]; then
     # Preserve the running generation on images that predate the system profile.
     if ! test -e "$profile"; then
         current=$(readlink -f /run/current-system)
@@ -223,6 +257,6 @@ if [[ "$action" = boot || "$action" = switch ]] && test "$mode" != --rollback; t
     fi
     nix-env --profile "$profile" --set "$target"
 fi
-"$target/bin/switch-to-configuration" "$action"
+"${activate[@]}"
 printf 'Done. The new configuration is ' >&2
 echo "$target"
