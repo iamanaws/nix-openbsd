@@ -14,6 +14,7 @@ stdenvNoCC.mkDerivation {
     url = "https://download.exigere.com.au/pub/go/go-openbsd-amd64-bootstrap-1.26.7.tar.gz";
     hash = "sha256-axdjC5eMPrhaaZ5eGiwqwDk9bYKfhhbpk9r1TxhA3v4=";
   };
+  strictDeps = true;
   nativeBuildInputs = [
     patchelf
     makeWrapper
@@ -53,5 +54,6 @@ stdenvNoCC.mkDerivation {
     license = lib.licenses.bsd3;
     sourceProvenance = [ lib.sourceTypes.binaryNativeCode ];
     platforms = [ "x86_64-openbsd" ];
+    mainProgram = "go";
   };
 }

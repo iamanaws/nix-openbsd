@@ -13,4 +13,5 @@ mkDerivation {
     byacc
     flex
   ];
+  meta.mainProgram = "mklocale";
 }

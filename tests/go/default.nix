@@ -11,6 +11,7 @@ let
     src = ./pure;
     vendorHash = null;
     env.CGO_ENABLED = 0;
+    meta.mainProgram = "openbsd-go-pure";
     postCheck = ''
       test "$EUID" -ne 0
       "$GOPATH/bin/openbsd-go-pure" | grep -Fx 'Go openbsd/amd64: HÉLLO'
@@ -23,6 +24,7 @@ let
     vendorHash = null;
     nativeBuildInputs = [ pkgs.pkg-config ];
     buildInputs = [ pkgs.sqlite ];
+    meta.mainProgram = "openbsd-go-cgo";
     postCheck = ''
       test "$EUID" -ne 0
       "$GOPATH/bin/openbsd-go-cgo" | grep -Fx 'SQLite through cgo: 42'

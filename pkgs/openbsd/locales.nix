@@ -57,9 +57,9 @@ stdenv.mkDerivation {
 
   meta = {
     description = "OpenBSD UTF-8 character classification data";
-    license = with lib.licenses; [
-      bsd3
-      unicode-dfs-2016
+    license = lib.licenses.AND [
+      lib.licenses.bsd3
+      lib.licenses.unicode-dfs-2016
     ];
     platforms = lib.platforms.linux ++ lib.platforms.openbsd;
   };

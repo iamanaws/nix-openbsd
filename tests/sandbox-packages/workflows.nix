@@ -5,8 +5,8 @@
     package = pkgs.stdenv.mkDerivation {
       pname = "sandbox-tool-workflows";
       version = "1";
-      src = ./workflows/tools;
       strictDeps = true;
+      src = ./workflows/tools;
       nativeBuildInputs = with pkgs; [
         gnumake
         pkg-config
@@ -33,6 +33,7 @@
         cp results.json "$out/share/workflows.json"
         runHook postInstall
       '';
+      meta.mainProgram = "answer";
     };
   };
   workflow-autotools = {
@@ -40,10 +41,12 @@
     package = pkgs.stdenv.mkDerivation {
       pname = "sandbox-autotools-workflow";
       version = "1";
+      strictDeps = true;
       src = ./workflows/autotools;
       nativeBuildInputs = [ pkgs.autoreconfHook ];
       doCheck = true;
       enableParallelBuilding = true;
+      meta.mainProgram = "answer";
     };
   };
   workflow-cmake = {
@@ -51,12 +54,14 @@
     package = pkgs.stdenv.mkDerivation {
       pname = "sandbox-cmake-workflow";
       version = "1";
+      strictDeps = true;
       src = ./workflows/cmake;
       nativeBuildInputs = with pkgs; [
         cmake
         ninja
       ];
       doCheck = true;
+      meta.mainProgram = "answer";
     };
   };
   workflow-meson = {
@@ -64,6 +69,7 @@
     package = pkgs.stdenv.mkDerivation {
       pname = "sandbox-meson-workflow";
       version = "1";
+      strictDeps = true;
       src = ./workflows/meson;
       nativeBuildInputs = with pkgs; [
         meson
@@ -71,6 +77,7 @@
         pkg-config
       ];
       doCheck = true;
+      meta.mainProgram = "answer";
     };
   };
   workflow-python = {
