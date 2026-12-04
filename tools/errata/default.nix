@@ -1,5 +1,6 @@
 {
   lib,
+  stdenvNoCC,
   writeShellApplication,
   python3,
   curl,
@@ -22,6 +23,16 @@ writeShellApplication {
     curl
     signify
   ];
+  # ShellCheck needs a GHC bootstrap on the build platform.
+  checkPhase =
+    if stdenvNoCC.buildPlatform.isOpenBSD then
+      ''
+        runHook preCheck
+        ${stdenvNoCC.shellDryRun} "$target"
+        runHook postCheck
+      ''
+    else
+      null;
   text = ''
     exec ${python3.interpreter} ${src}/tools/errata/update.py "$@"
   '';
