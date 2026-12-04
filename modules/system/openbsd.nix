@@ -62,6 +62,7 @@ in
 {
   imports = [
     ../programs/ksh.nix
+    ../security/ca.nix
     ./nix-build-users.nix
     ./service-updates.nix
     ./tempfiles.nix

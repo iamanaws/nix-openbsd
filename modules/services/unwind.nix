@@ -35,7 +35,6 @@ in
       reload = lib.mkDefault true;
     };
     environment.etc."unwind.conf".text = cfg.config;
-    environment.etc."ssl/cert.pem".source = "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt";
     environment.systemPackages = [ cfg.package ];
 
     users.users._unwind = {

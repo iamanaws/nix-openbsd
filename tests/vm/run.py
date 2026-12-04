@@ -107,6 +107,10 @@ def main():
    exit 1
  fi
  mount | grep ' /boot/efi '
+ mount | grep 'on /run type tmpfs'
+ cmp /etc/ssl/cert.pem /etc/ssl/certs/ca-bundle.crt
+ test "$(TZ=America/New_York date --date='2024-01-01 00:00 UTC' +%z)" = -0500
+ test "$(TZ=America/New_York date --date='2024-07-01 00:00 UTC' +%z)" = -0400
  disklabel sd0
  # Service accounts must be locked, never silently given an empty password.
  awk -F: '$1 == "daemon" {{ if ($2 != "*") exit 1; found=1 }} END {{ if (!found) exit 1 }}' /etc/master.passwd

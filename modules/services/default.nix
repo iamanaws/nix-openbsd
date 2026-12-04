@@ -3,6 +3,7 @@
     ../system/service-updates.nix
     ../system/tempfiles.nix
     ../security/acme-client.nix
+    ../security/ca.nix
     ./bgpd.nix
     ./cron.nix
     ./dhcpd.nix
