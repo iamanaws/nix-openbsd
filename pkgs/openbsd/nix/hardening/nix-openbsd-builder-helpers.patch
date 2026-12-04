@@ -1,0 +1,26 @@
+Restrict the PTY supervisor with unveil and the external builder launcher
+with pledge before exec. Both helpers also serve unsandboxed builds.
+
+--- a/unix/build/unix-derivation-builder.cc
++++ b/unix/build/unix-derivation-builder.cc
+@@ -929,6 +929,8 @@
+             throw SysError("forking OpenBSD builder");
+         if (child != 0) {
+             closefrom(STDERR_FILENO + 1);
++            if (unveil("/", "") == -1 || unveil(nullptr, nullptr) == -1)
++                throw SysError("restricting OpenBSD builder supervisor");
+             int status;
+             while (waitpid(child, &status, 0) == -1)
+                 if (errno != EINTR)
+@@ -975,6 +977,11 @@
+ 
+         /* It's not a builtin builder, so execute the program. */
+ 
++#ifdef __OpenBSD__
++        if (pledge("stdio exec", nullptr) == -1)
++            throw SysError("restricting OpenBSD builder launcher");
++#endif
++
+         Strings args;
+         args.push_back(std::string(baseNameOf(drv.builder)));
+ 

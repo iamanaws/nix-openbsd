@@ -32,7 +32,10 @@ if /etc/rc.d/nix_daemon check; then
 fi
 export NIX_DAEMON_SOCKET_PATH="$work/socket"
 export NIX_REMOTE=daemon
-NIX_REMOTE=local "$native_nix/bin/nix-daemon" --option cores "$NATIVE_BUILD_CORES" \
+# Bash ignores INT and QUIT for background commands. Start the daemon with
+# their normal dispositions so its builders can handle those signals.
+NIX_REMOTE=local env --default-signal=INT --default-signal=QUIT \
+    "$native_nix/bin/nix-daemon" --option cores "$NATIVE_BUILD_CORES" \
     > "$work/daemon.log" 2>&1 &
 daemon_pid=$!
 for ((attempt = 0; attempt < 30; attempt++)); do

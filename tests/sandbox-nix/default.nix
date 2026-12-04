@@ -8,6 +8,7 @@ let
   nativeTests = import ../native {
     nixbsd = flake.inputs.nixbsd;
     scriptPkgs = pkgs;
+    nativeProject = flake.outPath;
     cores = 2;
     memorySize = 4096;
   };
@@ -19,7 +20,7 @@ assert flake.nixosConfigurations.openbsd-native.config.nix.settings.sandbox-fall
   all = pkgs.linkFarm "openbsd-sandbox-nix-inputs" (
     pkgs.lib.mapAttrsToList (name: path: { inherit name path; }) {
       inherit (pkgs) python3 coreutils;
-      inherit (pkgs.openbsd) ifconfig;
+      inherit (pkgs.openbsd) ifconfig pfctl;
       source = flake.outPath;
       native-tests = nativeTests.guestTest;
       pty-script = flake.inputs.nixbsd + "/scripts/smoke-test-nix-openbsd-pty.sh";

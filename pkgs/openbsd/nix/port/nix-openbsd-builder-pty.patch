@@ -2,12 +2,10 @@ Preserve terminal output on OpenBSD while avoiding premature PTY EOF.
 Open the slave before forking, then keep a supervisor in the builder's
 process group to wait for the builder and drain output before closing the
 slave. Preserve exit codes and terminating signals. Drain setup errors too.
-Restrict the external-builder launcher until exec; its supervisor drains errors.
-Rebased onto Nix 2.35's separate builder header.
 
---- a/unix/build/derivation-builder.cc
-+++ b/unix/build/derivation-builder.cc
-@@ -28,6 +28,9 @@
+--- a/unix/build/unix-derivation-builder.cc
++++ b/unix/build/unix-derivation-builder.cc
+@@ -23,6 +23,9 @@
  #include <sys/mman.h>
  #include <sys/resource.h>
  #include <sys/socket.h>
@@ -17,7 +15,7 @@ Rebased onto Nix 2.35's separate builder header.
  #ifdef __linux__
  #  include <sys/prctl.h>
  #  include "nix/util/linux-namespaces.hh"
-@@ -503,12 +506,21 @@
+@@ -391,12 +394,21 @@
      if (unlockpt(builderOut.get()))
          throw SysError("unlocking pseudoterminal");
  
@@ -39,9 +37,9 @@ Rebased onto Nix 2.35's separate builder header.
  
      processSandboxSetupMessages();
  
-@@ -598,11 +610,15 @@
+@@ -486,11 +498,15 @@
  
- void DerivationBuilderImpl::openSlave()
+ void UnixDerivationBuilderImpl::openSlave()
  {
 +#ifdef __OpenBSD__
 +    AutoCloseFD builderOut = std::move(builderOutSlave);
@@ -55,20 +53,21 @@ Rebased onto Nix 2.35's separate builder header.
  
      // Put the pt into raw mode to prevent \n -> \r\n translation.
      struct termios term;
-@@ -936,6 +952,9 @@
+@@ -846,6 +862,9 @@
         calls! */
-
+ 
      bool sendException = true;
 +#ifdef __OpenBSD__
 +    bool supervised = false;
 +#endif
-
+ 
      try { /* child */
-
-@@ -991,6 +1010,40 @@
+ 
+@@ -900,6 +919,38 @@
+         writeFull(STDERR_FILENO, std::string("\2\n"));
  
          sendException = false;
- 
++
 +#ifdef __OpenBSD__
 +        /* OpenBSD may discard unread PTY output on exit. Keep the slave open
 +           until output drains; the supervisor shares the builder's UID and
@@ -78,8 +77,6 @@ Rebased onto Nix 2.35's separate builder header.
 +            throw SysError("forking OpenBSD builder");
 +        if (child != 0) {
 +            closefrom(STDERR_FILENO + 1);
-+            if (unveil("/", "") == -1 || unveil(nullptr, nullptr) == -1)
-+                throw SysError("restricting OpenBSD builder supervisor");
 +            int status;
 +            while (waitpid(child, &status, 0) == -1)
 +                if (errno != EINTR)
@@ -102,23 +99,10 @@ Rebased onto Nix 2.35's separate builder header.
 +        supervised = true;
 +#endif
 +
-+
+ 
          /* If this is a builtin builder, call it now. This should not return. */
          if (drv.isBuiltin()) {
-             try {
-@@ -1014,6 +1067,11 @@
-
-         /* It's not a builtin builder, so execute the program. */
-
-+#ifdef __OpenBSD__
-+        if (pledge("stdio exec", nullptr) == -1)
-+            throw SysError("restricting OpenBSD builder launcher");
-+#endif
-+
-         Strings args;
-         args.push_back(std::string(baseNameOf(drv.builder)));
-
-@@ -1030,6 +1088,11 @@
+@@ -940,6 +991,11 @@
  
      } catch (...) {
          handleChildException(sendException);
@@ -130,16 +114,15 @@ Rebased onto Nix 2.35's separate builder header.
          _exit(1);
      }
  }
---- a/unix/build/derivation-builder-impl.hh
-+++ b/unix/build/derivation-builder-impl.hh
-@@ -31,6 +31,10 @@
-      * The process ID of the builder.
+--- a/unix/build/unix-derivation-builder-impl.hh
++++ b/unix/build/unix-derivation-builder-impl.hh
+@@ -68,6 +68,9 @@
+      * The file descriptor of the temporary directory.
       */
-     Pid pid;
-+
+     AutoCloseFD tmpDirFd;
 +#ifdef __OpenBSD__
 +    AutoCloseFD builderOutSlave;
 +#endif
  
-     LocalStore & store;
- 
+     typedef StringMap Environment;
+     Environment env;

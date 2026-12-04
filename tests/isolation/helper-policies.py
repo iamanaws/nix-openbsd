@@ -2,17 +2,19 @@
 import argparse
 import os
 from pathlib import Path
+import platform
 import re
 import shlex
 import subprocess
-import sys
 import tempfile
 
 
 def added_file(patch, name):
     section = re.search(r'\+\+\+ b/' + re.escape(name) + r'\n@@[^\n]*\n'
-                        r'(.*?)(?=\n--- |\Z)', patch, re.S).group(1)
-    return '\n'.join(line[1:] for line in section.splitlines() if line.startswith('+')) + '\n'
+                        r'(.*?)(?=\n--- |\Z)', patch, re.S)
+    if section is None:
+        raise ValueError(f'sandbox patch is missing {name}')
+    return '\n'.join(line[1:] for line in section.group(1).splitlines() if line.startswith('+')) + '\n'
 
 
 def main():
@@ -22,12 +24,13 @@ def main():
                         help='patched Nix unix/file-descriptor.cc')
     parser.add_argument('--template', type=Path, default=Path(__file__).with_suffix('.cc'))
     root = Path(__file__).resolve().parents[2] / 'pkgs/openbsd'
-    parser.add_argument('--sandbox-patch', type=Path, default=root / 'nix-openbsd-sandbox.patch')
-    parser.add_argument('--pty-patch', type=Path, default=root / 'nix-openbsd-builder-pty.patch')
+    parser.add_argument('--sandbox-patch', type=Path, default=root / 'nix/sandbox/nix-openbsd-sandbox.patch')
+    parser.add_argument('--builder-source', type=Path, required=True,
+                        help='Unix builder source with PTY and helper patches applied')
     parser.add_argument('--user', default='nixbld1')
     parser.add_argument('--shell', default='/bin/sh')
     args = parser.parse_args()
-    if sys.platform != 'openbsd' or os.geteuid() != 0:
+    if platform.system() != 'OpenBSD' or os.geteuid() != 0:
         parser.error('run as root inside a disposable OpenBSD VM')
 
     sandbox = args.sandbox_patch.read_text()
@@ -47,25 +50,23 @@ def main():
     cleanup = builder[builder.index('{', start) + 1:builder.index('\n}', start)]
     transaction = cleanup.replace('stopBuildUser(buildUser->getUID(), buildUser->getGID());',
                                   '([&] {\n' + transaction + '\n})();')
-    patch = args.pty_patch.read_text()
-    pty = '\n'.join(line[1:] for line in patch.splitlines()
-                    if line.startswith('+') and not line.startswith('+++'))
+    pty = args.builder_source.read_text()
+    pty = pty[pty.index('void UnixDerivationBuilderImpl::runChild('):]
     start = pty.index('pid_t child = fork();')
     supervisor = pty[start:pty.index('\n#endif', start)]
     supervisor = supervisor.replace('int status;', 'challenge();\nint status;')
     supervisor = supervisor.replace('fork()', 'workerFork()')
-    state = re.search(r'^\+    bool supervised = false;$', patch, re.M)
-    state = state.group()[1:] if state else ''
+    state = re.search(r'^    bool supervised = false;$', pty, re.M)
     policy = re.search(r'    if \(pledge\("stdio exec", nullptr\) == -1\)\n'
                        r'\s+throw SysError\("restricting OpenBSD builder launcher"\);', pty)
-    policy = policy.group().replace('pledge(', 'policyPledge(') if policy else ''
-    start = patch.index('     } catch (...) {')
-    catch = '\n'.join(line[1:] for line in patch[start:].splitlines()
-                      if line.startswith((' ', '+')) and not line.startswith('+++'))
-    catch = catch[:catch.index('\n}')]
+    if state is None or policy is None:
+        parser.error('builder source is missing the OpenBSD launcher or supervisor')
+    policy = policy.group().replace('pledge(', 'policyPledge(')
+    start = pty.index('    } catch (...) {\n        handleChildException(sendException);')
+    catch = pty[start:pty.index('\n}', start)]
     descriptors = args.descriptor_source.read_text()
     start = descriptors.index('void unix::closeExtraFDs()')
-    descriptors = descriptors[start:descriptors.index('\nvoid unix::closeOnExec(', start)]
+    descriptors = descriptors[start:descriptors.index('\nvoid closeOnExec(', start)]
     descriptors = descriptors.replace('closefrom(', 'descriptorClosefrom(')
 
     with tempfile.TemporaryDirectory(prefix='sandbox-helpers-') as temporary:
@@ -89,7 +90,7 @@ using SysError = std::runtime_error;
         source = source.replace('// IPC_CALLER', caller)
         source = source.replace('// IPC_TRANSACTION', transaction)
         source = source.replace('// CHILD_CATCH', catch)
-        source = source.replace('// SUPERVISION_STATE', state)
+        source = source.replace('// SUPERVISION_STATE', state.group())
         source = source.replace('// LAUNCHER_POLICY', policy)
         source = source.replace('// CLOSE_EXTRA_FDS', descriptors)
         source = source.replace('if (unveil("/", "")', 'if (policyUnveil("/", "")')

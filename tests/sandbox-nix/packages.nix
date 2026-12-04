@@ -8,7 +8,7 @@
 }:
 let
   native = pkgs.nix.nativePackageSet;
-  baseline = native.nixVersions.nix_2_35.overrideScope (
+  baseline = native.nixVersions.nix_2_36.overrideScope (
     import ../../pkgs/openbsd/nix-runtime-overrides.nix {
       nixbsdSource = flake.inputs.nixbsd;
     }

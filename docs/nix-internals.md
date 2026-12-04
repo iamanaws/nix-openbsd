@@ -1,44 +1,34 @@
 # Nix implementation notes
 
-The native VM and reference demo use [native Nix 2.35.2](../pkgs/openbsd/native-nix.nix).
+The native VM and reference demo use [native Nix](../pkgs/openbsd/native-nix.nix).
 Standalone NixBSD and the minimal bootstrap VM use cross-built Nix.
 
-## Runtime fixes
+## OpenBSD port
 
-The [runtime overrides](../pkgs/openbsd/nix-runtime-overrides.nix) and NixBSD
-overlay provide:
+The [port patches](../pkgs/openbsd/nix/port) handle PTY output, descriptor
+cleanup and OpenBSD memory limits. NixBSD supplies the build-user and fork
+fixes. With `sandbox = false`, the daemon can still run builds as dedicated
+`nixbld` users.
 
-- Libarchive links to bzip2, Expat, LZMA and libc for compressed build logs.
-- A PTY slave opened before fork, with a supervisor retaining it until the
-  builder exits and output drains.
-- Non-root `nixbld` execution for root's builds.
-- Nix's [disconnected-client logging fix](https://github.com/NixOS/nix/commit/137096350b68d39b6f66f126b1d79963a03fff4e),
-  backported so a cancelled client's broken pipe cannot abort daemon cleanup.
-- Preservation of libc's thread flag across fork callbacks to avoid daemon
-  deadlocks. The private `__isthreaded` symbol needs review on OpenBSD updates;
-  see the [OpenBSD report](https://www.mail-archive.com/misc@openbsd.org/msg183368.html).
-- Terminal and Boost compatibility fixes, with AWS support disabled.
+The [runtime overrides](../pkgs/openbsd/nix-runtime-overrides.nix) select
+the libc allocator and limit the evaluator stack to 32 MiB. The fork
+workaround depends on libc's private `__isthreaded` symbol and needs review
+on each OpenBSD update. [OpenBSD report](https://www.mail-archive.com/misc@openbsd.org/msg183368.html)
 
-Nix 2.35 uses the libc allocator (`withMimalloc = false`) because native
-mimalloc tests abort. The evaluator requests OpenBSD/amd64's maximum 32 MiB
-stack; its memory resource checks `RLIMIT_DATA`, which covers anonymous
-mappings, because OpenBSD has no `RLIMIT_AS`.
+## Build isolation
 
-The daemon sets `sandbox = false` and `build-users-group = "nixbld"`.
-The opt-in [sandbox backend](build-isolation.md) adds filesystem and routing
-separation through Nix's Unix builder lifecycle. Process/IPC namespaces remain
-shared. Daemon tests cover compiler consumers, fixed-output fetches and cleanup.
-
-System adapters also configure loopback before services, give curl an unversioned
-linker name for Git HTTPS, and root running/booted systems against GC.
+The [helper patches](../pkgs/openbsd/nix/hardening) restrict the PTY
+supervisor, builder launcher and build-user cleanup process in both modes.
+The [experimental sandbox](../pkgs/openbsd/nix/sandbox) adds a chroot and
+a routing domain for ordinary builds when enabled. Processes still share the
+kernel's PID and System V IPC namespaces. [Configuration and limits](build-isolation.md)
 
 ## Cross-built bootstrap
 
-The native package set records the cross-built bootstrap tools as store paths.
-Nix fetches missing paths during evaluation, even for a cached package.
-Passing the producing derivations instead lets Nix evaluate packages offline
-from pinned sources. This changes native store paths, including LLVM's, so
-the change belongs with a toolchain rebuild.
+The [native package set](../pkgs/openbsd/package-set.nix) reuses published
+seed outputs by store path. When a seed changes, its cross-build derivation
+tells Nix how to rebuild it on Linux. The [native stdenv check](../tests/native/package.nix)
+rejects references to seed outputs in the final toolchain closure.
 
 These historical NixBSD checks run from a workspace containing both repositories:
 

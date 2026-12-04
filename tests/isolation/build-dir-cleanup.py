@@ -2,10 +2,10 @@
 import argparse
 import os
 from pathlib import Path
+import platform
 import re
 import shlex
 import subprocess
-import sys
 import tempfile
 
 
@@ -15,19 +15,21 @@ def main():
     parser.add_argument('--builder-source', type=Path, required=True)
     parser.add_argument('--template', type=Path, default=Path(__file__).with_suffix('.cc'))
     parser.add_argument('--patch', type=Path, default=Path(__file__).resolve().parents[2] /
-                        'pkgs/openbsd/nix-openbsd-sandbox.patch')
+                        'pkgs/openbsd/nix/sandbox/nix-openbsd-sandbox.patch')
     parser.add_argument('--user', default='nixbld1')
     args = parser.parse_args()
-    if sys.platform != 'openbsd' or os.geteuid() != 0:
+    if platform.system() != 'OpenBSD' or os.geteuid() != 0:
         parser.error('run as root inside a disposable OpenBSD VM')
     section = re.search(r'\+\+\+ b/openbsd/build/openbsd-derivation-builder.cc\n@@[^\n]*\n'
-                        r'(.*?)(?=\n--- |\Z)', args.patch.read_text(), re.S).group(1)
-    code = '\n'.join(line[1:] for line in section.splitlines() if line.startswith('+'))
+                        r'(.*?)(?=\n--- |\Z)', args.patch.read_text(), re.S)
+    if section is None:
+        parser.error('sandbox patch is missing openbsd-derivation-builder.cc')
+    code = '\n'.join(line[1:] for line in section.group(1).splitlines() if line.startswith('+'))
     start = code.index('void ChrootOpenBSDDerivationBuilder::cleanupBuild(bool force)')
     code = code[start:code.index('\n} // namespace nix', start)]
     base = args.builder_source.read_text()
-    start = base.index('void DerivationBuilderImpl::cleanupBuild(bool force)')
-    base = base[start:base.index('\nStorePath DerivationBuilderImpl::makeFallbackPath(', start)]
+    start = base.index('void UnixDerivationBuilderImpl::cleanupBuild(bool force)')
+    base = base[start:base.index('\nStorePath UnixDerivationBuilderImpl::makeFallbackPath(', start)]
     with tempfile.TemporaryDirectory(prefix='build-dir-cleanup-') as temporary:
         work = Path(temporary)
         source, executable = work / 'probe.cc', work / 'probe'

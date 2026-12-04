@@ -24,10 +24,16 @@ let
       outPath = p.path;
     }
   ) seed;
-  pkgs = import packageSetSource { inherit nixpkgs bootstrap; };
+  # The self-build test exercises the package set used by the running release.
+  pkgs =
+    if (env.nativeProject or null) != null then
+      (builtins.getFlake env.nativeProject).legacyPackages.x86_64-openbsd.nix.nativePackageSet
+    else
+      import packageSetSource { inherit nixpkgs bootstrap; };
   inherit (pkgs) stdenv;
   tools = stdenv.openbsdBootstrap;
-  toolsStage = stdenv.__bootPackages;
+  ncurses = stdenv.__bootPackages.ncurses or pkgs.ncurses;
+  python = stdenv.__bootPackages.python3Minimal or pkgs.python3Minimal;
   fetchText = "native fetchurl ${nonce}\n";
   common = {
     strictDeps = true;
@@ -65,15 +71,17 @@ let
       dontConfigure = true;
       nativeBuildInputs = [
         tools.perl
-        toolsStage.python3Minimal
+        python
       ];
       buildPhase = ''
         runHook preBuild
         test "$(command -v make)" = "${tools.gnumake}/bin/make"
-        "${toolsStage.ncurses}/bin/tic" -V
-        "${toolsStage.ncurses}/bin/infocmp" -A "${toolsStage.ncurses}/share/terminfo" xterm > /dev/null
+        "${ncurses}/bin/tic" -V
+        "${ncurses}/bin/infocmp" -A "${ncurses}/share/terminfo" xterm > /dev/null
         printf '#define _XOPEN_SOURCE 700\n#include <sys/types.h>\n#include <sys/stat.h>\n' \
           | "$CC" -std=c23 -Werror -x c -fsyntax-only -
+        test "$(${seed.coreutils.path}/bin/expr 484 + 1)" = 485
+        test "$(expr 484 + 1)" = 485
         for compare in diff cmp; do
           if printf A | (printf B | "$compare" /dev/fd/5 - > /dev/null) 5<&0; then
             echo "$compare treated distinct pipes as the same file" >&2
@@ -90,7 +98,7 @@ let
           die "zlib XS failed" unless Compress::Raw::Zlib::zlib_version();
           print "native Perl and XS modules passed\n";
         '
-        test "$(command -v python3)" = "${toolsStage.python3Minimal}/bin/python3"
+        test "$(command -v python3)" = "${lib.getExe' python "python3"}"
         python3 - <<'PY'
         import hashlib
         import locale

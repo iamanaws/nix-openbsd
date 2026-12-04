@@ -3,14 +3,14 @@ Use the native descriptor-table operation instead of scanning to _SC_OPEN_MAX.
 
 --- a/unix/file-descriptor.cc
 +++ b/unix/file-descriptor.cc
-@@ -108,6 +108,10 @@
-     if (unix_close_range(MAX_KEPT_FD + 1, ~0U, 0) == 0) {
-         return;
-     }
+@@ -170,6 +170,10 @@
+ #if defined(__linux__) || defined(__FreeBSD__)
+     if (unix_close_range(maxKept + 1, ~0U, 0) == 0)
+         return finish();
 +#elif defined(__OpenBSD__)
 +    // Existing descriptors can exceed a lowered RLIMIT_NOFILE.
-+    while (closefrom(MAX_KEPT_FD + 1) == -1 && errno == EINTR) { }
-+    return;
++    while (closefrom(maxKept + 1) == -1 && errno == EINTR) { }
++    return finish();
  #endif
-
- #ifdef __linux__
+ 
+     /* Platform-specific ways of listing open FDs. */

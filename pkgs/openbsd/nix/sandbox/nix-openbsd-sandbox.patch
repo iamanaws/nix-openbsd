@@ -1,4 +1,4 @@
-OpenBSD chroot and routing-domain sandbox for Nix 2.35.
+Experimental OpenBSD chroot and routing-domain sandbox for Nix.
 
 Reuse the Unix build-user lifecycle and shared chroot output handling.
 Require an explicitly reserved routing-domain pool for ordinary builds.
@@ -6,7 +6,7 @@ Fixed-output builds retain networking; unsupported modes fail closed.
 
 --- a/include/nix/store/local-settings.hh
 +++ b/include/nix/store/local-settings.hh
-@@ -381,16 +381,20 @@
+@@ -374,16 +374,20 @@
            not run in private network namespace to ensure they can access the
            network).
  
@@ -15,11 +15,11 @@ Fixed-output builds retain networking; unsupported modes fail closed.
            sandbox requires that Nix is run as root (so you should use the
            "build users" feature to perform the actual builds under different
            users than root).
-+
+ 
 +          On OpenBSD, builds use a chroot and dedicated build users. Ordinary
 +          builds also use a routing domain configured with
 +          [`sandbox-rdomains`](#conf-sandbox-rdomains).
- 
++
            If this option is set to `relaxed`, then fixed-output derivations
            and derivations that have the `__noChroot` attribute set to `true`
            do not run in sandboxes.
@@ -29,7 +29,7 @@ Fixed-output builds retain networking; unsupported modes fail closed.
          )",
          {"build-use-chroot", "build-use-sandbox"}};
  
-@@ -456,17 +460,38 @@
+@@ -449,17 +453,38 @@
          )"};
  #endif
  
@@ -76,7 +76,7 @@ Fixed-output builds retain networking; unsupported modes fail closed.
  
 --- a/meson.build
 +++ b/meson.build
-@@ -372,6 +372,10 @@
+@@ -353,6 +353,10 @@
    subdir('linux')
  endif
  
@@ -102,8 +102,8 @@ Fixed-output builds retain networking; unsupported modes fail closed.
 +struct ChrootOpenBSDDerivationBuilder : ChrootDerivationBuilder
 +{
 +    ChrootOpenBSDDerivationBuilder(
-+        LocalStore & store, std::shared_ptr<DerivationBuilderCallbacks> callbacks, DerivationBuilderParams params)
-+        : DerivationBuilderImpl{store, callbacks, params}
++        std::shared_ptr<BuildingStore> store, std::shared_ptr<DerivationBuilderCallbacks> callbacks, DerivationBuilderParams params)
++        : UnixDerivationBuilderImpl{store, callbacks, params}
 +        , ChrootDerivationBuilder{store, callbacks, params}
 +    {
 +    }
@@ -210,7 +210,7 @@ Fixed-output builds retain networking; unsupported modes fail closed.
 +    if (derivationType.isSandboxed() && localSettings.sandboxRdomains.get().empty())
 +        throw Error("configure sandbox-rdomains for OpenBSD sandboxing");
 +    prepareResourceLimits();
-+    DerivationBuilderImpl::prepareUser();
++    UnixDerivationBuilderImpl::prepareUser();
 +}
 +
 +void ChrootOpenBSDDerivationBuilder::prepareResourceLimits()
@@ -264,7 +264,7 @@ Fixed-output builds retain networking; unsupported modes fail closed.
 +    if (!path.is_absolute() || path != path.lexically_normal() || path == "/"
 +        || isDirOrInDir(path, "/nix") || isDirOrInDir(path, "/dev")
 +        || isDirOrInDir(path, "/etc") || isDirOrInDir(path, "/proc")
-+        || isDirOrInDir(path, store.storeDir) || isDirOrInDir(store.storeDir, path))
++        || isDirOrInDir(path, store->storeDir) || isDirOrInDir(store->storeDir, path))
 +        throw Error("unsafe OpenBSD sandbox-build-dir '%s'", PathFmt(path));
 +    /* OpenBSD has no bind mounts. Keep outputs on the store filesystem. */
 +    recoverChroot();
@@ -300,10 +300,9 @@ Fixed-output builds retain networking; unsupported modes fail closed.
 +    if (!root)
 +        throw SysError("opening filesystem root for sandbox inputs");
 +    auto parent = source.parent_path() == "/" ? std::move(root)
-+        : openFileEnsureBeneathNoSymlinks(
-+            root.get(), CanonPath(source.parent_path().native()), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
-+    if (!parent)
-+        throw SysError("opening sandbox source parent '%s'", PathFmt(source.parent_path()));
++        : valueOr(openFileEnsureBeneathNoSymlinks(
++                      root.get(), CanonPath(source.parent_path().native()), O_RDONLY | O_DIRECTORY | O_CLOEXEC),
++                  NIX_THROW_NATIVE_SYS_ERROR_HANDLER("opening sandbox source parent '%s'", PathFmt(source.parent_path())));
 +    materialise(parent.get(), source.filename(), target, immutable);
 +}
 +
@@ -311,7 +310,8 @@ Fixed-output builds retain networking; unsupported modes fail closed.
 +    int sourceDir, const std::filesystem::path & source, const std::filesystem::path & target, bool immutable)
 +{
 +    checkInterrupt();
-+    auto st = nix::fstatat(sourceDir, source);
++    const auto name = OsFilename::fromPathThrowing(source);
++    auto st = nix::fstatat(sourceDir, name);
 +    auto verify = [&](const struct stat & opened) {
 +        if (opened.st_dev != st.st_dev || opened.st_ino != st.st_ino
 +            || opened.st_mode != st.st_mode || opened.st_uid != st.st_uid || opened.st_gid != st.st_gid)
@@ -346,8 +346,8 @@ Fixed-output builds retain networking; unsupported modes fail closed.
 +        if (existing)
 +            throw Error("conflicting sandbox mapping at '%s'", PathFmt(target));
 +        if (S_ISLNK(st.st_mode)) {
-+            auto link = readLinkAt(sourceDir, CanonPath::fromFilename(source.native()));
-+            verify(nix::fstatat(sourceDir, source));
++            auto link = readLinkAt(sourceDir, name);
++            verify(nix::fstatat(sourceDir, name));
 +            createSymlink(link, target);
 +            setWriteTime(target, st);
 +        } else if (S_ISREG(st.st_mode)) {
@@ -556,7 +556,7 @@ Fixed-output builds retain networking; unsupported modes fail closed.
 +    for (auto & [path, entry] : pathsInChroot) {
 +        if (!path.is_absolute() || path != path.lexically_normal() || path == "/"
 +            || isDirOrInDir(path, tmpDirInSandbox()) || isDirOrInDir(tmpDirInSandbox(), path)
-+            || isDirOrInDir(path, "/dev") || isDirOrInDir(store.storeDir, path))
++            || isDirOrInDir(path, "/dev") || isDirOrInDir(store->storeDir, path))
 +            throw Error("unsafe OpenBSD sandbox mapping '%s'", PathFmt(path));
 +        if (!pathExists(entry.source)) {
 +            if (entry.optional)
@@ -565,7 +565,7 @@ Fixed-output builds retain networking; unsupported modes fail closed.
 +        }
 +        auto target = chrootRootDir / path.relative_path();
 +        makeParents(target);
-+        materialise(entry.source, target, isDirOrInDir(entry.source, store.config->realStoreDir.get()));
++        materialise(entry.source, target, isDirOrInDir(entry.source, store->getRealStoreDir()));
 +    }
 +    for (auto name : {"passwd", "group", "pwd.db", "spwd.db", "master.passwd"})
 +        if (maybeLstat(chrootRootDir / "etc" / name))
@@ -618,7 +618,7 @@ Fixed-output builds retain networking; unsupported modes fail closed.
 +void ChrootOpenBSDDerivationBuilder::startChild()
 +{
 +    processesStopped = false;
-+    DerivationBuilderImpl::startChild();
++    UnixDerivationBuilderImpl::startChild();
 +}
 +
 +void ChrootOpenBSDDerivationBuilder::enterChroot()
@@ -634,13 +634,13 @@ Fixed-output builds retain networking; unsupported modes fail closed.
 +    for (auto & limit : resourceLimits)
 +        if (setrlimit(limit.resource, &limit.value) == -1)
 +            throw SysError("setting build resource limit '%s'", limit.name);
-+    DerivationBuilderImpl::setUser();
++    UnixDerivationBuilderImpl::setUser();
 +}
 +
 +static void clearBuildFileFlags(int parent, const std::filesystem::path & name, uid_t uid)
 +{
 +    checkInterrupt();
-+    auto st = nix::fstatat(parent, name);
++    auto st = name == "." ? nix::fstat(parent) : nix::fstatat(parent, OsFilename::fromPathThrowing(name));
 +    /* Leave input inodes alone: they may be hard-linked to the host store. */
 +    if (st.st_uid == uid && (st.st_flags & UF_SETTABLE))
 +        if (chflagsat(parent, name.c_str(), st.st_flags & ~UF_SETTABLE, AT_SYMLINK_NOFOLLOW) == -1)
@@ -733,7 +733,7 @@ Fixed-output builds retain networking; unsupported modes fail closed.
 +
 +void ChrootOpenBSDDerivationBuilder::recoverChroot()
 +{
-+    auto parentPath = store.toRealPath(drvPath) + ".chroot";
++    auto parentPath = store->toRealPath(drvPath) + ".chroot";
 +    AutoCloseFD parent = open(parentPath.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW);
 +    if (!parent) {
 +        if (errno == ENOENT)
@@ -808,7 +808,7 @@ Fixed-output builds retain networking; unsupported modes fail closed.
 +        }
 +        if (keep) {
 +            auto kept = topTmpDir / "build";
-+            moveFile(tmpDir, kept);
++            movePath(tmpDir, kept);
 +            tmpDir = kept;
 +        } else {
 +            warn("not keeping build directory '%s': it was removed or replaced", PathFmt(tmpDir));
@@ -816,7 +816,7 @@ Fixed-output builds retain networking; unsupported modes fail closed.
 +        }
 +    }
 +    if (chrootRootDir.empty())
-+        DerivationBuilderImpl::cleanupBuild(force);
++        UnixDerivationBuilderImpl::cleanupBuild(force);
 +    else
 +        ChrootDerivationBuilder::cleanupBuild(force);
 +}
@@ -982,7 +982,7 @@ Fixed-output builds retain networking; unsupported modes fail closed.
      pathsInChroot = getPathsInSandbox();
 --- a/unix/build/chroot-derivation-builder.hh
 +++ b/unix/build/chroot-derivation-builder.hh
-@@ -39,6 +39,8 @@
+@@ -41,6 +41,8 @@
  
      virtual gid_t sandboxGid();
  
@@ -991,9 +991,9 @@ Fixed-output builds retain networking; unsupported modes fail closed.
      void prepareSandbox() override;
  
      Strings getPreBuildHookArgs() override;
---- a/unix/build/derivation-builder.cc
-+++ b/unix/build/derivation-builder.cc
-@@ -62,6 +62,10 @@
+--- a/unix/build/unix-derivation-builder.cc
++++ b/unix/build/unix-derivation-builder.cc
+@@ -57,6 +57,10 @@
  
  #ifdef __FreeBSD__
  #  include "chroot-freebsd-derivation-builder.hh"
@@ -1004,7 +1004,7 @@ Fixed-output builds retain networking; unsupported modes fail closed.
  #endif
  
  #ifdef __APPLE__
-@@ -1874,6 +1878,11 @@
+@@ -1191,6 +1195,11 @@
          return DerivationBuilderUnique(new ChrootFreeBSDDerivationBuilder(store, miscMethods, std::move(params)));
  
      return DerivationBuilderUnique(new FreeBSDDerivationBuilder(store, miscMethods, std::move(params)));
@@ -1012,7 +1012,7 @@ Fixed-output builds retain networking; unsupported modes fail closed.
 +    if (useSandbox)
 +        return DerivationBuilderUnique(new ChrootOpenBSDDerivationBuilder(store, miscMethods, std::move(params)));
 +
-+    return DerivationBuilderUnique(new DerivationBuilderImpl(store, miscMethods, std::move(params)));
++    return DerivationBuilderUnique(new UnixDerivationBuilderImpl(store, miscMethods, std::move(params)));
  #else
      if (useSandbox)
          throw Error("sandboxing builds is not supported on this platform");
@@ -1031,18 +1031,18 @@ Fixed-output builds retain networking; unsupported modes fail closed.
 +++ b/unix/include/nix/store/user-lock.hh
 @@ -9,6 +9,11 @@
  namespace nix {
-
+ 
  struct LocalSettings;
 +
 +enum class BuildUserGroup {
 +    Shared,
 +    Primary,
 +};
-
+ 
  struct UserLock
  {
 @@ -37,10 +42,12 @@
-
+ 
  /**
   * Acquire a user lock for a UID range of size `nrIds`. Note that this
 - * may return nullptr if no user is available.
@@ -1053,38 +1053,38 @@ Fixed-output builds retain networking; unsupported modes fail closed.
 -    const std::filesystem::path & stateDir, const LocalSettings & localSettings, uid_t nrIds, bool useUserNamespace);
 +    const std::filesystem::path & stateDir, const LocalSettings & localSettings, uid_t nrIds, bool useUserNamespace,
 +    BuildUserGroup group = BuildUserGroup::Shared);
-
+ 
  bool useBuildUsers(const LocalSettings &);
-
+ 
 --- a/unix/user-lock.cc
 +++ b/unix/user-lock.cc
-@@ -69,7 +69,7 @@
+@@ -73,7 +73,7 @@
      }
-
+ 
      static std::unique_ptr<UserLock>
 -    acquire(const std::filesystem::path & userPoolDir, const std::string & buildUsersGroup)
 +    acquire(const std::filesystem::path & userPoolDir, const std::string & buildUsersGroup, BuildUserGroup group)
      {
          assert(buildUsersGroup != "");
-
-@@ -79,6 +79,7 @@
+ 
+@@ -83,6 +83,7 @@
              throw Error("the group '%s' specified in 'build-users-group' does not exist", buildUsersGroup);
-
+ 
          /* Copy the result of getgrnam. */
 +        gid_t sharedGid = gr->gr_gid;
          Strings users;
          for (char ** p = gr->gr_mem; *p; ++p) {
              debug("found build user '%s'", *p);
-@@ -108,7 +109,7 @@
-
+@@ -112,7 +113,7 @@
+ 
                  lock->fdUserLock = std::move(fd);
                  lock->uid = pw->pw_uid;
 -                lock->gid = gr->gr_gid;
 +                lock->gid = group == BuildUserGroup::Primary ? pw->pw_gid : sharedGid;
-
+ 
                  /* Sanity check... */
                  if (lock->uid == getuid() || lock->uid == geteuid())
-@@ -124,6 +125,19 @@
+@@ -128,6 +129,19 @@
                          lock->supplementaryGIDs.push_back(gid);
                  }
  #endif
@@ -1101,12 +1101,12 @@ Fixed-output builds retain networking; unsupported modes fail closed.
 +                            throw Error("build users '%s' and '%s' share primary group %u", i, other, lock->gid);
 +                    }
 +                }
-
+ 
                  return lock;
              }
-@@ -221,16 +235,19 @@
+@@ -225,16 +239,19 @@
  } // namespace
-
+ 
  std::unique_ptr<UserLock> acquireUserLock(
 -    const std::filesystem::path & stateDir, const LocalSettings & localSettings, uid_t nrIds, bool useUserNamespace)
 +    const std::filesystem::path & stateDir, const LocalSettings & localSettings, uid_t nrIds, bool useUserNamespace,
@@ -1125,3 +1125,4 @@ Fixed-output builds retain networking; unsupported modes fail closed.
 +        return SimpleUserLock::acquire(userPoolDir, localSettings.buildUsersGroup, group);
      }
  }
+ 

@@ -3,6 +3,7 @@
   cores ? 8,
   memorySize ? 16384,
   scriptPkgs ? null,
+  nativeProject ? null,
 }:
 let
   host = nixbsd.inputs.nixpkgs.legacyPackages.x86_64-linux;
@@ -14,7 +15,8 @@ let
     modules = [
       ../../modules/system/openbsd.nix
       (import ../../modules/system/nixpkgs.nix {
-        inherit nixbsd seedMetadata;
+        inherit nixbsd;
+        publishedBootstrap = seedMetadata;
         referenceUsers = true;
         project = projectSource;
       })
@@ -101,6 +103,7 @@ let
   };
   environment = environmentPkgs.writeText "openbsd-native-environment.json" (
     builtins.toJSON {
+      inherit nativeProject;
       nixpkgs = nixbsd.inputs.nixpkgs.outPath;
       # Import sources with the recipes so guest builds can run without internet access.
       sources =

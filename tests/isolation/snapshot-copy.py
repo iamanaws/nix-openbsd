@@ -13,7 +13,7 @@ def main():
     parser.add_argument('--cxx', required=True)
     parser.add_argument('--template', type=Path, default=Path(__file__).with_suffix('.cc'))
     parser.add_argument('--patch', type=Path, default=Path(__file__).resolve().parents[2] /
-                        'pkgs/openbsd/nix-openbsd-sandbox.patch')
+                        'pkgs/openbsd/nix/sandbox/nix-openbsd-sandbox.patch')
     args = parser.parse_args()
     text = args.patch.read_text()
     section = re.search(r'\+\+\+ b/openbsd/build/openbsd-derivation-builder.cc\n@@[^\n]*\n'

@@ -82,6 +82,9 @@ struct SysError : std::runtime_error {
 };
 static const fs::path &PathFmt(const fs::path &path) { return path; }
 static void checkInterrupt() {}
+struct OsFilename {
+    static fs::path fromPathThrowing(const fs::path &path) { return path; }
+};
 static struct stat fstatat(int fd, const fs::path &path)
 {
     struct stat st;
@@ -118,9 +121,10 @@ struct ChrootOpenBSDDerivationBuilder {
     fs::path chrootRootDir;
     BuildUser *buildUser;
     fs::path drvPath;
-    struct {
+    struct Store {
         std::string toRealPath(const fs::path &path) { return path; }
-    } store;
+    } localStore;
+    Store *store = &localStore;
     struct {
         struct {
             const std::string &get() { static const std::string group = "nixbld"; return group; }

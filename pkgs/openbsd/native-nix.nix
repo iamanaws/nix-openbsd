@@ -96,7 +96,7 @@ let
   };
 in
 # Use the same runtime fixes as the Nix daemon in the test VM.
-(native.nixVersions.nix_2_35.overrideScope (
+(native.nixVersions.nix_2_36.overrideScope (
   import ./nix-runtime-overrides.nix {
     inherit nixbsdSource;
   }

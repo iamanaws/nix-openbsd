@@ -1,6 +1,6 @@
 # Native build isolation
 
-Native Nix 2.35.2 includes an opt-in OpenBSD sandbox backend. The reference
+Native Nix includes an experimental, opt-in OpenBSD sandbox. The reference
 configuration uses `sandbox = false` and dedicated `nixbld` users. Enabling
 the sandbox hides unrelated files and separates ordinary builds' IP networking.
 
@@ -75,9 +75,9 @@ these limits.
 
 ## Filesystem and lifecycle
 
-The backend follows Nix 2.35's [Linux](https://github.com/NixOS/nix/tree/2.35.2/src/libstore/linux/build),
-[Darwin](https://github.com/NixOS/nix/tree/2.35.2/src/libstore/darwin/build) and
-[FreeBSD](https://github.com/NixOS/nix/tree/2.35.2/src/libstore/freebsd/build)
+The backend follows Nix's [Linux](https://github.com/NixOS/nix/tree/2.36.0/src/libstore/linux/build),
+[Darwin](https://github.com/NixOS/nix/tree/2.36.0/src/libstore/darwin/build) and
+[FreeBSD](https://github.com/NixOS/nix/tree/2.36.0/src/libstore/freebsd/build)
 structure, reusing Unix build-user locks, credential switching, output
 registration and chroot cleanup.
 

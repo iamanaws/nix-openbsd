@@ -23,23 +23,22 @@ _: prev: {
           else if (setSubstituters(settings.getWorkerSettings().substituters))'
     '';
     patches = (old.patches or [ ]) ++ [
-      ./nix-daemon-disconnect.patch
-      ./nix-openbsd-builder-pty.patch
+      ./nix/port/nix-openbsd-builder-pty.patch
       (nixPatch "nix-openbsd-build-users.patch")
-      ./nix-openbsd-sandbox.patch
+      ./nix/hardening/nix-openbsd-builder-helpers.patch
+      ./nix/sandbox/nix-openbsd-sandbox.patch
     ];
   });
   nix-main = prev.nix-main.overrideAttrs (old: {
-    patches = (old.patches or [ ]) ++ [
-      (nixPatch "nix-openbsd-atfork.patch")
-    ];
+    patches = (old.patches or [ ]) ++ [ (nixPatch "nix-openbsd-atfork.patch") ];
   });
   nix-util = prev.nix-util.overrideAttrs (old: {
     patches = (old.patches or [ ]) ++ [
-      ./nix-openbsd-ptsname.patch
-      ./nix-openbsd-memory-limit.patch
-      ./nix-openbsd-closefrom.patch
-      ./nix-openbsd-kill-user.patch
+      ./nix/port/nix-openbsd-ptsname.patch
+      ./nix/port/nix-openbsd-self-exe.patch
+      ./nix/port/nix-openbsd-memory-limit.patch
+      ./nix/port/nix-openbsd-closefrom.patch
+      ./nix/hardening/nix-openbsd-kill-user.patch
     ];
   });
   nix-expr = prev.nix-expr.overrideAttrs (old: {
@@ -50,7 +49,7 @@ _: prev: {
           'nix::ensureStackSizeAtLeast(32 * 1024 * 1024);'
     '';
   });
-  # Nix 2.35 enables mimalloc; its native stress tests abort on OpenBSD.
+  # Nix enables mimalloc; its native stress tests abort on OpenBSD.
   # Keep the system allocator through Nix's supported build option.
   nix-cli = (prev.nix-cli.override { withMimalloc = false; }).overrideAttrs (old: {
     env = (old.env or { }) // {

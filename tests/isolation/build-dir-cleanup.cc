@@ -60,19 +60,20 @@ static void chmod(const fs::path &path, mode_t value)
     require(::chmod(path.c_str(), value) == 0, "chmod cleanup path");
 }
 static void deletePath(const fs::path &path) { fs::remove_all(path); }
-static void moveFile(const fs::path &source, const fs::path &target) { fs::rename(source, target); }
+static void movePath(const fs::path &source, const fs::path &target) { fs::rename(source, target); }
 static const fs::path &PathFmt(const fs::path &path) { return path; }
 static void printError(const char *, const fs::path &) {}
 static unsigned warnings = 0;
 void warn(const char *, const fs::path &) { ++warnings; }
 
-struct DerivationBuilderImpl {
+struct UnixDerivationBuilderImpl {
     struct { bool keepFailed = true; } settings;
     struct {
         bool builtin = false;
         bool isBuiltin() const { return builtin; }
     } drv;
-    struct { fs::path toRealPath(const fs::path &path) { return path; } } store;
+    struct Store { fs::path toRealPath(const fs::path &path) { return path; } } localStore;
+    Store *store = &localStore;
     fs::path tmpDir, topTmpDir, chrootRootDir;
     AutoCloseFD tmpDirFd;
     std::map<std::string, fs::path> redirectedOutputs;
@@ -80,10 +81,10 @@ struct DerivationBuilderImpl {
 };
 // BASE_CLEANUP
 
-struct ChrootDerivationBuilder : DerivationBuilderImpl {
+struct ChrootDerivationBuilder : UnixDerivationBuilderImpl {
     void cleanupBuild(bool force)
     {
-        DerivationBuilderImpl::cleanupBuild(force);
+        UnixDerivationBuilderImpl::cleanupBuild(force);
         fs::remove_all(chrootRootDir.parent_path());
     }
 };

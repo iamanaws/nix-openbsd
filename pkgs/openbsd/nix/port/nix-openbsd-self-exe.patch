@@ -1,0 +1,45 @@
+Use getexecpath(3) to locate the running executable on OpenBSD.
+The daemon re-executes itself to handle client connections.
+
+--- a/current-process.cc
++++ b/current-process.cc
+@@ -6,7 +6,13 @@
+ #include "nix/util/file-system.hh"
+ #include "nix/util/signals.hh"
+ #include "nix/util/environment-variables.hh"
++#include "util-config-private.hh"
+ #include <math.h>
++
++#if HAVE_GETEXECPATH
++#  include <limits.h>
++#  include <unistd.h>
++#endif
+ 
+ #ifndef _WIN32
+ #  include "unix/current-process-private.hh"
+@@ -99,6 +105,11 @@
+             return buf;
+         else
+             return std::nullopt;
++#elif HAVE_GETEXECPATH
++        char path[PATH_MAX];
++        if (getexecpath(path, sizeof(path)) == -1)
++            return std::nullopt;
++        return path;
+ #elif defined(__FreeBSD__)
+         int sysctlName[] = {
+             CTL_KERN,
+--- a/meson.build
++++ b/meson.build
+@@ -27,6 +27,11 @@
+ # HAVE_POSIX_FALLOCATE 1`. The `#define` is unconditional, 0 for not
+ # found and 1 for found. One therefore uses it with `#if` not `#ifdef`.
+ check_funcs = [
++  [
++    'getexecpath',
++    'Locate the running executable on OpenBSD.',
++    '#include <unistd.h>',
++  ],
+   [
+     'posix_fallocate',
+     'Optionally used to preallocate files to be large enough before writing to them.',

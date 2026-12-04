@@ -2,9 +2,9 @@
 import argparse
 import os
 from pathlib import Path
+import platform
 import shlex
 import subprocess
-import sys
 import tempfile
 
 
@@ -15,7 +15,7 @@ def main():
     parser.add_argument('--template', type=Path, default=Path(__file__).with_suffix('.cc'))
     parser.add_argument('--user', default='nixbld1')
     args = parser.parse_args()
-    if sys.platform != 'openbsd' or os.geteuid() != 0:
+    if platform.system() != 'OpenBSD' or os.geteuid() != 0:
         parser.error('run as root inside a disposable OpenBSD VM')
     code = args.process_source.read_text()
     start = code.index('void killUser(uid_t uid)')

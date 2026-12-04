@@ -40,7 +40,8 @@ def main():
     nix = Path(shutil.which('nix-build')).resolve().with_name('nix-build')
     daemon_binary = nix.parent / 'nix-daemon'
     version = subprocess.check_output([nix.parent / 'nix', '--version'], text=True).strip()
-    assert '2.35.' in version, version
+    expected = subprocess.check_output([fixtures / 'nix/bin/nix', '--version'], text=True).strip()
+    assert version == expected, (version, expected)
     outside = work / 'outside/readable'
     outside.parent.mkdir(mode=0o755)
     outside.write_text('public isolation fixture\n')
@@ -370,7 +371,7 @@ def main():
                         '--template', fixtures / 'tests/helper-policies.cc',
                         '--descriptor-source', fixtures / 'descriptorSource',
                         '--sandbox-patch', fixtures / 'sandboxPatch',
-                        '--pty-patch', fixtures / 'ptyPatch'], check=True,
+                        '--builder-source', fixtures / 'builderSource'], check=True,
                        env=os.environ | {'LDFLAGS': '-L' + library + ' -Wl,-rpath,' + library})
         record('focusedHelperUnveilAndPledgeCompatibility')
         subprocess.run([sys.executable, '-B', fixtures / 'tests/build-dir-cleanup.py',

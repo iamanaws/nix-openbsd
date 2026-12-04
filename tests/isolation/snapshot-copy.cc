@@ -36,8 +36,13 @@ using AutoCloseDir = std::unique_ptr<DIR, decltype([](DIR *dir) { ::closedir(dir
 struct CanonPath {
     fs::path path;
     explicit CanonPath(std::string_view path) : path(path) {}
-    static CanonPath fromFilename(std::string_view name) { return CanonPath(name); }
 };
+struct OsFilename {
+    static fs::path fromPathThrowing(const fs::path &path) { return path; }
+};
+// The adapter reports open errors directly.
+#define NIX_THROW_NATIVE_SYS_ERROR_HANDLER(...) nullptr
+AutoCloseFD valueOr(AutoCloseFD fd, std::nullptr_t) { return fd; }
 AutoCloseFD openFileEnsureBeneathNoSymlinks(int fd, const CanonPath &path, int flags)
 {
     AutoCloseFD current(::dup(fd));
@@ -83,10 +88,10 @@ void createDir(const fs::path &path, mode_t mode) { if (::mkdir(path.c_str(), mo
 void chmod(const fs::path &path, mode_t mode) { if (::chmod(path.c_str(), mode)) throw SysError("chmod"); }
 void setWriteTime(const fs::path &, const struct stat &) {}
 std::string readLink(const fs::path &path) { return fs::read_symlink(path).string(); }
-std::string readLinkAt(int fd, const CanonPath &path)
+std::string readLinkAt(int fd, const fs::path &path)
 {
     char buffer[4096];
-    auto size = ::readlinkat(fd, path.path.c_str(), buffer, sizeof(buffer));
+    auto size = ::readlinkat(fd, path.c_str(), buffer, sizeof(buffer));
     if (size < 0 || size == sizeof(buffer)) throw SysError("readlinkat");
     return std::string(buffer, size);
 }

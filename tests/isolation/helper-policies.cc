@@ -21,6 +21,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <iostream>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include "sysv-ipc.hh"
@@ -47,7 +48,11 @@ int descriptorClosefrom(int first)
 
 #define HAVE_SYSCONF 1
 namespace nix {
-namespace unix { void closeExtraFDs(); }
+using Descriptor = int;
+namespace unix {
+void closeExtraFDs();
+void closeExtraFDs(std::span<const Descriptor> keepExtra);
+}
 // CLOSE_EXTRA_FDS
 }
 
