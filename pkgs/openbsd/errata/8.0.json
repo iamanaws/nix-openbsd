@@ -3,6 +3,9 @@
     "isakmpd": {
       "common/006_isakmpd": "sha256-LmRxviWpsTd6N4SXh9JbaDr2umG8vR9ed1I+lCLFJ98="
     },
+    "libcMinimal": {
+      "common/015_libcasr": "sha256-xgZy/p4jt1RgMJfA+lSH2v+uxp3HtxKHkShlCIsX/WU="
+    },
     "sys": {
       "common/001_ppp": "sha256-uHqU5xdJ1ofmbvB4Jt34H9k5+R1LZede1ATOnyDGNOk=",
       "common/003_aesgmac": "sha256-T6zsssfKJfMVS7UVha5jbnlQwSGrAhj4hV/r6s0x2Cw=",

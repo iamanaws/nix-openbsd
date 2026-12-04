@@ -130,6 +130,28 @@ When adding a release, add its source and installer hashes to
 and copy the base public key from the source tree's `etc/signify` directory
 to `tools/errata/`.
 
+### Libc resolver
+
+The resolver is compiled by `libcMinimal`. Both `libc.so` and `libc.a` in
+the native compiler's libc come from an earlier bootstrap stage. Applying
+the fix only to the final package set leaves that compiler using the old libc.
+
+OpenBSD's advisory calls for relinking eleven stock programs. Eight are
+packaged here: `mt`, `dump`, `ifconfig`, `ipsecctl`, `pfctl`, `ping`, `route`
+and `umount`. All eight amd64 executables link dynamically to the bootstrap
+libc. The system profile also includes the static executables `kdump` and
+`ktrace` (`ltrace` is another name for `ktrace`). Their builds depend on
+the same bootstrap libc. To check their linkage with the cross compiler:
+
+```sh
+nix build .#checks.x86_64-linux.resolver
+```
+
+The check inspects the loader and library paths of the dynamic programs and
+the linker maps of the static programs. The 8.0 registry applies the fix
+to `libcMinimal` in the production bootstrap. Native validation requires a
+compiler rebuilt against that libc.
+
 ## OpenBSD-current
 
 The experimental `openbsd-current` configuration builds its kernel, userland

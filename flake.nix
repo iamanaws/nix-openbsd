@@ -519,6 +519,11 @@
               bootstrap = bootstrapFor stable;
             })
             // {
+              resolver = import ./tests/native/resolver.nix {
+                inherit lib;
+                base = openbsdNative;
+                native = true;
+              };
               go = (import ./tests/go { pkgs = nativeSystemPackages; }).all;
             };
         };
