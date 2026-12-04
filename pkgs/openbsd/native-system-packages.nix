@@ -76,14 +76,21 @@ import base.path {
             }
           );
           nix = nativeNix;
-          gitMinimal = (prev.gitMinimal.override { rustSupport = false; }).overrideAttrs (old: {
-            # OpenBSD's regex implementation passes this upstream known-failure test.
-            postPatch = (old.postPatch or "") + ''
-              substituteInPlace t/t7815-grep-binary.sh \
-                --replace-fail "test_expect_failure !CYGWIN,!MACOS 'git grep .fi a'" \
-                  "test_expect_success !CYGWIN,!MACOS 'git grep .fi a'"
-            '';
-          });
+          gitMinimal =
+            (prev.gitMinimal.override {
+              rustSupport = false;
+              # Use Git's zlib backend, which includes OpenBSD's libz fixes.
+              zlib-ng = final.zlib;
+            }).overrideAttrs
+              (old: {
+                makeFlags = final.lib.remove "ZLIB_NG=1" old.makeFlags;
+                # OpenBSD's regex implementation passes this upstream known-failure test.
+                postPatch = (old.postPatch or "") + ''
+                  substituteInPlace t/t7815-grep-binary.sh \
+                    --replace-fail "test_expect_failure !CYGWIN,!MACOS 'git grep .fi a'" \
+                      "test_expect_success !CYGWIN,!MACOS 'git grep .fi a'"
+                '';
+              });
           libressl = prev.libressl.overrideAttrs (old: {
             # CMake detects OpenBSD's target architecture with arch -s.
             nativeBuildInputs = (old.nativeBuildInputs or [ ]) ++ [ final.buildPackages.openbsd.arch ];
