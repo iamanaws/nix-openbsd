@@ -51,6 +51,12 @@ that has dependencies. Start with the workflows already exercised in the VM.
    pnpm and Yarn, including a native Node addon.
 5. Build a Zig package against libc and a Haskell package with GHC and Cabal.
 
+## Native bootstrap
+
+Move the [seed closure check](../tests/native/package.nix) into the final
+stdenv at the next toolchain rebuild. Nixpkgs enforces this when building
+[its Linux stdenv](https://github.com/NixOS/nixpkgs/blob/478c8314389ef60a6286b825d8ab363ab62f73bd/pkgs/stdenv/linux/default.nix).
+
 ## Existing installations
 
 Extend the tested single-user [Nix bootstrap](installation.md) with native
