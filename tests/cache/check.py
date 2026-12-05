@@ -6,12 +6,31 @@ downloads or signatures; the fresh VM test exercises actual substitution.
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import json
+from pathlib import Path
 import subprocess
+import tempfile
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 
+ROOT = Path(__file__).resolve().parents[2]
 CACHES = ('https://nix-openbsd.cachix.org', 'https://cache.nixos.org')
+
+
+def check_retention(bundle, revision):
+    with tempfile.NamedTemporaryFile() as graph:
+        subprocess.run(['nix', 'derivation', 'show', '--accept-flake-config', '--recursive',
+                        revision + '#packages.x86_64-openbsd.native-system'], stdout=graph, check=True)
+        manifest = json.loads(subprocess.check_output([
+            'nix', 'eval', '--impure', '--accept-flake-config', '--json', '-f', ROOT / 'tools/cache-bundle.nix',
+            '--argstr', 'flakeRef', revision, '--argstr', 'graphFile', graph.name, 'manifest']))
+    for name, expected in manifest['members'].items():
+        if (bundle / name).resolve() != Path(expected):
+            raise ValueError(f'Release bundle is missing {name}: {expected}')
+    retained = subprocess.check_output(['nix-store', '-qR', bundle / 'packages'], text=True).splitlines()
+    missing = set(manifest['packageRoots']).difference(retained)
+    if missing:
+        raise ValueError('Missing package roots:\n' + '\n'.join(sorted(missing)))
 
 
 def locate(path):
@@ -32,57 +51,40 @@ def locate(path):
     return None, []
 
 
-def package_outputs(installable, selection='packages'):
-    packages = json.loads(subprocess.check_output([
-        'nix', 'eval', '--accept-flake-config', '--json',
-        installable, '--apply', '''
-          packages: builtins.mapAttrs (_: package:
-            builtins.listToAttrs (map (output: {
-              name = output;
-              value = package.${output}.outPath;
-            }) package.outputs)
-          ) ''' + selection], text=True))
-    return {f'{name}.{output}': path for name, outputs in packages.items()
-            for output, path in outputs.items()}
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('flake', help='prefer a published, revision-pinned flake reference')
     parser.add_argument('--report', help='write the full JSON availability report')
+    parser.add_argument('--release-bundle', type=Path,
+                        help='check the full inventory against a built release bundle')
     parser.add_argument('--bootstrap', action='store_true',
                         help='also check the seed outputs required during evaluation')
     parser.add_argument('--cross', action='store_true',
                         help='also check all outputs of the cross-built package targets')
+    parser.add_argument('--local', action='store_true', help='check bundle retention before publication')
     args = parser.parse_args()
-    roots = package_outputs(f'{args.flake}#packages.x86_64-openbsd')
-    # The system and personal template also use tools from the OpenBSD package scope.
-    tools = package_outputs(f'{args.flake}#legacyPackages.x86_64-openbsd.openbsd', '''
-        (builtins.intersectAttrs {
-          hexdump = null; kbd = null; ksh = null; nologin = null; vi = null; whereis = null;
-        } packages)
-    ''')
-    roots.update({f'openbsd.{name}': path for name, path in tools.items()})
-    if args.cross:
-        cross = package_outputs(f'{args.flake}#packages.x86_64-linux', '''
-            (builtins.removeAttrs packages [
-              "builder-vm" "default" "minimal-vm" "native-nix" "native-nix-binary-tarball"
-              "native-raw-image" "native-system" "native-system-image" "native-vm"
-              "system-image" "toplevel" "vm"
-            ])
-        ''')
-        roots.update({f'cross.{name}': path for name, path in cross.items()})
-    bootstrap = {}
-    if args.bootstrap:
-        seeds = json.loads(subprocess.check_output([
-            'nix', 'eval', '--accept-flake-config', '--impure', '--json', '--expr',
-            f'let f = builtins.getFlake {json.dumps(args.flake)}; in '
-            'import (f.outPath + "/pkgs/openbsd/native-bootstrap.nix") '
-            '{ pkgs = f.nixosConfigurations.openbsd-base.pkgs; }'], text=True))
-        bootstrap = {f'{name}.{output}': value for name, seed in seeds.items()
-                     for output, value in seed.items()
-                     if isinstance(value, str) and value.startswith('/nix/store/')}
+    if args.local and not args.release_bundle:
+        parser.error('--local requires --release-bundle')
+    revision = json.loads(subprocess.check_output([
+        'nix', 'flake', 'metadata', '--accept-flake-config', '--json', args.flake,
+    ]))['url']
+    if args.release_bundle:
+        bundle = args.release_bundle.resolve(strict=True)
+        check_retention(bundle, revision)
+        if args.local:
+            return
+    inventory = json.loads(subprocess.check_output([
+        'nix-instantiate', '--eval', '--strict', '--accept-flake-config', '--json',
+        ROOT / 'tools/cache-roots.nix',
+        '--argstr', 'flakeRef', revision,
+        '--arg', 'bootstrap', 'true' if args.bootstrap or args.release_bundle else 'false',
+        '--arg', 'cross', 'true' if args.cross or args.release_bundle else 'false',
+    ]))
+    roots = inventory['roots']
+    bootstrap = inventory['bootstrap']
     pending = set(roots.values()) | set(bootstrap.values())
+    if args.release_bundle:
+        pending.add(str(bundle))
     locations = {}
     with ThreadPoolExecutor(max_workers=8) as pool:
         while pending:
@@ -94,7 +96,7 @@ def main():
             pending.difference_update(locations)
     missing = sorted(path for path, cache in locations.items() if cache is None)
     report = dict(flake=args.flake, roots=roots, locations=locations, missing=missing)
-    if args.bootstrap:
+    if bootstrap:
         report['bootstrap'] = bootstrap
     if args.report:
         with open(args.report, 'w') as stream:
@@ -102,7 +104,7 @@ def main():
             stream.write('\n')
     for name, path in roots.items():
         print(f'{name}: {locations[path] or "MISSING"} ({path})')
-    if args.bootstrap:
+    if bootstrap:
         print(f'{len(set(bootstrap.values()))} bootstrap outputs checked')
     for cache in CACHES:
         print(f'{cache}: {sum(value == cache for value in locations.values())} paths')
