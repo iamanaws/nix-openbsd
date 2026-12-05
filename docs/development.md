@@ -81,30 +81,31 @@ nix build .#vm
 
 ## Cache maintenance
 
-Publication is manual.
-
-1. Build and publish `native-system`. Run the [cache checks](testing.md#additional-checks)
-   against the same published revision.
-2. Use [cache-bundle.nix](../tools/cache-bundle.nix) to retain packages,
-   documentation, tools, bootstrap seeds and sources. Exclude VM images,
-   launchers and build history.
-3. Include the base system used by the release's builder VM. Verify substitution
-   and boot from a fresh VM before promoting the release.
-4. Name the system and package pins after the upstream OpenBSD release
-   (for example, `openbsd-8.0` and `openbsd-8.0-packages`). Update those
-   same pins for subsequent builds of that release. Keep one revision of each.
-5. Pin the latest single-user installer and record its digest in [SHA256](SHA256).
-   Keep one installer revision. Set superseded pins to one-day retention.
-   Development builds stay unpinned.
-
-Generate the package and bootstrap roots for the bundle with:
+Prepare the current checkout on amd64 Linux with KVM.
 
 ```sh
-python3 tests/cache/check.py github:iamanaws/nix-openbsd/REVISION --bootstrap --cross --report cache.json
-jq '[.roots[], .bootstrap[]] | unique' cache.json > roots.json
+nix run .#prepare-release
 ```
 
-Include these paths alongside the other tools and sources retained by the pin.
+The command builds both bundles, starting a temporary OpenBSD builder if needed.
+It checks their contents and rebuilds a custom SSH configuration and the
+release system on the previous image. The VM can reach only the signed test
+cache. It then boots the release and checks SSH and the Nix daemon.
+On success, `result-release` contains the system, builder base, installer and
+package bundle. `result-release/packages` retains
+the [package inventory](../tools/cache-roots.nix) and the
+[release tools and sources](../tools/cache-bundle.nix).
+
+To upload a published revision and check its public availability, run
+
+```sh
+nix run .#prepare-release -- github:iamanaws/nix-openbsd/REVISION --upload
+```
+
+Update the `openbsd-<release>` and `openbsd-<release>-packages` pins after this
+passes. Keep one revision per pin and one revision of the latest single-user
+installer. Record the installer digest in [SHA256](SHA256). Give superseded
+pins one day of retention. Development builds stay unpinned.
 
 ## OpenBSD errata
 

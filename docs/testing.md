@@ -175,9 +175,8 @@ Inspect cache metadata with:
 python3 tests/cache/check.py path:"$PWD" --bootstrap --cross
 ```
 
-Test a published update from a fresh OpenBSD 8.0 VM on amd64 Linux with KVM.
-The test checks the guest's build plan for uncached packages before rebuilding
-`native-system`.
+[Release preparation](development.md#cache-maintenance) runs the cold rebuild
+automatically. To repeat it against the public caches on amd64 Linux with KVM:
 
 ```sh
 python3 tests/cache/upgrade.py github:iamanaws/nix-openbsd/openbsd-8.0 github:iamanaws/nix-openbsd/REVISION

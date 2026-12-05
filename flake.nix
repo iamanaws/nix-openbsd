@@ -486,6 +486,28 @@
             }/bin/test-openbsd-native-vm";
           };
         }
+        // lib.optionalAttrs (hostSystem == system) {
+          prepare-release = {
+            type = "app";
+            program = lib.getExe (
+              pkgs.writeShellApplication {
+                name = "prepare-release";
+                runtimeInputs = with pkgs; [
+                  cachix
+                  coreutils
+                  diffutils
+                  gnugrep
+                  jq
+                  nix
+                  python3
+                  socat
+                ];
+                runtimeEnv.project = self.outPath;
+                text = builtins.readFile ./tools/prepare-release.sh;
+              }
+            );
+          };
+        }
         // lib.optionalAttrs (lib.meta.availableOn pkgs.stdenv.hostPlatform pkgs.signify) {
           update-errata = {
             type = "app";
