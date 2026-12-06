@@ -62,6 +62,7 @@ final: prev:
       locate = openbsdFinal.callPackage ../pkgs/openbsd/locate.nix { };
       mail = openbsdFinal.callPackage ../pkgs/openbsd/mail.nix { };
       mail-local = openbsdFinal.callPackage ../pkgs/openbsd/mail-local.nix { };
+      make = openbsdFinal.callPackage ../pkgs/openbsd/make.nix { };
       maintenance-scripts = openbsdFinal.callPackage ../pkgs/openbsd/maintenance-scripts.nix { };
       libpcap = openbsdFinal.callPackage ../pkgs/openbsd/libpcap.nix { };
       libradius = openbsdFinal.callPackage ../pkgs/openbsd/libradius.nix { };

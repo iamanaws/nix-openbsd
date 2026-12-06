@@ -83,9 +83,6 @@ the installed system.
 
 ## Upstream integration
 
-Package OpenBSD's `make` with its base makefiles and run its regression tests.
-The ports framework uses this version of make.
-
 [Patch review](upstream.md) tracks package and toolchain cleanup.
 Keep local NixBSD adapters until FreeBSD evaluation and OpenBSD runtime checks
 pass with their replacements.
