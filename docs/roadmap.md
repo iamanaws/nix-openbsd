@@ -56,6 +56,16 @@ that has dependencies. Start with the workflows already exercised in the VM.
 The [final stdenv](../pkgs/openbsd/native-packages.nix) rejects references to
 the cross-built seed.
 
+1. Test the seed on its own in OpenBSD before building the native stages.
+   Compile and run C and C++ programs, then build GNU Hello with the seed
+   tools. Nixpkgs has a [standalone seed test](https://github.com/NixOS/nixpkgs/blob/478c8314389ef60a6286b825d8ab363ab62f73bd/pkgs/stdenv/linux/test-bootstrap-tools.nix).
+2. Check which compiler built the libc, shell and core tools selected by the
+   final stage. A build-time dependency can leave no trace in the output.
+   The [Linux stdenv](https://github.com/NixOS/nixpkgs/blob/478c8314389ef60a6286b825d8ab363ab62f73bd/pkgs/stdenv/linux/default.nix)
+   checks compiler provenance and limits the final runtime closure.
+3. Inventory the final stdenv's runtime dependencies and use
+   `allowedRequisites` to catch unexpected additions at build time.
+
 ## Existing installations
 
 Extend the tested single-user [Nix bootstrap](installation.md) with native
@@ -72,6 +82,9 @@ managed image layout. Grow and check the unmounted filesystem before booting
 the installed system.
 
 ## Upstream integration
+
+Package OpenBSD's `make` with its base makefiles and run its regression tests.
+The ports framework uses this version of make.
 
 [Patch review](upstream.md) tracks package and toolchain cleanup.
 Keep local NixBSD adapters until FreeBSD evaluation and OpenBSD runtime checks
