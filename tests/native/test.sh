@@ -116,9 +116,6 @@ args=(
     --argstr consumerSource "$NATIVE_CONSUMER"
     --argstr nonce "$nonce"
 )
-# Reject a final stdenv that still retains a seed tool or runtime.
-nix-instantiate "$NATIVE_RECIPE" "${args[@]}" -A seedClosure > "$work/seed-closure.drv"
-nix-store --realise "$(cat "$work/seed-closure.drv")" "${build_args[@]}" > /dev/null
 # Exercise the compiler and linker overrides used while bootstrapping libc.
 nix-instantiate "$NATIVE_RECIPE" "${args[@]}" -A noLibc > "$work/no-libc.drv"
 # Bootstrap source fetchers must evaluate without Linux-only dependencies.

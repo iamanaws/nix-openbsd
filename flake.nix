@@ -533,19 +533,14 @@
           }
         )
         // {
-          x86_64-openbsd =
-            (import ./tests/packages {
-              pkgs = nativeSystemPackages;
-              bootstrap = bootstrapFor stable;
-            })
-            // {
-              resolver = import ./tests/native/resolver.nix {
-                inherit lib;
-                base = openbsdNative;
-                native = true;
-              };
-              go = (import ./tests/go { pkgs = nativeSystemPackages; }).all;
+          x86_64-openbsd = (import ./tests/packages { pkgs = nativeSystemPackages; }) // {
+            resolver = import ./tests/native/resolver.nix {
+              inherit lib;
+              base = openbsdNative;
+              native = true;
             };
+            go = (import ./tests/go { pkgs = nativeSystemPackages; }).all;
+          };
         };
 
       packages =

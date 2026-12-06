@@ -251,18 +251,6 @@ in
     inherit pkgs;
     nixbsdSource = store nixbsdSource;
   };
-  seedClosure =
-    pkgs.runCommand "openbsd-native-seed-closure"
-      {
-        disallowedRequisites = lib.unique (
-          lib.concatMap (
-            p: builtins.filter (v: builtins.isString v && lib.hasPrefix "/nix/store/" v) (builtins.attrValues p)
-          ) (builtins.attrValues seed)
-        );
-      }
-      ''
-        ln -s ${stdenv} "$out"
-      '';
   fetched = stdenv.fetchurlBoot {
     url = "file://${builtins.toFile "native-fetch-source" fetchText}";
     sha256 = builtins.hashString "sha256" fetchText;

@@ -1,7 +1,4 @@
-{
-  pkgs,
-  bootstrap,
-}:
+{ pkgs }:
 {
   packages = import ./consumer.nix {
     inherit pkgs;
@@ -9,17 +6,7 @@
       ps.cffi
       ps.setuptools
     ]);
-    # Compare paths without making the cross-built seeds test dependencies.
-    disallowedRequisites = pkgs.lib.unique (
-      builtins.concatMap (
-        p:
-        map builtins.unsafeDiscardStringContext (
-          builtins.filter (v: builtins.isString v && pkgs.lib.hasPrefix "/nix/store/" v) (
-            builtins.attrValues p
-          )
-        )
-      ) (builtins.attrValues bootstrap)
-    );
+    inherit (pkgs.stdenv) disallowedRequisites;
   };
   sqlite-utils =
     pkgs.runCommand "openbsd-sqlite-utils-checks"

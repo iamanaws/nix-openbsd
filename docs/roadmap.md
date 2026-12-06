@@ -53,9 +53,8 @@ that has dependencies. Start with the workflows already exercised in the VM.
 
 ## Native bootstrap
 
-Move the [seed closure check](../tests/native/package.nix) into the final
-stdenv at the next toolchain rebuild. Nixpkgs enforces this when building
-[its Linux stdenv](https://github.com/NixOS/nixpkgs/blob/478c8314389ef60a6286b825d8ab363ab62f73bd/pkgs/stdenv/linux/default.nix).
+The [final stdenv](../pkgs/openbsd/native-packages.nix) rejects references to
+the cross-built seed.
 
 ## Existing installations
 

@@ -321,6 +321,17 @@ import nixpkgs {
             }).override
               {
                 name = "stdenv-openbsd-native";
+                # Checking a seed path must not pull its cross-build into the final stage.
+                disallowedRequisites = lib.unique (
+                  lib.concatMap (
+                    pkg:
+                    map builtins.unsafeDiscardStringContext (
+                      builtins.filter (v: builtins.isString v && lib.hasPrefix "${builtins.storeDir}/" v) (
+                        builtins.attrValues pkg
+                      )
+                    )
+                  ) (builtins.attrValues bootstrap)
+                );
                 overrides = final: _: {
                   inherit (tools) bashNonInteractive coreutils perl;
                   inherit (prevStage) nativeToolchain nativeTestPython;
