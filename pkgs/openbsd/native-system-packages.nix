@@ -30,6 +30,14 @@ import base.path {
         {
           go_1_26 = nativeGo prev.go_1_26;
           go_1_27 = nativeGo prev.go_1_27;
+          lua5_4 = prev.lua5_4.override {
+            self = final.lua5_4;
+            packageOverrides = _: { luarocks_bootstrap, ... }: {
+              luarocks_bootstrap = prev.lib.addMetaAttrs {
+                platforms = luarocks_bootstrap.meta.platforms ++ prev.lib.platforms.openbsd;
+              } luarocks_bootstrap;
+            };
+          };
           llvmPackages_22 =
             (import ./native-toolchain.nix {
               pkgs = prev;
