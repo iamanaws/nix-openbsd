@@ -41,15 +41,13 @@ native bootstrap before offering it for deployment.
 ## Language toolchains
 
 Test each toolchain on native OpenBSD with its upstream suite and a package
-that has dependencies. Start with the workflows already exercised in the VM.
+that has dependencies.
 
-1. Extend Perl XS, Python C extension and Go/cgo coverage.
-2. Build Lua modules with LuaRocks, Ruby gems with Bundler and PHP packages
-   with Composer. Exercise a native extension for each runtime.
-3. Bring up Rust and Cargo, then test Git's Rust support.
-4. Run JavaScript and TypeScript on Node.js. Build from lockfiles with npm,
+1. Bring up Rust and Cargo, then test Git's Rust support.
+2. Run JavaScript and TypeScript on Node.js. Build from lockfiles with npm,
    pnpm and Yarn, including a native Node addon.
-5. Build a Zig package against libc and a Haskell package with GHC and Cabal.
+3. Build a Zig package against libc and a Haskell package with GHC and Cabal.
+4. Run the full Ruby and PHP interpreter test suites.
 
 ## Native bootstrap
 

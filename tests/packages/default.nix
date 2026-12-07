@@ -3,6 +3,7 @@
   inherit (callPackage ./go.nix { }) sql-migrate;
   inherit (callPackage ./lua.nix { }) lua luarocks;
   inherit (callPackage ./perl.nix { }) dbd-sqlite;
+  inherit (callPackage ./php.nix { }) apcu medoo;
   inherit (callPackage ./python.nix { }) cffi-callbacks jinja2 sqlite-utils;
   inherit (callPackage ./ruby.nix { }) redcarpet;
 

@@ -34,6 +34,10 @@ import base.path {
             # OpenBSD's timer_settime is an ENOSYS stub. Use GDBM's setitimer fallback.
             configureFlags = old.configureFlags ++ [ "ac_cv_func_timer_settime=no" ];
           });
+          php85 = (prev.php85.override { inherit (final) stdenv; }).overrideAttrs (old: {
+            # OpenBSD ports also disable PCRE JIT under W^X.
+            configureFlags = old.configureFlags ++ [ "--without-pcre-jit" ];
+          });
           # YJIT needs a native Rust compiler.
           ruby_3_4 = (prev.ruby_3_4.override { yjitSupport = false; }).overrideAttrs (old: {
             # Ruby's configure can append a C standard flag to the compiler name.
