@@ -28,6 +28,21 @@ import base.path {
             };
         in
         {
+          rust_1_99 = final.callPackage ./native-rust.nix {
+            rust = prev.rust_1_99;
+            bootstrap = final.callPackage ./rust-bootstrap.nix { };
+          };
+          cargo-auditable = prev.cargo-auditable.override {
+            # Both the bootstrap and final package test the bare-metal linker.
+            callPackage =
+              path: args: attrs:
+              (prev.callPackage path args attrs).overrideAttrs (old: {
+                postPatch = (old.postPatch or "") + ''
+                  substituteInPlace cargo-auditable/src/target_json.rs \
+                    --replace-fail thumbv7em-none-eabihf x86_64-unknown-none
+                '';
+              });
+          };
           go_1_26 = nativeGo prev.go_1_26;
           go_1_27 = nativeGo prev.go_1_27;
           gdbm = prev.gdbm.overrideAttrs (old: {

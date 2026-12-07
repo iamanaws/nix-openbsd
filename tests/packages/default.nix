@@ -7,6 +7,7 @@
   inherit (callPackage ./python.nix { }) cffi-callbacks jinja2 sqlite-utils;
   inherit (callPackage ./ruby.nix { }) redcarpet;
 
+  cargo = callPackage ./rust.nix { };
   packages = callPackage ./consumer.nix { };
   libevent = callPackage ./libevent.nix { };
 }

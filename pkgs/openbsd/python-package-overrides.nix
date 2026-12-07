@@ -25,7 +25,7 @@ final: previous: {
   sqlite-utils = (previous.sqlite-utils.override { hypothesis = null; }).overridePythonAttrs (old: {
     # Wait for the batch commit instead of assuming the child starts within one second.
     patches = (old.patches or [ ]) ++ [ ./sqlite-utils-batch-test.patch ];
-    # Hypothesis now requires Rust, whose native OpenBSD bootstrap is unavailable.
+    # Both test modules import the optional Hypothesis dependency.
     disabledTestPaths = (old.disabledTestPaths or [ ]) ++ [
       "tests/test_hypothesis.py"
       "tests/test_create_table_parser.py"
