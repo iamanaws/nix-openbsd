@@ -1,4 +1,8 @@
-_: previous: {
+final: previous: {
+  babel = previous.babel.overridePythonAttrs (old: {
+    # The minimal interpreter has no bundled zoneinfo database.
+    nativeCheckInputs = old.nativeCheckInputs ++ [ final.tzdata ];
+  });
   # Skip pip's documentation dependencies in the native runtime.
   pip =
     (previous.pip.override {

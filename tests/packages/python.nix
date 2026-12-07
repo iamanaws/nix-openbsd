@@ -5,7 +5,22 @@
   runCommand,
   sqlite-utils,
 }:
+let
+  jinjaPython = python3.withPackages (ps: [ ps.jinja2 ]);
+in
 {
+  jinja2 = runCommand "openbsd-python-jinja2" { } ''
+    ${lib.getExe jinjaPython} - <<'PY'
+    from jinja2 import Environment
+    from markupsafe import Markup, _speedups
+
+    assert _speedups._escape_inner("<&>") == "&lt;&amp;&gt;"
+    template = Environment(autoescape=True).from_string("{{ title }}: {{ body }}")
+    assert template.render(title="<&>", body=Markup("<b>ok</b>")) == "&lt;&amp;&gt;: <b>ok</b>"
+    PY
+    touch "$out"
+  '';
+
   sqlite-utils =
     runCommand "openbsd-sqlite-utils-checks"
       {
