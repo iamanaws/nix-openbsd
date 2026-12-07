@@ -37,7 +37,8 @@ supported hosts. Suites run sequentially.
 | `native` | [Bootstrap, toolchain, C++ and Nix](../tests/native/README.md). Also selectable as `bootstrap`, `toolchain`, `cxx` or `nix`. |
 
 `checks.x86_64-openbsd.cargo` runs Cargo tests and rustdoc offline, checks
-branch protection and runs ripgrep with PCRE2.
+branch protection and runs ripgrep with PCRE2. Git builds with Rust enabled
+and runs its own install check.
 
 The default run excludes `native`, `sandbox-packages` and `sandbox-nix`; `--all` adds them.
 `--full` aliases `--all`. For selected generation suites, `--live-only` skips

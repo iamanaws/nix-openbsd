@@ -116,7 +116,6 @@ import base.path {
           nix = nativeNix;
           gitMinimal =
             (prev.gitMinimal.override {
-              rustSupport = false;
               # Use Git's zlib backend, which includes OpenBSD's libz fixes.
               zlib-ng = final.zlib;
             }).overrideAttrs
