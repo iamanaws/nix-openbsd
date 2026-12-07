@@ -104,7 +104,7 @@ nix run .#prepare-release -- github:iamanaws/nix-openbsd/REVISION --upload
 
 Update the `openbsd-<release>` and `openbsd-<release>-packages` pins after this
 passes. Keep one revision per pin and one revision of the latest single-user
-installer. Record the installer digest in [SHA256](SHA256). Give superseded
+installer. Record the installer digest in [SHA256](../SHA256). Give superseded
 pins one day of retention. Development builds stay unpinned.
 
 ## OpenBSD errata

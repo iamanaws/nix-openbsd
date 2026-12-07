@@ -15,7 +15,7 @@ activation scripts.
 On OpenBSD, download the amd64 installer tarball from the installer pin on
 [Cachix](https://app.cachix.org/cache/nix-openbsd#pins) into an empty
 directory. To verify it, compare `sha256 -q nix-*-x86_64-openbsd.tar.gz`
-with the [checksum for your tarball](SHA256).
+with the [checksum for your tarball](../SHA256).
 
 To build your own copy on a [supported image host](vm.md#hosts), use:
 
