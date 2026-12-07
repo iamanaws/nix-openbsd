@@ -3,6 +3,14 @@ final: previous: {
     # The minimal interpreter has no bundled zoneinfo database.
     nativeCheckInputs = old.nativeCheckInputs ++ [ final.tzdata ];
   });
+  filelock = previous.filelock.overridePythonAttrs (old: {
+    # Python advertises access-nofollow on OpenBSD, but faccessat rejects the flag.
+    postPatch = (old.postPatch or "") + ''
+      substituteInPlace tasks/capabilities.py \
+        --replace-fail 'os.access in os.supports_follow_symlinks' \
+          'os.access in os.supports_follow_symlinks and os.access(__file__, os.F_OK, follow_symlinks=False)'
+    '';
+  });
   # Skip pip's documentation dependencies in the native runtime.
   pip =
     (previous.pip.override {
