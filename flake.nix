@@ -533,7 +533,7 @@
           }
         )
         // {
-          x86_64-openbsd = (import ./tests/packages { pkgs = nativeSystemPackages; }) // {
+          x86_64-openbsd = (import ./tests/packages { inherit (nativeSystemPackages) callPackage; }) // {
             resolver = import ./tests/native/resolver.nix {
               inherit lib;
               base = openbsdNative;

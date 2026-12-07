@@ -1,27 +1,38 @@
 {
-  pkgs,
-  disallowedRequisites,
-  python,
+  lib,
+  stdenv,
+  cmake,
+  fmt,
+  libevent,
+  openssl,
+  pkg-config,
+  python3,
+  sqlite,
+  tmux,
+  writeShellScript,
 }:
 let
-  runtimeRoots =
-    (with pkgs; [
-      sqlite
-      tmux
-      libevent
-      fmt
-    ])
-    ++ [ python ];
-  testTmux = pkgs.writeShellScript "test-openbsd-tmux" ''
-    export PATH=${pkgs.tmux}/bin:$PATH
+  python = python3.withPackages (ps: [
+    ps.cffi
+    ps.setuptools
+  ]);
+  runtimeRoots = [
+    sqlite
+    tmux
+    libevent
+    fmt
+    python
+  ];
+  testTmux = writeShellScript "test-openbsd-tmux" ''
+    export PATH=${tmux}/bin:$PATH
     ${builtins.readFile ./tmux.sh}
   '';
 in
-pkgs.stdenv.mkDerivation {
+stdenv.mkDerivation {
   name = "openbsd-package-checks";
-  src = pkgs.lib.fileset.toSource {
+  src = lib.fileset.toSource {
     root = ./.;
-    fileset = pkgs.lib.fileset.unions [
+    fileset = lib.fileset.unions [
       ./CMakeLists.txt
       ./sqlite.c
       ./event.c
@@ -31,17 +42,15 @@ pkgs.stdenv.mkDerivation {
     ];
   };
   strictDeps = true;
-  inherit disallowedRequisites;
+  inherit (stdenv) disallowedRequisites;
 
-  nativeBuildInputs =
-    (with pkgs; [
-      cmake
-      pkg-config
-      sqlite
-      openssl
-    ])
-    ++ [ python ];
-  buildInputs = with pkgs; [
+  nativeBuildInputs = [
+    cmake
+    pkg-config
+    sqlite
+    openssl
+  ];
+  buildInputs = [
     sqlite
     libevent
     fmt
@@ -57,8 +66,8 @@ pkgs.stdenv.mkDerivation {
     ./sqlite-consumer
     ./event-consumer
     ./fmt-consumer
-    python3 ../python-stdlib.py
-    python3 ../cffi-consumer.py
+    ${lib.getExe python} ../python-stdlib.py
+    ${lib.getExe python} ../cffi-consumer.py
     runHook postCheck
   '';
 
@@ -67,7 +76,7 @@ pkgs.stdenv.mkDerivation {
     mkdir -p "$out"
     ln -s ${testTmux} "$out/test-tmux"
     printf '%s\n' "$EUID" > "$out/build-uid"
-    printf '%s\n' ${pkgs.lib.escapeShellArgs (map toString runtimeRoots)} > "$out/runtime-roots"
+    printf '%s\n' ${lib.escapeShellArgs (map toString runtimeRoots)} > "$out/runtime-roots"
     touch "$out/passed"
     runHook postInstall
   '';

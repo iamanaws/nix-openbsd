@@ -53,7 +53,7 @@ A cached test can reuse their outputs.
 | LLVM X86 `check-all` | LLVM 21.1.8 passed 34,422 tests and LLVM 22.1.8 passed 36,277, with no unexpected failures in either run. |
 | Clang and LLD | Full suites disabled; focused compile/link and OpenBSD library-search checks pass. Userland uses LLVM 21.1.8; the kernel uses 22.1.8. |
 | libffi | 1,750 passed. |
-| fmt, CFFI, libevent | 21 fmt groups and ten selected CFFI `extern "Python"` tests pass. Libevent uses [test adjustments](../tests/packages/default.nix). |
+| fmt, CFFI, libevent | 21 fmt groups and ten selected CFFI `extern "Python"` tests pass. Libevent uses [test adjustments](../tests/packages/libevent.nix). |
 | sqlite-utils | 1,458 passed, 16 skipped. Two Hypothesis modules excluded because native Rust is unavailable. |
 | Go 1.26.8 | 249 standard-library packages pass in short mode; 112 have no tests. Pure Go, SQLite cgo and regular-user builds pass. Shfmt 3.14.1 passes packaged tests. |
 | libc++abi | 58 passed, 22 unsupported. |
