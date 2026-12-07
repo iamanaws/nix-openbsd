@@ -30,6 +30,17 @@ import base.path {
         {
           go_1_26 = nativeGo prev.go_1_26;
           go_1_27 = nativeGo prev.go_1_27;
+          gdbm = prev.gdbm.overrideAttrs (old: {
+            # OpenBSD's timer_settime is an ENOSYS stub. Use GDBM's setitimer fallback.
+            configureFlags = old.configureFlags ++ [ "ac_cv_func_timer_settime=no" ];
+          });
+          # YJIT needs a native Rust compiler.
+          ruby_3_4 = (prev.ruby_3_4.override { yjitSupport = false; }).overrideAttrs (old: {
+            # Ruby's configure can append a C standard flag to the compiler name.
+            installCheckPhase =
+              prev.lib.replaceString ''"$fallback_cc" != "$CC"'' ''"''${fallback_cc%% *}" != "$CC"''
+                old.installCheckPhase;
+          });
           lua5_4 = prev.lua5_4.override {
             self = final.lua5_4;
             packageOverrides = _: { luarocks_bootstrap, ... }: {

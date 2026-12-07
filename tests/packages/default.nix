@@ -4,6 +4,7 @@
   inherit (callPackage ./lua.nix { }) lua luarocks;
   inherit (callPackage ./perl.nix { }) dbd-sqlite;
   inherit (callPackage ./python.nix { }) cffi-callbacks jinja2 sqlite-utils;
+  inherit (callPackage ./ruby.nix { }) redcarpet;
 
   packages = callPackage ./consumer.nix { };
   libevent = callPackage ./libevent.nix { };

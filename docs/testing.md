@@ -24,7 +24,7 @@ supported hosts. Suites run sequentially.
 | --- | --- |
 | `local` | Unit tests, sandbox snapshot-copy probes and configuration evaluation without a VM. These checks also run through `nix flake check`. |
 | `base` | Services, HTTPS, MTU, IPv6 routes and network startup failures. |
-| `packages` | C/C++, SQLite, tmux, Python/CFFI, libevent, sqlite-utils, Perl DBI with DBD::SQLite, Jinja2 with MarkupSafe, Go migrations with sql-migrate, Lua 5.4 with LuaRocks and Penlight. |
+| `packages` | C/C++, SQLite, tmux, Python/CFFI, libevent, sqlite-utils, Perl DBI with DBD::SQLite, Jinja2 with MarkupSafe, Go migrations with sql-migrate, Lua 5.4 with LuaRocks and Penlight, packaged and Bundler-built Redcarpet. |
 | `go` | Short standard-library tests, pure Go, SQLite cgo, shfmt and regular-user builds. |
 | `dhcp`, `slaac` | Boot, leases/lifetimes, DNS, static exclusions, carrier recovery and reboot. |
 | `vm` | Fresh image, package commands, cache downloads and restart. |
