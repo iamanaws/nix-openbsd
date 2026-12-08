@@ -43,8 +43,8 @@ native bootstrap before offering it for deployment.
 Test each toolchain on native OpenBSD with its upstream suite and a package
 that has dependencies.
 
-1. Run JavaScript and TypeScript on Node.js. Build from lockfiles with npm,
-   pnpm and Yarn, including a native Node addon.
+1. Compile TypeScript and build packages from lockfiles with npm, pnpm and Yarn,
+   including a native Node addon.
 2. Build a Zig package against libc and a Haskell package with GHC and Cabal.
 3. Run the full upstream test suites for Rust, Cargo, Ruby and PHP.
 

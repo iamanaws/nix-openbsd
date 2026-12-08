@@ -1,0 +1,70 @@
+OpenBSD ports proposal for Node.js WebAssembly stacks
+https://www.mail-archive.com/ports%40openbsd.org/msg141772.html
+
+--- a/deps/v8/src/wasm/stacks.cc
++++ b/deps/v8/src/wasm/stacks.cc
+@@ -3,6 +3,10 @@
+ // found in the LICENSE file.
+ 
+ #include "src/wasm/stacks.h"
++
++#if V8_OS_OPENBSD
++#include <sys/mman.h>
++#endif
+ 
+ #include "src/base/platform/platform.h"
+ #include "src/execution/simulator.h"
+@@ -66,9 +70,18 @@
+   DCHECK_GE(pages, 1);
+   PageAllocator* allocator = GetPlatformPageAllocator();
+   size_ = pages * allocator->AllocatePageSize();
++#if V8_OS_OPENBSD
++  limit_ = static_cast<uint8_t*>(mmap(nullptr, size_, PROT_READ | PROT_WRITE,
++                                      MAP_PRIVATE | MAP_ANON | MAP_STACK, -1,
++                                      0));
++  if (limit_ == MAP_FAILED) {
++    limit_ = nullptr;
++  }
++#else
+   limit_ = static_cast<uint8_t*>(
+       allocator->AllocatePages(nullptr, size_, allocator->AllocatePageSize(),
+                                PageAllocator::kReadWrite));
++#endif
+   if (limit_ == nullptr) {
+     V8::FatalProcessOutOfMemory(nullptr,
+                                 "StackMemory::StackSegment::StackSegment");
+@@ -76,10 +89,16 @@
+ }
+ 
+ StackMemory::StackSegment::~StackSegment() {
++#if V8_OS_OPENBSD
++  if (munmap(limit_, size_) != 0) {
++    V8::FatalProcessOutOfMemory(nullptr, "Release stack memory");
++  }
++#else
+   PageAllocator* allocator = GetPlatformPageAllocator();
+   if (!allocator->DecommitPages(limit_, size_)) {
+     V8::FatalProcessOutOfMemory(nullptr, "Decommit stack memory");
+   }
++#endif
+ }
+ 
+ bool StackMemory::Grow(Address current_fp) {
+--- a/deps/v8/src/wasm/wasm-objects.cc
++++ b/deps/v8/src/wasm/wasm-objects.cc
+@@ -2855,7 +2855,15 @@
+     wasm::JumpBuffer::StackState state, DirectHandle<HeapObject> parent,
+     AllocationType allocation_type) {
+   stack->jmpbuf()->stack_limit = stack->jslimit();
++#if V8_OS_OPENBSD
++  // OpenBSD MAP_STACK mappings cannot be entered with rsp exactly equal to the
++  // high end of the mapping. The first push from that value traps with
++  // SEGV_ACCERR, even though push would write below rsp. Keep the initial stack
++  // pointer strictly inside the mapped stack.
++  stack->jmpbuf()->sp = stack->base() - kSystemPointerSize;
++#else
+   stack->jmpbuf()->sp = stack->base();
++#endif
+   stack->jmpbuf()->fp = kNullAddress;
+   stack->jmpbuf()->state = state;
+   DirectHandle<WasmContinuationObject> result =

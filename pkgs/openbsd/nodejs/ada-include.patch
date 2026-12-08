@@ -1,0 +1,11 @@
+OpenBSD's nameser.h defines QUERY. Parse Ada's scoped enum before the
+resolver header so the macro cannot replace its QUERY enumerator.
+
+--- a/src/cares_wrap.cc
++++ b/src/cares_wrap.cc
+@@ -21,4 +21,4 @@
+ 
+-#include "cares_wrap.h"
+ #include "ada.h"
++#include "cares_wrap.h"
+ #include "async_wrap-inl.h"

@@ -35,6 +35,11 @@ Paths are relative to [pkgs/openbsd](../pkgs/openbsd), except the test patch.
 | `gnumake-tests-shell.patch` | Test the Nixpkgs PATH-based default shell. | Candidate: Nixpkgs first; distinguish packaging from make behavior. |
 | `krb5-openbsd-shared.patch` | Link shared libraries with the compiler driver. | Candidate: MIT Kerberos. |
 | `libuv-openbsd-tests.patch` | OpenBSD network errors and amd64 struct sizes. | Candidate: libuv tests. |
+| [nodejs/execve-empty-argv.patch](../pkgs/openbsd/nodejs/execve-empty-argv.patch) | Supply an empty first argument when calling `process.execve()` with no arguments on OpenBSD. | All three upstream execve tests pass. Propose to Node.js. |
+| [nodejs/wildcard-listen.patch](../pkgs/openbsd/nodejs/wildcard-listen.patch) | Use the same IPv4 wildcard for cluster workers and the primary process. | Adapted from OpenBSD ports. Both cluster regressions pass. Send the smaller change to ports. |
+| [nodejs/test-network.patch](../pkgs/openbsd/nodejs/test-network.patch) | Exercise OpenBSD socket behavior and mark the timing-dependent HTTP/2 ping test flaky on OpenBSD. | The unchanged test passed in two native runs and exhausted its heap in two others. Revisit the classification when [Node’s test](https://github.com/nodejs/node/blob/v24.22.3/test/sequential/test-http2-ping-flood.js) changes. |
+| [nodejs/libuv-ipv6-scope.patch](../pkgs/openbsd/nodejs/libuv-ipv6-scope.patch) | Extract the interface index from OpenBSD link-local IPv6 addresses. | Node’s UDP round-trip test passes. Propose the conversion to libuv with a scoped-address regression test. |
+| [nodejs/libuv-enodata.patch](../pkgs/openbsd/nodejs/libuv-enodata.patch) | Keep OpenBSD’s C value for `UV_ENODATA` (`-4024`) when C++ headers define `ENODATA` as `9919`. | Both Node errno tests pass on OpenBSD. Propose the fix to libuv with a C/C++ regression test. The corresponding FreeBSD fix landed in [libuv #3999](https://github.com/libuv/libuv/pull/3999). |
 | `mandoc-pledge.patch` | Replace the removed tmppath promise. | Candidate: mandoc; compare OpenBSD's version and errata first. |
 | `nix-openbsd-ptsname.patch` | Use the locked ptsname fallback. | Candidate: Nix; retire after the pinned source supports OpenBSD. |
 | `doctest-openbsd.patch` | Identify OpenBSD in platform tests. | Candidate: doctest. |

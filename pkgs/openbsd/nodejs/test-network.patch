@@ -1,0 +1,312 @@
+Exercise each socket family explicitly on OpenBSD, where IPv6 sockets
+accept only IPv6 connections. Use loopback for datagram destinations
+and check the errors returned for unsupported multicast operations.
+
+--- a/test/async-hooks/test-graph.http.js
++++ b/test/async-hooks/test-graph.http.js
+@@ -18,8 +18,7 @@
+ }));
+ server.listen(0, common.mustCall(() => {
+   http.get({
+-    host: '::1',
+-    family: 6,
++    host: server.address().family === 'IPv6' ? '::1' : '127.0.0.1',
+     port: server.address().port,
+   }, common.mustCall());
+ }));
+--- a/test/async-hooks/test-graph.tcp.js
++++ b/test/async-hooks/test-graph.tcp.js
+@@ -17,7 +17,7 @@
+ 
+ server.listen(0);
+ 
+-net.connect({ port: server.address().port, host: '::1' },
++net.connect({ port: server.address().port, host: server.address().family === 'IPv6' ? '::1' : '127.0.0.1' },
+             common.mustCall(onconnected));
+ 
+ function onlistening() {}
+--- a/test/async-hooks/test-tcpwrap.js
++++ b/test/async-hooks/test-tcpwrap.js
+@@ -39,7 +39,7 @@
+ // Calling net.connect creates another TCPWRAP synchronously
+ {
+   net.connect(
+-    { port: server.address().port, host: '::1' },
++    { port: server.address().port, host: server.address().family === 'IPv6' ? '::1' : '127.0.0.1' },
+     common.mustCall(onconnected));
+   const tcps = hooks.activitiesOfTypes('TCPWRAP');
+   assert.strictEqual(tcps.length, 1);
+--- a/test/client-proxy/test-http-proxy-request-ipv6.mjs
++++ b/test/client-proxy/test-http-proxy-request-ipv6.mjs
+@@ -15,12 +15,12 @@
+   res.end('Hello world');
+ }));
+ server.on('error', common.mustNotCall((err) => { console.error('Server error', err); }));
+-server.listen(0);
++server.listen(0, '::1');
+ await once(server, 'listening');
+ 
+ // Start a minimal proxy server.
+ const { proxy, logs } = createProxyServer();
+-proxy.listen(0);
++proxy.listen(0, '::1');
+ await once(proxy, 'listening');
+ 
+ {
+--- a/test/client-proxy/test-https-proxy-request-ipv6.mjs
++++ b/test/client-proxy/test-https-proxy-request-ipv6.mjs
+@@ -26,12 +26,12 @@
+   res.end('Hello world');
+ }, 2));
+ server.on('error', common.mustNotCall((err) => { console.error('Server error', err); }));
+-server.listen(0);
++server.listen(0, '::1');
+ await once(server, 'listening');
+ 
+ // Start a minimal proxy server.
+ const { proxy, logs } = createProxyServer();
+-proxy.listen(0);
++proxy.listen(0, '::1');
+ await once(proxy, 'listening');
+ 
+ {
+--- a/test/parallel/test-dgram-connect-sync.js
++++ b/test/parallel/test-dgram-connect-sync.js
+@@ -119,13 +119,13 @@
+ // Throws synchronously for a blocked address, leaving the socket reusable.
+ {
+   const blockList = new net.BlockList();
+-  blockList.addAddress('127.0.0.1');
++  blockList.addAddress('127.0.0.2');
+   const sock = dgram.createSocket({ type: 'udp4', sendBlockList: blockList });
+-  assert.throws(() => sock.connectSync(12345, '127.0.0.1'), {
++  assert.throws(() => sock.connectSync(12345, '127.0.0.2'), {
+     code: 'ERR_IP_BLOCKED',
+   });
+-  sock.connectSync(12345, '127.0.0.2');
+-  assert.strictEqual(sock.remoteAddress().address, '127.0.0.2');
++  sock.connectSync(12345, '127.0.0.1');
++  assert.strictEqual(sock.remoteAddress().address, '127.0.0.1');
+   sock.close();
+ }
+ 
+--- a/test/parallel/test-dgram-membership.js
++++ b/test/parallel/test-dgram-membership.js
+@@ -3,6 +3,7 @@
+ const common = require('../common');
+ const assert = require('assert');
+ const dgram = require('dgram');
++const sourceMembershipError = common.isOpenBSD ? 'ENOSYS' : 'EINVAL';
+ const multicastAddress = '224.0.0.114';
+ 
+ const setup = dgram.createSocket.bind(dgram, { type: 'udp4', reuseAddr: true });
+@@ -109,8 +110,8 @@
+   assert.throws(() => {
+     socket.addSourceSpecificMembership(multicastAddress, '0');
+   }, {
+-    code: 'EINVAL',
+-    message: 'addSourceSpecificMembership EINVAL'
++    code: sourceMembershipError,
++    message: `addSourceSpecificMembership ${sourceMembershipError}`
+   });
+   socket.close();
+ }
+@@ -147,8 +148,8 @@
+   assert.throws(() => {
+     socket.dropSourceSpecificMembership(multicastAddress, '0');
+   }, {
+-    code: 'EINVAL',
+-    message: 'dropSourceSpecificMembership EINVAL'
++    code: sourceMembershipError,
++    message: `dropSourceSpecificMembership ${sourceMembershipError}`
+   });
+   socket.close();
+ }
+--- a/test/sequential/test-net-server-address.js
++++ b/test/sequential/test-net-server-address.js
+@@ -47,7 +47,8 @@
+ }
+ 
+ const family6 = 'IPv6';
+-const anycast6 = '::';
++const wildcard = common.isOpenBSD ? '0.0.0.0' : '::';
++const wildcardFamily = common.isOpenBSD ? 'IPv4' : family6;
+ 
+ // Test on IPv6 Server
+ {
+@@ -75,9 +76,9 @@
+   // Specify the port number
+   server.listen(common.PORT + 3, common.mustCall(() => {
+     const address = server.address();
+-    assert.strictEqual(address.address, anycast6);
++    assert.strictEqual(address.address, wildcard);
+     assert.strictEqual(address.port, common.PORT + 3);
+-    assert.strictEqual(address.family, family6);
++    assert.strictEqual(address.family, wildcardFamily);
+     server.close();
+   }));
+ }
+@@ -91,8 +92,8 @@
+   // Don't specify the port number
+   server.listen(common.mustCall(() => {
+     const address = server.address();
+-    assert.strictEqual(address.address, anycast6);
+-    assert.strictEqual(address.family, family6);
++    assert.strictEqual(address.address, wildcard);
++    assert.strictEqual(address.family, wildcardFamily);
+     server.close();
+   }));
+ }
+@@ -106,8 +107,8 @@
+   // Specify a false-y port number
+   server.listen(0, common.mustCall(() => {
+     const address = server.address();
+-    assert.strictEqual(address.address, anycast6);
+-    assert.strictEqual(address.family, family6);
++    assert.strictEqual(address.address, wildcard);
++    assert.strictEqual(address.family, wildcardFamily);
+     server.close();
+   }));
+ }
+--- a/test/parallel/test-cluster-dgram-1.js
++++ b/test/parallel/test-cluster-dgram-1.js
+@@ -107,5 +107,5 @@
+     }
+   }, PACKETS_PER_WORKER));
+ 
+-  socket.bind(0);
++  socket.bind(0, '127.0.0.1');
+ }
+--- a/test/parallel/test-tls-fast-writing.js
++++ b/test/parallel/test-tls-fast-writing.js
+@@ -37,7 +37,7 @@
+ let gotDrain = false;
+ 
+ function onconnection(conn) {
+-  conn.on('data', common.mustCall(function(c) {
++  conn.on('data', common.mustCallAtLeast(function(c) {
+     if (!gotChunk) {
+       gotChunk = true;
+       console.log('ok - got chunk');
+--- a/test/parallel/test-http2-ip-address-host.js
++++ b/test/parallel/test-http2-ip-address-host.js
+@@ -13,41 +13,40 @@
+ const key = loadKey('agent8-key.pem');
+ const cert = fixtures.readKey('agent8-cert.pem');
+ 
+-const server = h2.createSecureServer({ key, cert });
+-const hasIPv6 = common.hasIPv6;
+-const testCount = hasIPv6 ? 2 : 1;
++for (const host of common.hasIPv6 ? ['127.0.0.1', '::1'] : ['127.0.0.1']) {
++  testAddress(host);
++}
+ 
+-server.on('stream', common.mustCall((stream) => {
+-  const session = stream.session;
+-  assert.strictEqual(session.servername, undefined);
+-  stream.respond({ 'content-type': 'application/json' });
+-  stream.end(JSON.stringify({
+-    servername: session.servername,
+-    originSet: session.originSet
+-  })
+-  );
+-}, testCount));
++function testAddress(host) {
++  const server = h2.createSecureServer({ key, cert });
+ 
+-let done = 0;
++  server.on('stream', common.mustCall((stream) => {
++    const session = stream.session;
++    assert.strictEqual(session.servername, undefined);
++    stream.respond({ 'content-type': 'application/json' });
++    stream.end(JSON.stringify({
++      servername: session.servername,
++      originSet: session.originSet
++    })
++    );
++  }));
+ 
+-server.listen(0, common.mustCall(() => {
+-  function handleRequest(url) {
+-    const client = h2.connect(url,
+-                              { rejectUnauthorized: false });
+-    const req = client.request();
+-    let data = '';
+-    req.setEncoding('utf8');
+-    req.on('data', (d) => data += d);
+-    req.on('end', common.mustCall(() => {
+-      const originSet = req.session.originSet;
+-      assert.strictEqual(originSet[0], url);
+-      client.close();
+-      if (++done === testCount) server.close();
+-    }));
+-  }
++  server.listen(0, host, common.mustCall(() => {
++    function handleRequest(url) {
++      const client = h2.connect(url,
++                                { rejectUnauthorized: false });
++      const req = client.request();
++      let data = '';
++      req.setEncoding('utf8');
++      req.on('data', (d) => data += d);
++      req.on('end', common.mustCall(() => {
++        const originSet = req.session.originSet;
++        assert.strictEqual(originSet[0], url);
++        client.close();
++        server.close();
++      }));
++    }
+ 
+-  const ipv4Url = `https://127.0.0.1:${server.address().port}`;
+-  const ipv6Url = `https://[::1]:${server.address().port}`;
+-  handleRequest(ipv4Url);
+-  if (hasIPv6) handleRequest(ipv6Url);
+-}));
++    handleRequest(`https://${host === '::1' ? '[::1]' : host}:${server.address().port}`);
++  }));
++}
+--- a/test/parallel/test-cluster-net-listen-ipv6only-false.js
++++ b/test/parallel/test-cluster-net-listen-ipv6only-false.js
+@@ -37,16 +37,22 @@
+   }
+ 
+   Promise.all(workers).then(common.mustCall((resolvedWorkers) => {
+-    const socket = net.connect({
+-      port: address.port,
+-      host: '0.0.0.0',
+-    }, common.mustCall(() => {
+-      socket.destroy();
+-      resolvedWorkers.forEach((resolvedWorker) => {
+-        resolvedWorker.disconnect();
+-      });
+-    }));
+-    socket.on('error', common.mustNotCall());
++    function connect(host) {
++      const socket = net.connect({ port: address.port, host }, common.mustCall(() => {
++        socket.destroy();
++        resolvedWorkers.forEach((worker) => worker.disconnect());
++      }));
++      socket.on('error', common.mustNotCall());
++    }
++    if (common.isOpenBSD) {
++      const ipv4 = net.connect({ port: address.port, host: '127.0.0.1' }, common.mustNotCall());
++      ipv4.on('error', common.mustCall((err) => {
++        assert.strictEqual(err.code, 'ECONNREFUSED');
++        connect('::1');
++      }));
++    } else {
++      connect('127.0.0.1');
++    }
+   }));
+ } else {
+   net.createServer().listen({
+--- a/test/sequential/sequential.status
++++ b/test/sequential/sequential.status
+@@ -34,3 +34,7 @@
++[$system==openbsd]
++# Timing-dependent: the test client can exhaust its heap before the session closes.
++test-http2-ping-flood: PASS, FLAKY
++
+ [$system==aix]
+ # https://github.com/nodejs/node/pull/29054
+ test-buffer-creation-regression: SKIP

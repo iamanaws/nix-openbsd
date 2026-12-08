@@ -39,6 +39,9 @@ supported hosts. Suites run sequentially.
 `checks.x86_64-openbsd.cargo` runs Cargo tests and rustdoc offline, checks
 branch protection and runs ripgrep with PCRE2. Git builds with Rust enabled
 and runs its own install check.
+`checks.x86_64-openbsd.nodejs` runs the installed Node.js binary on a
+[builder with `--wxneeded`](vm.md#temporary-builder). It fetches an HTTP response
+over IPv4 loopback and executes a WebAssembly function.
 
 The default run excludes `native`, `sandbox-packages` and `sandbox-nix`; `--all` adds them.
 `--full` aliases `--all`. For selected generation suites, `--live-only` skips

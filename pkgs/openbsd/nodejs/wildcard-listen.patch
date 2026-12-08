@@ -1,0 +1,14 @@
+Select the IPv4 wildcard before cluster workers request their listening socket.
+Adapted from OpenBSD ports: https://github.com/openbsd/ports/blob/37002f34f1c702f434b6c635c6c41f713abc379c/lang/node/patches/patch-lib_net_js
+
+--- a/lib/net.js
++++ b/lib/net.js
+@@ -2621,7 +2621,7 @@
+                       options.exclusive, flags);
+     } else { // Undefined host, listens on unspecified address
+       // Default addressType 4 will be used to search for primary server
+-      listenInCluster(this, null, options.port | 0, 4,
++      listenInCluster(this, DEFAULT_IPV4_ADDR, options.port | 0, 4,
+                       backlog, undefined, options.exclusive, flags);
+     }
+     return this;

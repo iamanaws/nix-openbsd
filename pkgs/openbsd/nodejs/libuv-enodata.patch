@@ -1,0 +1,17 @@
+Use libuv's C value for UV_ENODATA when building C++ code on OpenBSD.
+Related FreeBSD fix: https://github.com/libuv/libuv/pull/3999
+
+--- a/include/uv/errno.h
++++ b/include/uv/errno.h
+@@ -460,7 +460,10 @@
+  * if C++ is being used. Define it directly to avoid problems when integrating
+  * libuv in a C++ project.
+  */
+-#if defined(ENODATA) && !defined(_WIN32)
++/* OpenBSD libc++ defines ENODATA as 9919. Use the C library's fallback
++ * when consuming libuv from C++ on that system. */
++#if defined(ENODATA) && !defined(_WIN32) && \
++    !(defined(__OpenBSD__) && ENODATA == 9919)
+ # define UV__ENODATA UV__ERR(ENODATA)
+ #elif defined(__FreeBSD__)
+ # define UV__ENODATA (-9919)

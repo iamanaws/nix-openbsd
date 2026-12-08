@@ -43,6 +43,10 @@ import base.path {
                 '';
               });
           };
+          nodejs-slim_24 = final.callPackage ./nodejs { inherit (prev) nodejs-slim_24; };
+          gbenchmark = prev.lib.addMetaAttrs {
+            platforms = prev.gbenchmark.meta.platforms ++ [ "x86_64-openbsd" ];
+          } prev.gbenchmark;
           go_1_26 = nativeGo prev.go_1_26;
           go_1_27 = nativeGo prev.go_1_27;
           gdbm = prev.gdbm.overrideAttrs (old: {
