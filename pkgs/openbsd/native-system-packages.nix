@@ -26,6 +26,20 @@ import base.path {
               pkgs = final;
               inherit go;
             };
+          # The esbuild JavaScript API requires a binary matching its lockfile version.
+          esbuildFor =
+            version: hash:
+            final.buildPackages.esbuild.overrideAttrs (
+              finalAttrs: _: {
+                inherit version;
+                src = final.fetchFromGitHub {
+                  owner = "evanw";
+                  repo = "esbuild";
+                  tag = "v${finalAttrs.version}";
+                  inherit hash;
+                };
+              }
+            );
         in
         {
           rust_1_99 = final.callPackage ./native-rust.nix {
@@ -44,6 +58,36 @@ import base.path {
               });
           };
           nodejs-slim_24 = final.callPackage ./nodejs { inherit (prev) nodejs-slim_24; };
+          typescript_7 = prev.typescript_7.overrideAttrs (old: {
+            nativeBuildInputs = old.nativeBuildInputs ++ [ final.buildPackages.makeBinaryWrapper ];
+            postInstall = old.postInstall + ''
+              # Go on OpenBSD needs the executable path in argv[0] to locate tsc's libraries without PATH.
+              rm "$out/bin/tsc"
+              makeBinaryWrapper "$out/lib/typescript/tsc" "$out/bin/tsc"
+            '';
+          });
+          typescript_5 = prev.typescript_5.overrideAttrs (old: {
+            # Nixpkgs disables dprint during the build. Only esbuild needs its install script.
+            npmRebuildFlags = [ "esbuild" ];
+            env = (old.env or { }) // {
+              ESBUILD_BINARY_PATH = final.lib.getExe (
+                esbuildFor "0.25.0" "sha256-L9jm94Epb22hYsU3hoq1lZXb5aFVD4FC4x2qNt0DljA="
+              );
+            };
+          });
+          blade-formatter = prev.blade-formatter.overrideAttrs (old: {
+            env = (old.env or { }) // {
+              ESBUILD_BINARY_PATH = final.lib.getExe (
+                esbuildFor "0.25.8" "sha256-eouplmjMm8NRxW6kxrzaLtfKDQOMFSbYBq7bET7oQ5s="
+              );
+            };
+          });
+          sql-formatter = prev.sql-formatter.overrideAttrs (old: {
+            preBuild = (old.preBuild or "") + ''
+              substituteInPlace node_modules/.pnpm/path-extra@*/node_modules/path-extra/lib/path.js \
+                --replace-fail "ost.indexOf('freebsd') === 0" "ost === 'openbsd' || ost.indexOf('freebsd') === 0"
+            '';
+          });
           moreutils = prev.moreutils.overrideAttrs (old: {
             patches = (old.patches or [ ]) ++ [
               (final.fetchpatch {
