@@ -31,6 +31,28 @@ let
   noAutoFsck = duidSystem.extendModules {
     modules = [ { system.boot.autoFsck = false; } ];
   };
+  wxSystem = configuration.extendModules {
+    modules = [ { security.wxneeded.enable = true; } ];
+  };
+  splitBuilder = configuration.extendModules {
+    modules = [
+      {
+        security.wxneeded.enable = true;
+        nix.settings.build-dir = "/var/build/nix";
+        fileSystems."/nix".device = "/dev/sd1a";
+        fileSystems."/var".device = "/dev/sd2a";
+        fileSystems."/var/build".device = "/dev/sd3a";
+      }
+    ];
+  };
+  strictRoot = wxSystem.extendModules {
+    modules = [ { fileSystems."/".options = lib.mkForce [ "nowxallowed" ]; } ];
+  };
+  wxMounts =
+    system:
+    builtins.filter (path: builtins.elem "wxallowed" system.config.fileSystems.${path}.options) (
+      builtins.attrNames system.config.fileSystems
+    );
   imagesFor =
     root: efi:
     flake.lib.mkNativeImages {
@@ -70,6 +92,21 @@ assert !enabled "tty00" ttys;
 assert enabled "tty00" configuration.config.environment.etc.ttys.text;
 assert !enabled "ttyC0" configuration.config.environment.etc.ttys.text;
 assert noGetty.config.environment.etc.ttys.text == "";
+assert wxMounts configuration == [ ];
+assert wxMounts wxSystem == [ "/" ];
+assert
+  wxMounts splitBuilder == [
+    "/nix"
+    "/var/build"
+  ];
+assert !(builtins.tryEval strictRoot.config.system.build.toplevel.drvPath).success;
+assert builtins.elem "openbsd-wxneeded" splitBuilder.config.nix.settings.extra-system-features;
+assert
+  !(builtins.elem "openbsd-wxneeded" (
+    configuration.config.nix.settings.extra-system-features or [ ]
+  ));
+assert lib.hasInfix "mount -u -w -o wxallowed /dev/sd0a /"
+  wxSystem.config.system.activationScripts.script;
 assert images.native-raw-image.format == "raw";
 assert images.native-raw-image.filename == "disk.img";
 assert images.native-system-image.filename == "openbsd-native.qcow2";

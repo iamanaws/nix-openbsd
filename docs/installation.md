@@ -48,6 +48,11 @@ initial package use and more for builds and retained outputs. Prefer a separate
 `/nix` filesystem when root is small; it must permit executing programs. The
 installer does not partition disks or change mounts.
 
+If you need Node.js on stock OpenBSD, a separate `/nix` also lets you set
+`wxallowed` on that mount in `/etc/fstab` while keeping root strict. To
+build Node locally, keep the Nix build directory on that mount and add
+`extra-system-features = openbsd-wxneeded` to the Nix settings below.
+
 Back as the regular user:
 
 ```sh
@@ -101,6 +106,22 @@ OpenBSD. Converting the base system in place is [planned](roadmap.md#existing-in
 Build an amd64 UEFI installer USB from your host configuration. It carries the
 complete system and works offline on the target. The installation erases the
 selected disk.
+
+### Choose the disk layout
+
+The managed installer creates an EFI partition and an FFS root, optionally
+encrypted. Choose a disk with room for the Nix store, local builds and retained
+generations. The store lives on root because the loader reads the kernel from
+`/nix/store` and the kernel starts init there before other filesystems mount.
+
+By default, OpenBSD prevents programs from mapping memory that is both
+writable and executable. Enabling `security.wxneeded.enable` on this layout
+makes an exception for `WXNEEDED` executables across the root filesystem,
+including those a user puts in their home directory. If only builds need the
+exception, enable it in the [temporary builder](vm.md#temporary-builder).
+See [host configuration](configuration.md#programs-that-need-writable-executable-memory).
+
+### Build and boot the installer
 
 For an encrypted root, configure two [disk IDs](configuration.md#build-images):
 one for the softraid root (`.a`) and one for EFI on the physical disk (`.i`).

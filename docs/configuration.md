@@ -43,6 +43,29 @@ The [minimal profile](../modules/profiles/minimal.nix) omits the default tools a
 You can import it by path or use the flake export `nix-openbsd.nixosModules.minimal`.
 Both profiles include packages you add to `environment.systemPackages`.
 
+## Programs that need writable, executable memory
+
+Node.js 24 needs writable, executable memory for its JavaScript engine. On a
+managed host, install the experimental package and opt in explicitly:
+
+```nix
+{ pkgs, ... }:
+{
+  environment.systemPackages = [ pkgs.nodejs ];
+  security.wxneeded.enable = true;
+}
+```
+
+The option adds `wxallowed` to the filesystems holding the Nix store and build
+directory. Any user who can run a `WXNEEDED` executable there can use the
+exception, including for a program they built. Store file permissions still
+apply. [OpenBSD mount(8)](https://man.openbsd.org/mount.8#wxallowed)
+
+On an existing managed installation, run `nixos-rebuild boot` and reboot to apply the
+mount options. If you build Node locally from source for the first time, enable
+the policy and reboot **before** adding the package. A cached Node or an
+[opted-in remote builder](vm.md#temporary-builder) lets you do both in one rebuild.
+
 ## Build images
 
 The template exports `native-system-image` (QCOW2) and `native-raw-image`

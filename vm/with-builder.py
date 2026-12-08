@@ -15,7 +15,7 @@ from urllib.parse import urlencode
 import pexpect
 
 
-def configure(guest, public_key):
+def configure(guest, public_key, wxneeded=False):
     guest.expect_exact('login:')
     guest.sendline('root')
     guest.expect_exact('Password:')
@@ -26,6 +26,7 @@ def configure(guest, public_key):
 
     # sd1 is a new sparse disk attached to this VM. Move /nix there so
     # toolchains and build directories can grow independently of the boot disk.
+    mount_options = 'async,wxallowed' if wxneeded else 'async'
     commands = [
         '/etc/rc.d/nix_daemon stop',
         "echo '/ *' | disklabel -w -A -T- sd1",
@@ -34,11 +35,13 @@ def configure(guest, public_key):
         'cp -a /nix/store /mnt/store',
         'mkdir -p /mnt/var/nix/builds',
         'cp -a /nix/var/nix/db /nix/var/nix/profiles /mnt/var/nix/',
-        'umount /mnt && mount -o async /dev/sd1a /nix',
+        f'umount /mnt && mount -o {mount_options} /dev/sd1a /nix',
         'mkdir -p -m 700 /root/.ssh',
     ]
     # Restrict the forwarded SSH service to the Nix protocol.
     command = 'env TMPDIR=/nix/var/nix/builds /run/current-system/sw/bin/nix-daemon --stdio'
+    if wxneeded:
+        command += ' --option extra-system-features openbsd-wxneeded'
     key = f'restrict,command="{command}" {public_key}'
     commands += [
         f'echo {shlex.quote(key)} > /root/.ssh/builder_key',
@@ -57,7 +60,7 @@ def configure(guest, public_key):
     return base64.b64encode(guest.match[1].encode()).decode()
 
 
-def run(command, state, scratch):
+def run(command, state, scratch, wxneeded=False):
     tools = os.environ | {'PATH': '@tools@' + os.pathsep + os.environ.get('PATH', os.defpath)}
     nix = ['nix', '--extra-experimental-features', 'nix-command']
     store = subprocess.check_output([*nix, 'store', 'info', '--json'], env=tools)
@@ -82,7 +85,7 @@ def run(command, state, scratch):
     ], cwd=scratch, env=tools | {'NIX_VM_STATE_DIR': str(state), 'NIX_VM_SSH_PORT': str(port)},
         encoding='utf-8', codec_errors='replace', timeout=900)
     try:
-        host_key = configure(guest, key.with_suffix('.pub').read_text().strip())
+        host_key = configure(guest, key.with_suffix('.pub').read_text().strip(), wxneeded)
         options = urlencode({'ssh-key': str(key), 'base64-ssh-public-host-key': host_key})
         address = f'ssh-ng://root@127.0.0.1:{port}'
         probe_env = tools | {
@@ -100,7 +103,8 @@ def run(command, state, scratch):
             time.sleep(1)
         configured = subprocess.check_output([*nix, 'config', 'show', 'builders'], env=tools, text=True)
         machines = state / 'machines'
-        machines.write_text(f'{address} x86_64-openbsd {key} 1 1 - - {host_key}\n{configured}')
+        features = 'big-parallel,openbsd-wxneeded' if wxneeded else 'big-parallel'
+        machines.write_text(f'{address} x86_64-openbsd {key} 1 1 {features} - {host_key}\n{configured}')
         env = os.environ | {
             'NIX_CONFIG': os.environ.get('NIX_CONFIG', '') + f'\nbuilders = @{machines}\n',
             'NIX_SSHOPTS': '-oAddKeysToAgent=no ' + os.environ.get('NIX_SSHOPTS', ''),
@@ -127,9 +131,13 @@ def run(command, state, scratch):
 
 
 if __name__ == '__main__':
-    if len(sys.argv) == 1 or sys.argv[1] in ('-h', '--help'):
-        missing = len(sys.argv) == 1
-        print('Usage: with-builder COMMAND [ARG ...]', file=sys.stderr if missing else sys.stdout)
+    command = sys.argv[1:]
+    wxneeded = command[:1] == ['--wxneeded']
+    if wxneeded:
+        command = command[1:]
+    if not command or command[0] in ('-h', '--help'):
+        missing = not command
+        print('Usage: with-builder [--wxneeded] COMMAND [ARG ...]', file=sys.stderr if missing else sys.stdout)
         sys.exit(2 if missing else 0)
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
     try:
@@ -138,7 +146,7 @@ if __name__ == '__main__':
         # Nix builder specifications require a key path without whitespace.
         with (tempfile.TemporaryDirectory(prefix='nix-openbsd-builder.', dir='/tmp') as state,
               tempfile.TemporaryDirectory(prefix='builder-', dir=cache) as scratch):
-            sys.exit(run(sys.argv[1:], Path(state), Path(scratch)))
+            sys.exit(run(command, Path(state), Path(scratch), wxneeded))
     except KeyboardInterrupt:
         sys.exit(130)
     except (RuntimeError, OSError, subprocess.SubprocessError) as error:

@@ -55,6 +55,11 @@ CFFI extensions should use
 [`extern "Python"` callbacks](https://cffi.readthedocs.io/en/stable/using.html#extern-python-new-style-callbacks).
 Legacy `ffi.callback()` requires memory permissions OpenBSD rejects.
 
+For native derivations that execute a `WXNEEDED` program, such as V8's
+snapshot generator, add `"openbsd-wxneeded"` to `requiredSystemFeatures`.
+Declare the same supported feature when registering an opted-in remote
+builder. See [host configuration](configuration.md#programs-that-need-writable-executable-memory).
+
 ## Host build targets
 
 These run on Linux:

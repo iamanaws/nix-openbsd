@@ -26,6 +26,13 @@ VM available to Nix. From a nix-openbsd checkout:
 nix run .#with-builder -- nix build .#packages.x86_64-openbsd.hello
 ```
 
+For builds that run a `WXNEEDED` executable, opt in on the VM's temporary
+`/nix` filesystem:
+
+```sh
+nix run .#with-builder -- --wxneeded nix build .#legacyPackages.x86_64-openbsd.nodejs
+```
+
 To build a host configuration, run this from the flake that pins nix-openbsd.
 
 ```sh

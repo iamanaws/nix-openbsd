@@ -49,9 +49,14 @@ in
         options = original.options.system;
         fsckFlags = lib.optionalString config.system.boot.autoFsck "-y";
         root = lib.escapeShellArg config.fileSystems."/".device;
+        rootWx = lib.optionalString (builtins.elem "wxallowed"
+          config.fileSystems."/".options
+        ) " -o wxallowed";
         rewrite =
           script:
-          if pkgs.stdenv.hostPlatform.isOpenBSD && config.fileSystems."/".device != "/dev/sd0a" then
+          if
+            pkgs.stdenv.hostPlatform.isOpenBSD && (config.fileSystems."/".device != "/dev/sd0a" || rootWx != "")
+          then
             lib.replaceStrings
               [
                 ''
@@ -63,7 +68,7 @@ in
               [
                 ''
                   fsck ${fsckFlags} ${root}
-                  mount -u -w ${root} /
+                  mount -u -w${rootWx} ${root} /
                 ''
               ]
               script

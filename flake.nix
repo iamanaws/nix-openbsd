@@ -187,17 +187,15 @@
           inherit (diskImages) image rawImage;
           inherit (images) installSet;
           rawInstaller =
-            assert lib.assertMsg
-              (
-                builtins.attrNames configuration.config.fileSystems == [
-                  "/"
-                  "/boot/efi"
-                ]
-                && configuration.config.fileSystems."/".fsType == "ffs"
-                && configuration.config.fileSystems."/boot/efi".fsType == "msdos"
-                && configuration.config.swapDevices == [ ]
-              )
-              "The installer supports an FFS root and EFI partition. Use the stock installer for other layouts.";
+            assert lib.assertMsg (
+              builtins.attrNames configuration.config.fileSystems == [
+                "/"
+                "/boot/efi"
+              ]
+              && configuration.config.fileSystems."/".fsType == "ffs"
+              && configuration.config.fileSystems."/boot/efi".fsType == "msdos"
+              && configuration.config.swapDevices == [ ]
+            ) "The installer supports an FFS root and EFI partition.";
             import ./installer/image.nix {
               pkgs = hostPackages.${imageSystem};
               release = releases.get settings.release;
