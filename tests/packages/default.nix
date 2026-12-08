@@ -1,6 +1,7 @@
 { callPackage }:
 {
   inherit (callPackage ./go.nix { }) sql-migrate;
+  inherit (callPackage ./javascript.nix { }) npm pnpm yarn;
   inherit (callPackage ./lua.nix { }) lua luarocks;
   inherit (callPackage ./perl.nix { }) dbd-sqlite;
   inherit (callPackage ./php.nix { }) apcu medoo;

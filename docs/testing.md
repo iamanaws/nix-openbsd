@@ -43,6 +43,15 @@ and runs its own install check.
 [builder with `--wxneeded`](vm.md#temporary-builder). It fetches an HTTP response
 over IPv4 loopback and executes a WebAssembly function.
 
+The JavaScript package checks fetch locked dependencies on OpenBSD, verify the
+cache hash and build offline on the same builder.
+
+| Check | Fetcher and hooks | Installed package test |
+| --- | --- | --- |
+| `npm` | `fetchNpmDeps` v2, `npmConfigHook`, `npmBuildHook`, `npmInstallHook` | The default TypeScript compiler and TypeScript 5 each compile a consumer that Node runs against the installed tree-sitter-json native addon. |
+| `pnpm` | `fetchPnpmDeps` v5, `pnpmConfigHook`, `pnpmBuildHook` | Run sql-formatter and compare the formatted SQL. |
+| `yarn` (Yarn Classic) | `fetchYarnDeps`, `yarnConfigHook`, `yarnBuildHook`, `yarnInstallHook` | Run blade-formatter and compare the formatted template. |
+
 The default run excludes `native`, `sandbox-packages` and `sandbox-nix`; `--all` adds them.
 `--full` aliases `--all`. For selected generation suites, `--live-only` skips
 reboot, GC and console recovery:
