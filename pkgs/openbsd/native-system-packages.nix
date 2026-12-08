@@ -118,8 +118,8 @@ import base.path {
             }
           );
           nix = nativeNix;
-          gitMinimal =
-            (prev.gitMinimal.override {
+          git =
+            (prev.git.override {
               # Use Git's zlib backend, which includes OpenBSD's libz fixes.
               zlib-ng = final.zlib;
             }).overrideAttrs
