@@ -44,6 +44,16 @@ import base.path {
               });
           };
           nodejs-slim_24 = final.callPackage ./nodejs { inherit (prev) nodejs-slim_24; };
+          moreutils = prev.moreutils.overrideAttrs (old: {
+            patches = (old.patches or [ ]) ++ [
+              (final.fetchpatch {
+                name = "moreutils-signal.patch";
+                url = "https://raw.githubusercontent.com/openbsd/ports/cabd6b0dc72582413d52f1934d86500db9aff951/sysutils/moreutils/patches/patch-pee_c";
+                extraPrefix = "";
+                hash = "sha256-xLT2WtqpgxrvnfXNN5Zake83z2yWzz4iGqg8rdV++Ng=";
+              })
+            ];
+          });
           gbenchmark = prev.lib.addMetaAttrs {
             platforms = prev.gbenchmark.meta.platforms ++ [ "x86_64-openbsd" ];
           } prev.gbenchmark;
