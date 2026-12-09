@@ -12,4 +12,5 @@
   nodejs = callPackage ./nodejs.nix { };
   packages = callPackage ./consumer.nix { };
   libevent = callPackage ./libevent.nix { };
+  zig = callPackage ./zig.nix { };
 }

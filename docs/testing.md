@@ -39,6 +39,24 @@ supported hosts. Suites run sequentially.
 `checks.x86_64-openbsd.cargo` runs Cargo tests and rustdoc offline, checks
 branch protection and runs ripgrep with PCRE2. Git builds with Rust enabled
 and runs its own install check.
+
+`checks.x86_64-openbsd.zig` compiles and runs a libc test, checks the ELF
+interpreter and library search path, and verifies that the installed ncdu
+exports the expected file size. It also links against a directory containing
+versioned shared libraries and static archives, then checks that the executable
+uses the shared libc. The Zig package runs upstream's
+`test/behavior.zig` with the installed compiler. On an amd64 VM with IBT
+enabled, Zig 0.17.1 passed 2,084 behavior tests and skipped 32. The check uses
+`zig.fetchDeps` on OpenBSD to verify ncdu's pinned dependencies.
+Set `NIX_VM_MEMORY=8192` when building Zig from source with `with-builder`.
+The default 4 GiB guest ran out of memory compiling `zig2.c`.
+
+In a separate stock OpenBSD 8.0 userland test, a copy of the LLVM-enabled
+compiler used the system loader and six private runtime libraries. Its machine
+code was unchanged. `zig libc` found `/usr/lib`, and `zig test -lc` compiled
+and ran a `getpid()` test with both the default flags and `-fllvm`.
+The test executable loaded the system's `libc.so.104.0`.
+
 `checks.x86_64-openbsd.nodejs` runs the installed Node.js binary on a
 [builder with `--wxneeded`](vm.md#temporary-builder). It fetches an HTTP response
 over IPv4 loopback and executes a WebAssembly function.
