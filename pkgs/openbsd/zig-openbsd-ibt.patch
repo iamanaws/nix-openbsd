@@ -1,0 +1,20 @@
+Match the OpenBSD amd64 Clang target default for indirect branches.
+
+--- a/src/codegen/llvm.zig
++++ b/src/codegen/llvm.zig
+@@ -492,6 +492,15 @@
+                 }));
+             }
+ 
++            // OpenBSD enforces indirect branch tracking on capable amd64 CPUs.
++            if (target.os.tag == .openbsd and target.cpu.arch == .x86_64) {
++                try module_flags.append(try o.builder.metadataTuple(&.{
++                    behavior_min,
++                    (try o.builder.metadataString("cf-protection-branch")).toMetadata(),
++                    try o.builder.metadataConstant(.@"1"),
++                }));
++            }
++
+             // The frontend should eventually offer options to control these.
+             if (target.cpu.arch.isAarch64() and (target.os.tag == .openbsd or target.abi.isAndroid())) {
+                 module_flags.appendAssumeCapacity(try o.builder.metadataTuple(&.{

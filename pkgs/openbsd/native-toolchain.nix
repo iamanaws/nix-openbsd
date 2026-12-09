@@ -2,6 +2,7 @@
   pkgs,
   python3,
   llvmPackages ? pkgs.llvmPackages,
+  llvmTargets ? "X86",
   tools ? pkgs.stdenv.__bootPackages,
 }:
 let
@@ -52,10 +53,14 @@ let
         nativeBuildInputs =
           builtins.filter (input: !(lib.hasPrefix "python3" (lib.getName input))) old.nativeBuildInputs
           ++ [ python3 ];
-        cmakeFlags = old.cmakeFlags ++ [
-          "-DLLVM_TARGETS_TO_BUILD=X86"
-          "-DLLVM_PARALLEL_LINK_JOBS=1"
-        ];
+        cmakeFlags =
+          old.cmakeFlags
+          ++ [
+            "-DLLVM_TARGETS_TO_BUILD=${llvmTargets}"
+            "-DLLVM_PARALLEL_LINK_JOBS=1"
+          ]
+          # Concurrent AMDGPU TableGen jobs exhaust the 8 GiB builder.
+          ++ lib.optional (llvmTargets == "all") "-DLLVM_RAM_PER_TABLEGEN_JOB=4096";
         postPatch = (old.postPatch or "") + ''
           # Allow worker startup under load. The slow max-time input sleeps for 60 seconds.
           substituteInPlace utils/lit/tests/max-time.py \

@@ -17,6 +17,7 @@ import base.path {
       (
         final: prev:
         let
+          inherit (prev) lib;
           integration = prev.lib.composeExtensions (import (
             nixbsdSource + "/overlays/openbsd.nix"
           )) (import ../../overlays/nixbsd.nix) final prev;
@@ -26,6 +27,16 @@ import base.path {
               pkgs = final;
               inherit go;
             };
+          llvm22Packages =
+            llvmTargets:
+            (import ./native-toolchain.nix {
+              pkgs = prev;
+              python3 = base.nativeTestPython;
+              llvmPackages = prev.llvmPackages_22;
+              # This package set has no bootstrap stages; use its native build tools.
+              tools = prev;
+              inherit llvmTargets;
+            }).packages;
           # The esbuild JavaScript API requires a binary matching its lockfile version.
           esbuildFor =
             version: hash:
@@ -126,14 +137,33 @@ import base.path {
               } luarocks_bootstrap;
             };
           };
-          llvmPackages_22 =
-            (import ./native-toolchain.nix {
-              pkgs = prev;
-              python3 = base.nativeTestPython;
-              llvmPackages = prev.llvmPackages_22;
-              # This package set has no bootstrap stages; use its native build tools.
-              tools = prev;
-            }).packages;
+          llvmPackages_22 = llvm22Packages "X86";
+          # Zig links the backends for every default LLVM target.
+          zig_0_17 = (prev.zig_0_17.override { llvmPackages = llvm22Packages "all"; }).overrideAttrs (old: {
+            patches = old.patches ++ [
+              ./zig-native-libc.patch
+              ./zig-openbsd-ibt.patch
+            ];
+            # zig build --fetch compiles a native helper that locates libc through cc.
+            passthru = old.passthru // {
+              fetchDeps = old.passthru.fetchDeps.override { runCommand = final.buildPackages.runCommandCC; };
+            };
+            # Normalize llvm-config's versioned OpenBSD -l flags before Zig uses them.
+            postPatch = old.postPatch + ''
+              substituteInPlace CMakeLists.txt \
+                --replace-fail 'find_package(llvm 22)' 'find_package(llvm 22)
+              list(TRANSFORM LLVM_LIBRARIES REPLACE "^(-l.+)[.]so[.][0-9]+[.][0-9]+$" "\\1")'
+              # Our LLD selects OpenBSD's versioned shared libraries with the _obsd emulation.
+              substituteInPlace src/link/Lld.zig \
+                --replace-fail 'try argv.append(ldm);' \
+                'try argv.append(if (target.os.tag == .openbsd) try arena.print("{s}_obsd", .{ldm}) else ldm);'
+            '';
+            cmakeFlags = old.cmakeFlags ++ [
+              (lib.cmakeFeature "ZIG_HOST_TARGET_TRIPLE" prev.stdenv.buildPlatform.system)
+              # Zig asks the C++ compiler for libc++.so and libc++abi.so by filename.
+              (lib.cmakeFeature "CMAKE_CXX_COMPILER_ARG1" "-B${lib.getLib prev.stdenv.cc.libcxx}/lib")
+            ];
+          });
           # Keep the tested native libraries; reuse NixBSD's boot and login fixes.
           openssh = integration.openssh.overrideAttrs (old: {
             # Disabled regression tests still pull in libredirect, which needs sys/xattr.h.

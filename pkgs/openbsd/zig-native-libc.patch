@@ -1,0 +1,118 @@
+Discover the native OpenBSD startup directory and ELF interpreter.
+
+Use the C compiler that supplies the native headers to locate crt0.o.
+Keep /usr/lib as the fallback. Reuse the native ELF interpreter probe
+without inferring a different OpenBSD ABI. Include a nonstandard native
+libc directory in dynamic links, including the compiler's build tools.
+
+--- a/lib/std/zig/LibCInstallation.zig
++++ b/lib/std/zig/LibCInstallation.zig
+@@ -226,7 +226,8 @@
+     } else if (std.process.can_spawn) {
+         try self.findNativeIncludeDirPosix(gpa, io, args);
+         switch (builtin.target.os.tag) {
+-            .freebsd, .netbsd, .openbsd, .dragonfly => self.crt_dir = try gpa.dupe(u8, "/usr/lib"),
++            .openbsd => self.crt_dir = try findOpenBsdCrtDir(gpa, io, args),
++            .freebsd, .netbsd, .dragonfly => self.crt_dir = try gpa.dupe(u8, "/usr/lib"),
+             .linux => {
+                 try self.findNativeCrtDirPosix(gpa, io, args);
+                 try self.findNativeGccDirPosix(gpa, io, args);
+@@ -454,6 +455,21 @@
+         return;
+     }
+     return error.LibCRuntimeNotFound;
++}
++
++fn findOpenBsdCrtDir(gpa: Allocator, io: Io, args: FindNativeOptions) ![]u8 {
++    const dir = ccPrintFileName(gpa, io, .{
++        .environ_map = args.environ_map,
++        .search_basename = "crt0.o",
++        .want_dirname = .only_dir,
++        .verbose = args.verbose,
++    }) catch |err| switch (err) {
++        error.OutOfMemory => return error.OutOfMemory,
++        else => return gpa.dupe(u8, "/usr/lib"),
++    };
++    defer gpa.free(dir);
++    if (!fs.path.isAbsolute(dir)) return gpa.dupe(u8, "/usr/lib");
++    return fs.path.resolve(gpa, &.{dir});
+ }
+ 
+ fn findNativeCrtDirPosix(self: *LibCInstallation, gpa: Allocator, io: Io, args: FindNativeOptions) FindError!void {
+--- a/lib/std/zig/system.zig
++++ b/lib/std/zig/system.zig
+@@ -405,9 +405,6 @@
+     );
+ 
+     var result = detectAbiAndDynamicLinker(io, cpu, os, query) catch |err| switch (err) {
+-        error.Canceled => |e| return e,
+-        error.Unexpected => |e| return e,
+-        error.ApiLevelQueryFailed => |e| return e,
+         error.WouldBlock => return error.Unexpected,
+         error.ConnectionResetByPeer => return error.Unexpected,
+         error.NotOpenForReading => return error.Unexpected,
+@@ -430,6 +427,7 @@
+         error.InvalidElfFile,
+         error.RelativeShebang,
+         => return defaultAbiAndDynamicLinker(cpu, os, query),
++        else => |e| return e,
+     };
+ 
+     // These CPU feature hacks have to come after ABI detection.
+@@ -941,7 +939,11 @@
+ fn detectAbiAndDynamicLinker(io: Io, cpu: Target.Cpu, os: Target.Os, query: Target.Query) !Target {
+     const native_os_uses_elf = comptime Target.ObjectFormat.default(builtin.target.os.tag, builtin.target.cpu.arch) == .elf;
+     const native_ld_needs_abi = comptime Target.DynamicLinker.kind(builtin.target.os.tag) == .arch_os_abi;
+-    if (!native_os_uses_elf or !native_ld_needs_abi or query.os_tag != null or query.abi != null) {
++    const probe_openbsd_interp = builtin.os.tag == .openbsd and cpu.arch == builtin.cpu.arch and
++        query.dynamic_linker == null;
++    if (!native_os_uses_elf or (!native_ld_needs_abi and !probe_openbsd_interp) or
++        query.os_tag != null or query.abi != null)
++    {
+         return defaultAbiAndDynamicLinker(cpu, os, query);
+     }
+ 
+@@ -964,7 +966,9 @@
+     var ld_info_list_buffer: [all_abis.len]LdInfo = undefined;
+     var ld_info_list_len: usize = 0;
+ 
+-    for (all_abis) |abi| {
++    // OpenBSD has a single ABI for each architecture. Only the interpreter path can vary.
++    const abis: []const Target.Abi = if (builtin.os.tag == .openbsd) &.{Target.Abi.default(cpu.arch, os.tag)} else &all_abis;
++    for (abis) |abi| {
+         const ld: Target.DynamicLinker = .standard(cpu, os.tag, abi);
+ 
+         // Does the generated target triple actually have a standard dynamic linker path?
+--- a/src/Compilation.zig
++++ b/src/Compilation.zig
+@@ -2196,6 +2196,21 @@
+             };
+         }
+ 
++        // Internal build tools also need to find a relocated native libc at run time.
++        var rpaths = options.rpath_list;
++        if (builtin.os.tag == .openbsd and target.os.tag == .openbsd and target.cpu.arch == builtin.cpu.arch and
++            options.root_mod.resolved_target.is_native_abi and options.libc_installation == null and
++            options.sysroot == null and options.config.link_mode == .dynamic)
++        {
++            if (libc_dirs.libc_installation) |lci| {
++                if (lci.crt_dir) |dir| {
++                    if (!mem.eql(u8, dir, "/usr/lib")) {
++                        rpaths = try mem.concat(arena, []const u8, &.{ rpaths, &.{dir} });
++                    }
++                }
++            }
++        }
++
+         const lf_open_opts: link.File.OpenOptions = .{
+             .linker_script = options.linker_script,
+             .z_nodelete = options.linker_z_nodelete,
+@@ -2208,7 +2223,7 @@
+             .z_common_page_size = options.linker_z_common_page_size,
+             .z_max_page_size = options.linker_z_max_page_size,
+             .lib_directories = options.lib_directories,
+-            .rpath_list = options.rpath_list,
++            .rpath_list = rpaths,
+             .symbol_wrap_set = options.symbol_wrap_set,
+             .repro = options.linker_repro orelse (options.root_mod.optimize_mode != .debug),
+             .allow_shlib_undefined = options.linker_allow_shlib_undefined,
