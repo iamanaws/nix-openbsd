@@ -29,6 +29,9 @@ def configure(guest, public_key, wxneeded=False):
     mount_options = 'async,wxallowed' if wxneeded else 'async'
     commands = [
         '/etc/rc.d/nix_daemon stop',
+        # The pinned 8.0 builder image predates the system's OpenBSD CA bundle link.
+        'test -r /etc/ssl/cert.pem || '
+        '(test -r /etc/ssl/certs/ca-bundle.crt && ln -s certs/ca-bundle.crt /etc/ssl/cert.pem)',
         "echo '/ *' | disklabel -w -A -T- sd1",
         'newfs /dev/rsd1a',
         'mkdir -p /mnt && mount -o async /dev/sd1a /mnt',
