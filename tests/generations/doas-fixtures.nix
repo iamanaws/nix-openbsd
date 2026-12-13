@@ -66,13 +66,7 @@ in
 systems
 // {
   all = pkgs.linkFarm "openbsd-doas-generation-tests" (
-    pkgs.lib.mapAttrsToList (name: path: { inherit name path; }) systems
-    ++ [
-      {
-        # doas matches command paths literally, before resolving binary symlinks.
-        name = "coreutils";
-        path = pkgs.coreutils;
-      }
-    ]
+    # doas matches command paths literally, before resolving binary symlinks.
+    systems // { inherit (pkgs) coreutils; }
   );
 }

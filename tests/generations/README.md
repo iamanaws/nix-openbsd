@@ -7,8 +7,10 @@ nix run .#test -- --suite generations
 nix run .#test -- --suite dns --live-only
 ```
 
-The runner prepares and transfers fixtures. Each suite uses a persistent test
-disk for live changes, reboot, rollback, GC and console recovery.
+The runner prepares fixtures and drives the boot console. In the guest,
+[phase.sh](phase.sh) checks each boot, rollback and garbage collection on the
+same disk. [live-check.sh](live-check.sh) exercises service updates before
+the first reboot into generation B.
 See [runner options](../../docs/testing.md) for resources, prepared VMs and logs.
 
 | Suite | Checks |

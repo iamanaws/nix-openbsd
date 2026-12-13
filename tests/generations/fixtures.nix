@@ -188,7 +188,5 @@ let
 in
 systems
 // {
-  all = pkgs.linkFarm "openbsd-generation-test-systems" (
-    pkgs.lib.mapAttrsToList (name: path: { inherit name path; }) systems
-  );
+  all = pkgs.linkFarm "openbsd-generation-test-systems" systems;
 }

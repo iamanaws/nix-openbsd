@@ -66,8 +66,6 @@ in
 systems
 // {
   all = pkgs.linkFarm "openbsd-maintenance-generation-tests" (
-    pkgs.lib.mapAttrsToList (name: path: { inherit name path; }) (
-      systems // { inherit (pkgs.openbsd) calendar locate; }
-    )
+    systems // { inherit (pkgs.openbsd) calendar locate; }
   );
 }

@@ -1,11 +1,11 @@
 { pkgs, source }:
 pkgs.writeShellApplication {
   name = "test-openbsd-native-vm";
-  runtimeInputs = [
-    pkgs.python3
-    pkgs.nix.nix-cli
+  runtimeInputs = with pkgs; [
+    python3
+    nix.nix-cli
   ];
   text = ''
-    exec python3 ${./.}/run.py ${source} "$@"
+    exec python3 -B ${source}/tests/vm/run.py ${source} "$@"
   '';
 }

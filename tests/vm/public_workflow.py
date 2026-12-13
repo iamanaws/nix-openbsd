@@ -1,5 +1,4 @@
 """Guest scripts for the public package and personal configuration workflow."""
-import json
 import secrets
 import shlex
 import shutil
@@ -8,26 +7,9 @@ from pathlib import Path
 
 def prepare_public_workflow(payload, source, expected, url, package_checks=''):
     ref = shlex.quote(source)
-    shutil.copyfile(Path(__file__).with_name('test-user.nix'), payload / 'test-user.nix')
-    # A unique output cannot already be in the image or a previous test's cache.
+    for name in ('test-user.nix', 'native-build.nix'):
+        shutil.copyfile(Path(__file__).with_name(name), payload / name)
     nonce = secrets.token_hex(12)
-    (payload / 'native-build.nix').write_text('''let
-  flake = builtins.getFlake ''' + json.dumps(source) + ''';
-  pkgs = flake.legacyPackages.x86_64-openbsd;
-in pkgs.hello.overrideAttrs (old: {
-  name = "hello-public-test-''' + nonce + '''";
-  allowSubstitutes = false;
-  preferLocalBuild = true;
-  preBuild = (old.preBuild or "") + ''
-    test "$(uname -s)" = OpenBSD
-    test "$EUID" -ne 0
-  '';
-  postInstall = (old.postInstall or "") + ''
-    printf '%s\\n' "$EUID" > "$out/build-uid"
-    printf '%s\\n' "''' + nonce + '''" > "$out/build-nonce"
-  '';
-})
-''')
     (payload / 'client.sh').write_text(f'''set -eu
  test "$(id -u)" -ne 0
  mkdir -p "$HOME/public-test"
@@ -38,8 +20,9 @@ in pkgs.hello.overrideAttrs (old: {
  test "$(nix run --accept-flake-config {ref}#jq -- -n '1 + 1')" = 2
 {package_checks}
  curl --noproxy '*' -fsS {url}/native-build.nix -o native-build.nix
- test "$(nix eval --impure --raw --file native-build.nix system)" = x86_64-openbsd
- nix build --accept-flake-config --impure --file native-build.nix -L -o native-hello
+ native=(--impure --file native-build.nix --argstr flakeRef {ref} --argstr nonce {nonce})
+ test "$(nix eval --raw "${{native[@]}}" system)" = x86_64-openbsd
+ nix build --accept-flake-config "${{native[@]}}" -L -o native-hello
  test "$(native-hello/bin/hello)" = 'Hello, world!'
  test "$(cat native-hello/build-uid)" -ne 0
  test "$(cat native-hello/build-nonce)" = {nonce}

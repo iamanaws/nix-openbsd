@@ -47,7 +47,5 @@ let
 in
 systems
 // {
-  all = pkgs.linkFarm "openbsd-logging-generation-tests" (
-    pkgs.lib.mapAttrsToList (name: path: { inherit name path; }) systems
-  );
+  all = pkgs.linkFarm "openbsd-logging-generation-tests" systems;
 }

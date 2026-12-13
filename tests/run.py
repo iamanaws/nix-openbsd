@@ -284,11 +284,12 @@ class Runtime:
         else:
             inputs = self.ensure_prepared()
             fixtures = Path(inputs[name])
+            suite = 'live' if name in ('generations', 'cron-fallback') else name
             command = [sys.executable, '-B', self.source / 'tests/generations/run.py',
                        '--source', self.source, '--launcher', self.launcher,
                        '--base-system', inputs['base'], '--system-a', fixtures / 'a',
                        '--system-b', fixtures / 'b',
-                       {s: '--' + s + '-fixtures' for s in ['dns', 'logging', 'doas', 'mail', 'maintenance']}.get(name, '--live-fixtures'), fixtures,
+                       f'--{suite}-fixtures', fixtures,
                        '--timeout', str(self.timeout),
                        '--vm-state', self.work / 'native-preparation/state']
             if self.args.live_only:

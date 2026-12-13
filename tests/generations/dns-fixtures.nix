@@ -66,7 +66,5 @@ let
 in
 systems
 // {
-  all = pkgs.linkFarm "openbsd-dns-generation-tests" (
-    pkgs.lib.mapAttrsToList (name: path: { inherit name path; }) systems
-  );
+  all = pkgs.linkFarm "openbsd-dns-generation-tests" systems;
 }

@@ -10,7 +10,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from guest import Guest
+from guest import Guest, closure, export_paths
 
 
 def check_release(guest, system, release, phase):
@@ -47,14 +47,10 @@ def main():
         return Guest(args.launcher.resolve(), state, work / (name + '.log'),
                      timeout=300, extra_args=['-cpu', 'host', *network, *extra])
 
-    def closure(system):
-        return set(subprocess.check_output(['nix-store', '-qR', system], text=True).splitlines())
-
     # The guest imports the update from a read-only virtio disk with its network down.
     archive = work / 'update.nar'
     with archive.open('wb') as output:
-        subprocess.run(['nix-store', '--export', *sorted(closure(new) - closure(old))],
-                       stdout=output, check=True)
+        export_paths(sorted(closure(new) - closure(old)), output)
         output.truncate((output.tell() + 511) // 512 * 512)
     disk = ['-drive', f'if=none,file={archive},format=raw,readonly=on,id=update',
             '-device', 'virtio-blk-pci,drive=update']
