@@ -164,8 +164,8 @@ import base.path {
               (lib.cmakeFeature "CMAKE_CXX_COMPILER_ARG1" "-B${lib.getLib prev.stdenv.cc.libcxx}/lib")
             ];
           });
-          # Keep the tested native libraries; reuse NixBSD's boot and login fixes.
-          openssh = integration.openssh.overrideAttrs (old: {
+          inherit (integration) libedit;
+          openssh = prev.openssh.overrideAttrs (old: {
             # Disabled regression tests still pull in libredirect, which needs sys/xattr.h.
             preCheck = if old.doCheck or false then old.preCheck else "";
           });

@@ -11,7 +11,6 @@
   inputs = {
     builderBase.url = "github:iamanaws/nix-openbsd/openbsd-8.0";
     nixbsd.url = "github:iamanaws/nixbsd/openbsd";
-    nixbsd.inputs.nixpkgs.url = "github:NixOS/nixpkgs/478c8314389ef60a6286b825d8ab363ab62f73bd";
   };
 
   outputs =

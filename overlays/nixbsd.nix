@@ -1,11 +1,6 @@
 final: prev:
 let
   openbsdVersion = final.openbsd.version;
-  upstream = prev.path + "/pkgs/os-specific/bsd/openbsd/pkgs";
-  adapters = import (prev.path + "/pkgs/stdenv/adapters.nix") {
-    inherit (prev) lib config;
-    pkgs = final;
-  };
 in
 {
   gmp6 =
@@ -13,16 +8,6 @@ in
       import ../pkgs/openbsd/gmp prev.gmp6
     else
       prev.gmp6;
-  zlib =
-    if prev.stdenv.hostPlatform.isOpenBSD then
-      prev.zlib.overrideAttrs (old: {
-        # The shared-library probe uses zlib's full version script: madler/zlib#960.
-        env = (old.env or { }) // {
-          NIX_LDFLAGS = (old.env.NIX_LDFLAGS or "") + " --undefined-version";
-        };
-      })
-    else
-      prev.zlib;
   llvmPackages_21 =
     if prev.stdenv.hostPlatform.isOpenBSD then
       prev.llvmPackages_21.overrideScope (
@@ -38,36 +23,6 @@ in
       )
     else
       prev.llvmPackages_21;
-  # Nixpkgs now includes these fixes; the pinned NixBSD overlay still duplicates them.
-  stdenvAdapters = prev.stdenvAdapters // {
-    inherit (adapters) makeStatic makeStaticBinaries;
-  };
-  freebsd =
-    if prev.stdenv.hostPlatform.isLinux then
-      prev.freebsd.overrideScope (
-        _: _:
-        prev.lib.genAttrs [ "makefs" "mkimg" ] (
-          name:
-          # NixBSD applies its image-tool fixes outside the FreeBSD scope.
-          prev.freebsd.${name}.overrideAttrs (old: {
-            meta = old.meta // {
-              platforms = old.meta.platforms ++ prev.lib.platforms.linux;
-            };
-          })
-        )
-      )
-    else
-      prev.freebsd;
-  tcl = prev.tcl.overrideAttrs (old: {
-    # The pinned NixBSD overlay hardcodes the previous OpenBSD release.
-    configureFlags = map (
-      flag:
-      if flag == "tcl_cv_sys_version=OpenBSD-7.9" then
-        "tcl_cv_sys_version=OpenBSD-${openbsdVersion}"
-      else
-        flag
-    ) old.configureFlags;
-  });
   openbsd = prev.openbsd.overrideScope (
     openbsdFinal: openbsdPrev: {
       wrapperDir = openbsdPrev.wrapperDir or (import ../pkgs/openbsd/runtime-paths.nix).wrapperDir;
@@ -110,7 +65,7 @@ in
             patch
         ) old.patches;
       });
-      stand = (openbsdFinal.callPackage (upstream + "/stand/package.nix") { }).overrideAttrs (old: {
+      stand = openbsdPrev.stand.overrideAttrs (old: {
         nativeBuildInputs = old.nativeBuildInputs ++ [ final.buildPackages.perl ];
         postPatch = old.postPatch + ''
           stand="$BSDSRCDIR/sys/arch/amd64/stand"
@@ -123,42 +78,31 @@ in
               '-Ttext $(LINKADDR) --image-base=$(LOADADDR) --no-dynamic-linker -T ${../pkgs/openbsd/boot.ld} --defsym=_boot_base=$(LOADADDR)'
         '';
       });
-      rc =
-        let
-          # The pinned NixBSD rc recipe targets 7.9.
-          base =
-            if prev.lib.versionOlder openbsdVersion "8.0" then
-              openbsdPrev.rc
-            else
-              (openbsdFinal.callPackage (upstream + "/rc/package.nix") { }).overrideAttrs (old: {
-                # Adapt NixBSD's runtime integration to the updated rc script.
-                # Its /tmp cleanup also needs GNU find/xargs syntax.
-                postPatch = (old.postPatch or "") + ''
-                  # Migrate host keys only when OpenSSH supports their replacement.
-                  substituteInPlace "$BSDSRCDIR/etc/rc" \
-                    --replace-fail ' ''${_ssh_mldsa}.pub; then' \
-                      ' ''${_ssh_mldsa}.pub && ssh -Q key-plain | grep -Fxq ssh-mldsa44-ed25519; then'
-                  substituteInPlace "$BSDSRCDIR/etc/rc" \
-                    --replace-fail 'stat -f %Hr' '${prev.lib.getExe' openbsdFinal.stat "stat"} -f %Hr' \
-                    --replace-fail 'stat -f %Lr' '${prev.lib.getExe' openbsdFinal.stat "stat"} -f %Lr' \
-                    --replace-fail 'stat -qf %Hr,%Lr' '${prev.lib.getExe' openbsdFinal.stat "stat"} -qf %Hr,%Lr' \
-                    --replace-fail 'proto icmp6' 'proto 58' \
-                    --replace-fail 'proto carp' 'proto 112' \
-                    --replace-fail 'xargs -r0J % find -d %' 'xargs -r0I % find % -depth' \
-                    --replace-fail 'xargs -r0J % mv' 'xargs -r0I % mv'
-                  substituteInPlace "$BSDSRCDIR/etc/rc.d/rc.subr" \
-                    --replace-fail \
-                      'local _rcexec="su -fl -c ''${daemon_class} -s /bin/sh ''${daemon_user} -c"' \
-                      'local _rcexec="${prev.lib.getExe openbsdFinal.su} -fl -c ''${daemon_class} -s ${final.runtimeShell} ''${daemon_user} -c"' \
-                    --replace-fail '"''${_set_monitor}; \' \
-                      '"''${_set_monitor}; ''${nixbsd_environment:-:}; \' \
-                    --replace-fail '"$(id -R)"' '"$(${prev.lib.getExe' openbsdFinal.id "id"} -R)"' \
-                    --replace-fail '"$(id -u)"' '"$(${prev.lib.getExe' openbsdFinal.id "id"} -u)"'
-                '';
-              });
-        in
-        base.overrideAttrs (old: {
-          postPatch = old.postPatch + ''
+      rc = openbsdPrev.rc.overrideAttrs (old: {
+        # The 8.0 boot phases do not apply to the 7.9 upgrade image.
+        patches = map (
+          patch:
+          if openbsdVersion == "7.9" && builtins.baseNameOf patch == "boot-phases.patch" then
+            final.fetchurl {
+              url = "https://raw.githubusercontent.com/NixOS/nixpkgs/8e56e26b262bdca13c4bff7002c7c88b23b2a5ce/pkgs/os-specific/bsd/openbsd/pkgs/rc/boot-phases.patch";
+              hash = "sha256-YP3KjUTeUzjKOSSOc6e3LKM75I/l0Qlcu0+couZRCHc=";
+            }
+          else
+            patch
+        ) old.patches;
+        postPatch =
+          old.postPatch
+          + prev.lib.optionalString (prev.lib.versionAtLeast openbsdVersion "8.0") ''
+            # Migrate host keys only when OpenSSH supports their replacement.
+            substituteInPlace "$BSDSRCDIR/etc/rc" \
+              --replace-fail ' ''${_ssh_mldsa}.pub; then' \
+                ' ''${_ssh_mldsa}.pub && ssh -Q key-plain | grep -Fxq ssh-mldsa44-ed25519; then'
+            # Use GNU find and xargs for /tmp cleanup.
+            substituteInPlace "$BSDSRCDIR/etc/rc" \
+              --replace-fail 'xargs -r0J % find -d %' 'xargs -r0I % find % -depth' \
+              --replace-fail 'xargs -r0J % mv' 'xargs -r0I % mv'
+          ''
+          + ''
             # rc.d prints service names without a newline; delimit the early
             # NixBSD phases just like OpenBSD's other daemon groups.
             substituteInPlace "$BSDSRCDIR/etc/rc" \
@@ -182,13 +126,6 @@ in
                 'if [[ -d /var/crash ]] && command -v savecore >/dev/null; then' \
               --replace-fail '/usr/libexec/vi.recover' '${openbsdFinal.vi.recover}/libexec/vi.recover'
           '';
-        });
-      sys = (openbsdFinal.callPackage (upstream + "/sys/package.nix") { }).overrideAttrs (old: {
-        # NixBSD still needs TMPFS for /run/wrappers.
-        postPatch = old.postPatch + ''
-          substituteInPlace "$BSDSRCDIR/sys/conf/GENERIC" \
-            --replace-fail '#option		TMPFS' 'option		TMPFS'
-        '';
       });
     }
   );

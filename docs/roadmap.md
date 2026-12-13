@@ -57,10 +57,10 @@ the cross-built seed.
 
 1. Test the seed on its own in OpenBSD before building the native stages.
    Compile and run C and C++ programs, then build GNU Hello with the seed
-   tools. Nixpkgs has a [standalone seed test](https://github.com/NixOS/nixpkgs/blob/478c8314389ef60a6286b825d8ab363ab62f73bd/pkgs/stdenv/linux/test-bootstrap-tools.nix).
+   tools. Nixpkgs has a [standalone seed test](https://github.com/NixOS/nixpkgs/blob/aa994752b26810444f71141fd14eb427c0748824/pkgs/stdenv/linux/test-bootstrap-tools.nix).
 2. Check which compiler built the libc, shell and core tools selected by the
    final stage. A build-time dependency can leave no trace in the output.
-   The [Linux stdenv](https://github.com/NixOS/nixpkgs/blob/478c8314389ef60a6286b825d8ab363ab62f73bd/pkgs/stdenv/linux/default.nix)
+   The [Linux stdenv](https://github.com/NixOS/nixpkgs/blob/aa994752b26810444f71141fd14eb427c0748824/pkgs/stdenv/linux/default.nix)
    checks compiler provenance and limits the final runtime closure.
 3. Inventory the final stdenv's runtime dependencies and use
    `allowedRequisites` to catch unexpected additions at build time.

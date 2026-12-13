@@ -13,22 +13,17 @@
 let
   releases = import ../../pkgs/openbsd/release.nix;
   moduleArgs = { inherit config lib pkgs; };
-  nixosModules = "${nixbsd.inputs.nixpkgs}/nixos/modules";
-  daemon = "${nixbsd}/modules/services/system/nix-daemon.nix";
   baseConfiguration = nixbsd.outPath + "/configurations/openbsd-base";
   installerTools = "${nixbsd}/modules/installer/tools/tools.nix";
   activation = "${nixbsd}/modules/system/activation/activation-script.nix";
 in
 {
   disabledModules = [
-    "${nixosModules}/system/boot/loader/efi.nix"
-    daemon
     installerTools
     baseConfiguration
     activation
   ];
   imports = [
-    "${nixosModules}/programs/nushell.nix"
     (import ./package-lookup.nix { inherit nixbsd publishedBootstrap; })
     (
       let
@@ -125,39 +120,6 @@ in
         };
       }
     )
-    # Keep the shared EFI options without NixOS's systemd random-seed service.
-    (removeAttrs (import "${nixosModules}/system/boot/loader/efi.nix" moduleArgs) [ "config" ])
-    # The shared Nix module now declares these options itself.
-    (
-      let
-        original = import daemon moduleArgs;
-      in
-      lib.updateManyAttrsByPath [
-        {
-          path = [
-            "options"
-            "nix"
-          ];
-          update =
-            options:
-            removeAttrs options [
-              "enable"
-              "package"
-              "nrBuildUsers"
-            ];
-        }
-      ] original
-    )
-    (lib.mkAliasOptionModule
-      [ "services" "displayManager" "hiddenUsers" ]
-      [ "services" "xserver" "displayManager" "hiddenUsers" ]
-    )
-    # The portal module refers to FUSE even when disabled.
-    (lib.mkRemovedOptionModule [
-      "programs"
-      "fuse"
-      "enable"
-    ] "FUSE integration is not supported on OpenBSD.")
   ];
   options.openbsd.release = lib.mkOption {
     type = lib.types.enum releases.names;
