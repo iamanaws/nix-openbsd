@@ -53,6 +53,81 @@ import base.path {
             );
         in
         {
+          haskell =
+            let
+              inherit (prev.haskell.lib.compose) addSetupDepend disableSharedLibraries overrideCabal;
+              portsPatch =
+                file: hash:
+                final.fetchpatch {
+                  name = "${file}.patch";
+                  url = "https://raw.githubusercontent.com/openbsd/ports/20f5e9b9f03343a26f6023924b804b58f263c4c1/lang/ghc/patches/${file}";
+                  extraPrefix = "";
+                  inherit hash;
+                };
+              # Cabal must link internal libraries against their installed paths.
+              enableCabalRPaths = dir: ''
+                substituteInPlace ${dir}/src/Distribution/Simple/GHC/Build/Link.hs \
+                  --replace-fail 'supportRPaths OpenBSD = False' 'supportRPaths OpenBSD = True'
+              '';
+              withCabalRPaths = overrideCabal (old: {
+                postPatch = (old.postPatch or "") + enableCabalRPaths ".";
+              });
+              bootPkgs = prev.haskell.packages.ghc9103.override {
+                ghc = final.callPackage ./ghc-bootstrap.nix { };
+                buildHaskellPackages = bootPkgs;
+                packageSetConfig = self: super: {
+                  # Happy builds Cabal itself, so it must use the seed's unpatched Cabal.
+                  happy-lib = disableSharedLibraries super.happy-lib;
+                  Cabal_3_14_2_0 = withCabalRPaths super.Cabal_3_14_2_0;
+                  vector = addSetupDepend self.Cabal_3_14_2_0 super.vector;
+                };
+              };
+              # Nixpkgs' ghc912 alias currently selects a release candidate.
+              ghc9124 = (prev.haskell.compiler.ghc9124.override { inherit bootPkgs; }).overrideAttrs (old: {
+                patches = (old.patches or [ ]) ++ [
+                  # Use getexecpath(3) so ghc-pkg finds its database when invoked by a relative path.
+                  (portsPatch "patch-libraries_ghc-internal_src_GHC_Internal_System_Environment_ExecutablePath_hsc" "sha256-VyKhnn9fXJdtmxl7kXZCq12aBj8aVkY+tcOIv9pXVMg=")
+                  (portsPatch "patch-libraries_ghc-boot_GHC_BaseDir_hs" "sha256-7iso6tw8lZlGjyS0wVo3bfbS9FL53E0OvmQ8DAmmNBk=")
+                  ./ghc-openbsd-ibt.patch
+                ];
+                postPatch = old.postPatch + enableCabalRPaths "libraries/Cabal/Cabal";
+                # ld -r merges objects. The linker wrapper adds -liconv, which requires a static archive.
+                postInstall = old.postInstall + ''
+                  ghc-settings-edit "$settingsFile" "Merge objects command" "${final.stdenv.cc.bintools.bintools}/bin/ld"
+                '';
+              });
+            in
+            prev.haskell
+            // {
+              compiler = prev.haskell.compiler // {
+                inherit ghc9124;
+                ghc912 = ghc9124;
+              };
+              packages = prev.haskell.packages // {
+                ghc912 = final.haskell.packages.ghc9124;
+                ghc9124 = prev.haskell.packages.ghc9124.override {
+                  packageSetConfig = _: super: {
+                    network = overrideCabal (old: {
+                      # OpenBSD recvmsg returns MSG_DONTWAIT (0x80) on nonblocking sockets.
+                      postPatch = (old.postPatch or "") + ''
+                        substituteInPlace tests/Network/Socket/ByteStringSpec.hs \
+                          --replace-fail 'flags `shouldBe` mempty' 'flags `shouldBe` 0x80'
+                      '';
+                    }) super.network;
+                    cabal-install = super.cabal-install.overrideScope (
+                      cabalFinal: cabalPrev: {
+                        Cabal_3_18_1_0 = withCabalRPaths cabalPrev.Cabal_3_18_1_0;
+                        # Cabal 3.18 requires newer versions than GHC 9.12.4 bundles.
+                        process = cabalFinal.process_1_6_30_0;
+                        semaphore-compat = cabalFinal.semaphore-compat_2_0_1;
+                        # Vector's test plugins link against GHC and need its bundled process.
+                        inherit (super) vector;
+                      }
+                    );
+                  };
+                };
+              };
+            };
           rust_1_99 = final.callPackage ./native-rust.nix {
             rust = prev.rust_1_99;
             bootstrap = final.callPackage ./rust-bootstrap.nix { };

@@ -1,0 +1,90 @@
+Emit ENDBR64 at indirect branch targets on OpenBSD amd64, including
+the runtime entry points and Haskell callbacks called from C.
+
+--- a/compiler/GHC/CmmToAsm/X86/Ppr.hs
++++ b/compiler/GHC/CmmToAsm/X86/Ppr.hs
+@@ -76,6 +76,17 @@
+ pprNatCmmDecl config proc@(CmmProc top_info entry_lbl _ (ListGraph blocks)) =
+   let platform = ncgPlatform config
+       top_info_table = topInfoTable proc
++
++      -- Indirect branches can reach procedure entries, continuations
++      -- with info tables, and switch targets in a jump table.
++      needsEndbr bid = platformArch platform == ArchX86_64
++                    && platformOS platform == OSOpenBSD
++                    && setMember bid indirectTargets
++      indirectTargets = setFromList (entryBlocks proc ++
++          [ dest | BasicBlock _ instrs <- blocks
++                 , jump@JMP_TBL{} <- instrs
++                 , dest <- jumpDestsOfInstr jump ])
++
+       -- we need a label to delimit the proc code (e.g. in debug builds). When
+       -- we have an info table, we reuse the info table label. Otherwise we use
+       -- the entry label.
+@@ -119,7 +130,7 @@
+         Just _  -> empty
+ 
+       -- Proc's basic blocks
+-    , vcat (map (pprBasicBlock config top_info) blocks)
++    , vcat (map (pprBasicBlock config top_info needsEndbr) blocks)
+       -- Note that even the first block gets a label, because with branch-chain
+       -- elimination, it might be the target of a goto.
+ 
+@@ -160,10 +171,11 @@
+    then line (text "\t.size" <+> pprAsmLabel platform lbl <> text ", .-" <> pprAsmLabel platform lbl)
+    else empty
+ 
+-pprBasicBlock :: IsDoc doc => NCGConfig -> LabelMap RawCmmStatics -> NatBasicBlock Instr -> doc
+-pprBasicBlock config info_env (BasicBlock blockid instrs)
++pprBasicBlock :: IsDoc doc => NCGConfig -> LabelMap RawCmmStatics -> (BlockId -> Bool) -> NatBasicBlock Instr -> doc
++pprBasicBlock config info_env needsEndbr (BasicBlock blockid instrs)
+   = maybe_infotable $
+     pprLabel platform block_label $$
++    ppWhen (needsEndbr blockid) (line (text "\tendbr64")) $$
+     vcat (map (pprInstr platform) instrs) $$
+     ppWhen (ncgDwarfEnabled config) (
+       -- Emit both end labels since this may end up being a standalone
+--- a/rts/StgCRun.c
++++ b/rts/StgCRun.c
+@@ -379,6 +379,9 @@
+         STG_HIDDEN STG_RUN "\n"
+ #endif
+         STG_RUN ":\n\t"
++#if defined(openbsd_HOST_OS)
++        "endbr64\n\t"
++#endif
+         /*
+          * See Note [Windows Stack allocations]
+          */
+@@ -496,6 +499,9 @@
+ 
+         ".globl " STG_RETURN "\n"
+          STG_RETURN ":\n\t"
++#if defined(openbsd_HOST_OS)
++        "endbr64\n\t"
++#endif
+ 
+         "movq %%rbx, %%rax\n\t"   /* Return value in R1  */
+ 
+--- a/rts/adjustor/NativeAmd64Asm.S
++++ b/rts/adjustor/NativeAmd64Asm.S
+@@ -43,6 +43,9 @@
+  * Adjustor for a call with less than 6 integer arguments.
+  * ------------------------------------------------------------------ */
+ DECLARE_CSYM(simple_ccall_adjustor)
++#if defined(openbsd_HOST_OS)
++    endbr64
++#endif
+     // Shuffle the argument registers down
+     mov %r8, %r9
+     mov %rcx, %r8
+@@ -64,6 +67,9 @@
+  * Adjustor for a call with 6 or more integer arguments.
+  * ------------------------------------------------------------------ */
+ DECLARE_CSYM(complex_ccall_adjustor)
++#if defined(openbsd_HOST_OS)
++    endbr64
++#endif
+     push %r9
+     pushq complex_ccall_ret_code_ptr(%rip)
+     // Shuffle the argument registers down
