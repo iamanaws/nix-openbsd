@@ -1,9 +1,9 @@
 # Run with: nix eval --impure --json --file tests/base/default.nix passed
 {
   flakeRef ? "path:" + toString ../..,
+  flake ? builtins.getFlake flakeRef,
 }:
 let
-  flake = builtins.getFlake flakeRef;
   inherit (flake.inputs.nixbsd.inputs.nixpkgs) lib;
   base = flake.nixosConfigurations.openbsd-base;
   native = flake.lib.mkNativeSystem { modules = [ ]; };

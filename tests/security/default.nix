@@ -1,8 +1,8 @@
 {
   flakeRef ? "path:" + toString ../..,
+  flake ? builtins.getFlake flakeRef,
 }:
 let
-  flake = builtins.getFlake flakeRef;
   enabled = flake.nixosConfigurations.openbsd-native;
   disabled = enabled.extendModules {
     modules = [ ({ lib, ... }: { security.doas.enable = lib.mkForce false; }) ];

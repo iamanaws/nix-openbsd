@@ -174,7 +174,8 @@ class Runtime:
     def build(self, name, installables, extra=()):
         link = self.work / 'outputs' / name
         link.parent.mkdir(exist_ok=True)
-        self.command(['nix', 'build', '--accept-flake-config', '--max-jobs', '1', '--cores', '2',
+        limits = [] if name == 'local' else ['--max-jobs', '1', '--cores', '2']
+        self.command(['nix', 'build', '--accept-flake-config', *limits,
                       '--builders', '', '--out-link', link, *extra, *installables])
         return link.resolve(strict=True)
 
@@ -225,28 +226,6 @@ class Runtime:
         self.deadline = time.monotonic() + self.timeout
         if name == 'local':
             self.build('local', [self.ref + '#checks.' + self.args.host_system + '.local'])
-            self.command(['nix', 'eval', '--impure', '--json', '--file',
-                          self.source / 'tests/base/default.nix', '--argstr', 'flakeRef', str(self.source), 'passed'])
-            self.command(['nix', 'eval', '--impure', '--json', '--file',
-                          self.source / 'tests/security/default.nix', '--argstr', 'flakeRef', str(self.source), 'passed'])
-            self.command(['nix', 'eval', '--impure', '--json', '--file',
-                          self.source / 'tests/mail/default.nix', '--argstr', 'flakeRef', str(self.source), 'passed'])
-            self.command(['nix', 'eval', '--impure', '--json', '--file',
-                          self.source / 'tests/maintenance/default.nix', '--argstr', 'flakeRef', str(self.source), 'passed'])
-            self.command(['nix', 'eval', '--impure', '--json', '--file',
-                          self.source / 'tests/dhcp/default.nix', '--argstr', 'flakeRef', str(self.source), 'passed'])
-            self.command(['nix', 'eval', '--impure', '--json', '--file',
-                          self.source / 'tests/slaac/default.nix', '--argstr', 'flakeRef', str(self.source), 'passed'])
-            self.command(['nix', 'eval', '--impure', '--json', '--file',
-                          self.source / 'tests/vm/images.nix', '--argstr', 'flakeRef', str(self.source), 'passed'])
-            self.command(['nix', 'eval', '--impure', '--json', '--file',
-                          self.source / 'tests/network/default.nix', '--argstr', 'flakeRef', str(self.source), 'passed'])
-            self.command(['nix', 'eval', '--impure', '--json', '--file',
-                          self.source / 'tests/isolation/default.nix', '--argstr', 'flakeRef', str(self.source), 'passed'])
-            self.command(['nix', 'eval', '--impure', '--json', '--file',
-                          self.source / 'tests/sandbox-packages/default.nix', '--argstr', 'flakeRef', str(self.source), 'passed'])
-            self.command(['nix', 'eval', '--impure', '--json', '--file',
-                          self.source / 'tests/sandbox-nix/default.nix', '--argstr', 'flakeRef', str(self.source), 'passed'])
         elif name == 'base':
             self.command(['bash', self.source / 'tests/base/run.sh', '--max-jobs', '1', '--cores', '2', '--builders', ''])
         elif name in NATIVE:

@@ -16,7 +16,13 @@ nix run .#test -- --list
 ```
 
 VM suites run on x86_64 Linux, normally with KVM. Local checks also run on other
-supported hosts. Suites run sequentially.
+supported hosts. VM suites run sequentially.
+
+[Local checks](../tests/local.nix) evaluate the test configurations together.
+Nix can run and cache the runner, generation and snapshot tests independently.
+[Native targets](../tests/targets.nix) group the fixtures for the requested VM
+suites into one build. Before building, the guest checks that its output paths
+match the host's plan. It exports only the paths the host is missing.
 
 ## Suites
 

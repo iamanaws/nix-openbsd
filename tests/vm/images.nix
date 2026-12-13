@@ -1,9 +1,9 @@
 {
-  flakeRef,
+  flakeRef ? "path:" + toString ../..,
+  flake ? builtins.getFlake flakeRef,
   system ? "x86_64-linux",
 }:
 let
-  flake = builtins.getFlake flakeRef;
   template = (import (flake.templates.native-system.path + "/flake.nix")).outputs {
     nix-openbsd = flake;
   };

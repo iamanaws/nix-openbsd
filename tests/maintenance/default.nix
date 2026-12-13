@@ -1,8 +1,8 @@
 {
   flakeRef ? "path:" + toString ../..,
+  flake ? builtins.getFlake flakeRef,
 }:
 let
-  flake = builtins.getFlake flakeRef;
   base = flake.nixosConfigurations.openbsd-native;
   cfg = (base.extendModules { modules = [ { services.maintenance.enable = true; } ]; }).config;
 in

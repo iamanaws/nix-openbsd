@@ -534,7 +534,7 @@
           {
             local = import ./tests/local.nix {
               pkgs = hostPackages.${hostSystem};
-              source = self.outPath;
+              flake = self;
             };
           }
           // lib.optionalAttrs (hostSystem == system) {
