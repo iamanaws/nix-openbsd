@@ -1,7 +1,7 @@
 # NixBSD fixes for review
 
-Three independent patches against pinned NixBSD `c292e27`.
-They are not applied here; local adapters remain active.
+The three patches below apply independently to [NixBSD `fa821ab`](https://github.com/nix-community/nixbsd/tree/fa821ab6c2a09dfb0411cbe52df25fe878b0f8b4).
+The local adapters remain active in nix-openbsd.
 
 | Patch | Change | Adapter to retire after updating the pin |
 | --- | --- | --- |
@@ -21,3 +21,27 @@ afterward. They build no packages or modify repository files.
 
 Before retiring adapters, validate FreeBSD evaluation and OpenBSD boot,
 service startup and shutdown with the updated pin. Submit patches separately.
+
+## Candidates for later NixBSD work
+
+Compare the [OpenBSD fork](https://github.com/iamanaws/nixbsd/tree/openbsd)
+with upstream before moving any of these. Keep the OpenBSD changes scoped
+to that platform and check FreeBSD base, extra, netboot and a jail at each step.
+
+With Nixpkgs `7d4b60cc1654` and `aa994752b268`, the FreeBSD base, extra,
+netboot and a simple nginx jail evaluated successfully. Two examples failed
+on both pins. FreeBSD lacks `xfce4-session` for `graphical`, and the Immich
+example in `freebsd-jails` still uses the removed `pgvecto-rs` extension.
+Test a minimal jail separately and boot FreeBSD before upstreaming.
+
+| Area | Candidate and regression check |
+| --- | --- |
+| [Activation](../../modules/system/nixpkgs.nix) | Use the configured root device, including DUIDs, for fsck and remount. Check that fsck runs once and mount helpers are on PATH. |
+| [Login and accounts](../../modules/system/openbsd.nix) | Follow the selected serial or video console for getty. Preserve locked accounts, install shells before building the password database and propagate wrapper failures. |
+| [Startup](../../overlays/nixbsd.nix) | Exercise missing netstart and PF rules, optional daemons and recovery tools, and OpenBSD's sysctl flags. |
+| [Networking](../../modules/system/openbsd.nix) | Check MTU, IPv6 address priority, default routes, duplicate address detection and dhcpcd process matching before starting services. |
+| [Images](../../vm/native.nix) | Derive device ownership from the target release, avoid extra disk copies and test sparse images. Isolate the OpenBSD disklabel changes from FreeBSD image tools. |
+| Trust store | Test the standard certificate path in a temporary builder with a real TLS client. |
+
+Keep release and errata selection, the native bootstrap, deployment policy
+and the [extended VM fixtures](../../tests/nixbsd/README.md) in nix-openbsd.
