@@ -45,10 +45,8 @@ that has dependencies.
 
 1. Test Zig's self-hosted x86_64 backend on stock OpenBSD with indirect branch
    tracking (IBT). The native LLVM build and ncdu pass with IBT enabled.
-2. Build GHC and test a Haskell package with Cabal. The OpenBSD 8.0 GHC
-   bootstrap compiler has compiled, linked and run a program using `containers`
-   and `Cabal-syntax`.
-3. Run the full upstream test suites for Rust, Cargo, Ruby and PHP.
+2. Run the full upstream test suites for GHC, Cabal, cabal-install, Rust,
+   Cargo, Ruby and PHP.
 
 ## Native bootstrap
 

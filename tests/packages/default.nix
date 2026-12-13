@@ -9,6 +9,7 @@
   inherit (callPackage ./ruby.nix { }) redcarpet;
 
   cargo = callPackage ./rust.nix { };
+  haskell = callPackage ./haskell.nix { };
   nodejs = callPackage ./nodejs.nix { };
   packages = callPackage ./consumer.nix { };
   libevent = callPackage ./libevent.nix { };

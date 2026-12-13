@@ -40,6 +40,15 @@ supported hosts. Suites run sequentially.
 branch protection and runs ripgrep with PCRE2. Git builds with Rust enabled
 and runs its own install check.
 
+`checks.x86_64-openbsd.haskell` uses Happy to generate a parser, then builds
+and tests it offline with GHC and Cabal. It installs the parser as a shared
+library and runs the linked executable after moving the build directory
+and unsetting `LD_LIBRARY_PATH`.
+
+With GHC 9.12.4 and cabal-install 3.18.1.0, use `-j` for parallel builds.
+If you pass `--semaphore`, Cabal warns that the semaphore versions differ
+and falls back to ordinary parallel jobs.
+
 `checks.x86_64-openbsd.zig` compiles and runs a libc test, checks the ELF
 interpreter and library search path, and verifies that the installed ncdu
 exports the expected file size. It also links against a directory containing
