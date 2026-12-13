@@ -190,15 +190,10 @@ class Runtime:
             raise RuntimeError(self.prepare_error)
         if self.prepared is not None:
             return self.prepared
-        wanted = [s for s in self.suites if s in GENERATIONS or s in ['packages', 'go', 'dhcp', 'slaac', 'network', 'isolation', 'sandbox-packages', 'sandbox-nix']]
-        if any(s in GENERATIONS or s in ['vm', 'workflow', 'dhcp', 'slaac', 'network', 'isolation', 'sandbox-packages', 'sandbox-nix'] for s in self.suites):
-            wanted.insert(0, 'base')
-        wanted = list(dict.fromkeys(wanted))
         try:
-            select = '{ ' + ' '.join(json.dumps(s) + ' = null;' for s in wanted) + ' }'
             expected = json.loads(self.command([
-                'nix', 'eval', '--json', *self.target_args(), 'nativeTargets', '--apply',
-                't: builtins.mapAttrs (_: p: p.outPath) (builtins.intersectAttrs ' + select + ' t)',
+                'nix', 'eval', '--json', *self.target_args(),
+                '--argstr', 'suites', ' '.join(self.suites), 'nativePaths',
             ], capture=True))
             targets = self.work / 'native-targets.json'
             targets.write_text(json.dumps(expected, indent=2) + '\n')
@@ -266,20 +261,11 @@ class Runtime:
             self.command(command, env=self.env | {'OPENBSD_VM_TIMEOUT': str(self.timeout)})
         elif name == 'packages':
             self.ensure_prepared()
-        elif name == 'go':
-            inputs = self.ensure_prepared()
-            command = [sys.executable, '-B', self.source / 'tests/go/run.py',
-                       '--source', self.source, '--launcher', self.launcher,
-                       '--inputs', inputs['go'], '--timeout', str(self.timeout),
-                       '--vm-state', self.work / 'native-preparation/state']
-            if self.args.keep:
-                command.append('--keep')
-            self.command(command)
-        elif name in ['dhcp', 'slaac', 'network', 'isolation', 'sandbox-packages', 'sandbox-nix']:
+        elif name in ['go', 'dhcp', 'slaac', 'network', 'isolation', 'sandbox-packages', 'sandbox-nix']:
             inputs = self.ensure_prepared()
             command = [sys.executable, '-B', self.source / ('tests/' + name + '/run.py'),
                        '--source', self.source, '--launcher', self.launcher,
-                       '--fixtures', inputs[name], '--timeout', str(self.timeout),
+                       '--inputs' if name == 'go' else '--fixtures', inputs[name], '--timeout', str(self.timeout),
                        '--vm-state', self.work / 'native-preparation/state']
             if self.args.keep:
                 command.append('--keep')

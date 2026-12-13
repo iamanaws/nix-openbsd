@@ -25,12 +25,20 @@ if '--query' in args:
     if args[-1].endswith('recipes'):
         print('/nix/store/11111111111111111111111111111111-recipes')
 elif '--export' in args:
+    assert sys.stdin.read() == '/nix/store/11111111111111111111111111111111-recipes\\n'
     sys.stdout.buffer.write(b'recipes')
+elif '--check-validity' in args:
+    closure = sys.stdin.read().splitlines()
+    assert len(closure) == 2
+    if not os.environ.get('CACHED'):
+        print(closure[-1])
 elif '--import' in args:
     assert sys.stdin.buffer.read() == b'outputs'
-    print('/nix/store/22222222222222222222222222222222-native')
+    if not os.environ.get('CACHED'):
+        print('/nix/store/22222222222222222222222222222222-native')
 elif '--add-root' in args:
-    pathlib.Path(args[args.index('--add-root')+1]).symlink_to(args[-1])
+    root, = sys.stdin.read().splitlines()
+    pathlib.Path(args[args.index('--add-root')+1]).symlink_to(root)
 else:
     raise AssertionError(args)
 ''')
@@ -41,19 +49,29 @@ assert input() == 'root'
 print('Password:', flush=True)
 assert input() == 'toor'
 print('root@guest:~#', flush=True)
+assert 'stty -echo' in input()
+print('\\nTEST_GUEST_READY', flush=True)
+
+def done(command):
+    print('\\n' + re.search('TEST_COMMAND_[a-z0-9]+', command).group() + ':0', flush=True)
+
 command = input()
 url = re.search(r'http://[^ ]+', command).group().replace('10.0.2.2', '127.0.0.1')
+assert '--retry' in command and ' -I ' in command
+assert urllib.request.urlopen(urllib.request.Request(url, method='HEAD')).status == 200
 assert urllib.request.urlopen(url).read() == b'recipes'
-print('\\nIMPORT_DONE:0', flush=True)
+done(command)
 command = input()
 if '--all;' in command:
     export = re.search(r'NATIVE_EXPORT_URL=([^ ]+)', command).group(1).replace('10.0.2.2', '127.0.0.1')
-    known = re.search(r'NATIVE_KNOWN_URL=([^ ]+)', command).group(1).replace('10.0.2.2', '127.0.0.1')
-    assert b'-base' in urllib.request.urlopen(known).read()
+    root = b'/nix/store/22222222222222222222222222222222-native\\n'
+    closure = b'/nix/store/00000000000000000000000000000000-base\\n' + root
+    missing = urllib.request.urlopen(export + '/missing', data=root + b'\\n' + closure).read()
+    assert missing == (b'' if os.environ.get('CACHED') else root)
     if not os.environ.get('SKIP_EXPORT'):
-        request = urllib.request.Request(export, data=b'outputs', method='PUT')
+        request = urllib.request.Request(export + '/outputs.nar', data=b'outputs', method='PUT')
         assert urllib.request.urlopen(request).status == 200
-print('\\nTEST_DONE:0', flush=True)
+done(command)
 assert input() == 'shutdown -p now'
 ''')
 
@@ -63,13 +81,15 @@ assert input() == 'shutdown -p now'
         path.chmod(0o755)
         return path
 
-    def run_runner(self, *flags, skip_export=False):
+    def run_runner(self, *flags, skip_export=False, cached=False):
         env = os.environ | {
             'PATH': str(self.bin) + os.pathsep + os.environ['PATH'],
             'OPENBSD_VM_TIMEOUT': '10',
         }
         if skip_export:
             env['SKIP_EXPORT'] = '1'
+        if cached:
+            env['CACHED'] = '1'
         return subprocess.run([
             sys.executable, str(Path(__file__).with_name('run.py')),
             str(self.launcher), '/nix/store/11111111111111111111111111111111-recipes',
@@ -79,10 +99,15 @@ assert input() == 'shutdown -p now'
     def test_all_imports_and_roots_outputs(self):
         result = self.run_runner('--all')
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        root = self.state / 'outputs/22222222222222222222222222222222-native'
-        self.assertTrue(root.is_symlink())
-        self.assertFalse((self.state / 'native-outputs.nar').exists())
-        self.assertFalse((self.state / 'recipes.nar').exists())
+        root = self.state / 'outputs/.gc-root'
+        self.assertEqual(os.readlink(root), '/nix/store/22222222222222222222222222222222-native')
+        self.assertFalse(list(self.state.glob('*.nar')))
+
+    def test_cached_outputs_are_still_rooted(self):
+        result = self.run_runner('--all', cached=True)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual((self.state / 'imported-paths').read_text(), '')
+        self.assertTrue((self.state / 'outputs/.gc-root').is_symlink())
 
     def test_existing_mode_needs_no_export(self):
         result = self.run_runner('--nix')
@@ -90,7 +115,7 @@ assert input() == 'shutdown -p now'
         self.assertFalse((self.state / 'outputs').exists())
 
     def test_stale_export_cannot_pass_a_new_run(self):
-        (self.state / 'native-outputs.nar').write_bytes(b'outputs')
+        (self.state / 'outputs.nar').write_bytes(b'outputs')
         result = self.run_runner('--all', skip_export=True)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('Guest did not export native outputs', result.stderr)

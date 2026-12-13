@@ -107,30 +107,12 @@ assert lib.any (
 {
   passed = true;
   inherit client server;
-  all = pkgs.linkFarm "openbsd-dhcp-tests" [
-    {
-      name = "client";
-      path = client.config.system.build.toplevel;
-    }
-    {
-      name = "server";
-      path = server.config.system.build.toplevel;
-    }
-    {
-      name = "renewal";
-      path = pkgs.writeText "dhcpd-renewal.conf" (dhcpConfig "192.0.2.254");
-    }
-    {
-      name = "invalid";
-      path = pkgs.writeText "dhcpleased-invalid.conf" "invalid dhcpleased configuration\n";
-    }
-    {
-      name = "daemon-source";
-      path = pkgs.openbsd.dhcpleased.src;
-    }
-    {
-      name = "control-source";
-      path = pkgs.openbsd.dhcpleasectl.src;
-    }
-  ];
+  all = pkgs.linkFarm "openbsd-dhcp-tests" {
+    client = client.config.system.build.toplevel;
+    server = server.config.system.build.toplevel;
+    renewal = pkgs.writeText "dhcpd-renewal.conf" (dhcpConfig "192.0.2.254");
+    invalid = pkgs.writeText "dhcpleased-invalid.conf" "invalid dhcpleased configuration\n";
+    daemon-source = pkgs.openbsd.dhcpleased.src;
+    control-source = pkgs.openbsd.dhcpleasectl.src;
+  };
 }

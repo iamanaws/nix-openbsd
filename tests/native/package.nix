@@ -232,46 +232,11 @@ let
   );
   testPython = pkgs.nativeTestPython;
   toolchain = pkgs.nativeToolchain;
-in
-{
-  inherit
-    testPython
-    stdenv
-    smoke
-    library
-    pkgs
-    toolchain
-    ;
-  toolchainOutputs = lib.concatMap (package: map (output: package.${output}) package.outputs) [
-    toolchain.llvm
-    toolchain.clang
-    toolchain.lld
-  ];
-  nativeNix = import nixPackageSource {
-    inherit pkgs;
-    nixbsdSource = store nixbsdSource;
-  };
   fetched = stdenv.fetchurlBoot {
     url = "file://${builtins.toFile "native-fetch-source" fetchText}";
     sha256 = builtins.hashString "sha256" fetchText;
   };
   noLibc = pkgs.mkStdenvNoLibs stdenv;
-  toolchainChecks = import ./toolchain-checks.nix {
-    inherit
-      stdenv
-      lib
-      nonce
-      toolchain
-      ;
-    compiler-rt = stdenv.openbsdBootstrap.compiler-rt;
-    python3 = testPython;
-  };
-  cxxChecks = import ./cxx-checks.nix {
-    inherit lib;
-    libcxx = stdenv.cc.libcxx;
-    llvmSrc = pkgs.llvmPackages.llvm.monorepoSrc;
-    python3 = testPython;
-  };
   libraries = import ./libraries.nix {
     inherit stdenv lib nonce;
     compiler-rt = stdenv.openbsdBootstrap.compiler-rt;
@@ -306,4 +271,58 @@ in
       '';
     }
   );
+in
+{
+  inherit
+    testPython
+    libraries
+    fetched
+    noLibc
+    consumer
+    stdenv
+    smoke
+    library
+    pkgs
+    toolchain
+    ;
+  toolchainOutputs = lib.concatMap (package: map (output: package.${output}) package.outputs) [
+    toolchain.llvm
+    toolchain.clang
+    toolchain.lld
+  ];
+  nativeNix = import nixPackageSource {
+    inherit pkgs;
+    nixbsdSource = store nixbsdSource;
+  };
+  toolchainChecks = import ./toolchain-checks.nix {
+    inherit
+      stdenv
+      lib
+      nonce
+      toolchain
+      ;
+    compiler-rt = stdenv.openbsdBootstrap.compiler-rt;
+    python3 = testPython;
+  };
+  cxxChecks = import ./cxx-checks.nix {
+    inherit lib;
+    libcxx = stdenv.cc.libcxx;
+    llvmSrc = pkgs.llvmPackages.llvm.monorepoSrc;
+    python3 = testPython;
+  };
+  # Exercise bootstrap overrides and fetchers without building either dependency.
+  client =
+    assert builtins.isString noLibc.drvPath;
+    assert builtins.isString pkgs.netbsd.source.drvPath;
+    pkgs.linkFarm "openbsd-native-client-${nonce}" {
+      inherit
+        libraries
+        fetched
+        testPython
+        smoke
+        consumer
+        library
+        ;
+      inherit (pkgs) hello zlib pigz;
+    };
 }

@@ -148,34 +148,13 @@ assert lib.any (
 {
   passed = true;
   inherit client server;
-  all = pkgs.linkFarm "openbsd-slaac-tests" [
-    {
-      name = "client";
-      path = client.config.system.build.toplevel;
-    }
-    {
-      name = "server";
-      path = server.config.system.build.toplevel;
-    }
-    {
-      name = "changed";
-      path = pkgs.writeText "rad-changed.conf" (advertisements "2001:db8:200" "54");
-    }
-    {
-      name = "no-temporary";
-      path = noTemporary.config.system.build.toplevel;
-    }
-    {
-      name = "explicit-static";
-      path = staticOverride.config.system.build.toplevel;
-    }
-    {
-      name = "daemon-source";
-      path = pkgs.openbsd.slaacd.src;
-    }
-    {
-      name = "control-source";
-      path = pkgs.openbsd.slaacctl.src;
-    }
-  ];
+  all = pkgs.linkFarm "openbsd-slaac-tests" {
+    client = client.config.system.build.toplevel;
+    server = server.config.system.build.toplevel;
+    changed = pkgs.writeText "rad-changed.conf" (advertisements "2001:db8:200" "54");
+    no-temporary = noTemporary.config.system.build.toplevel;
+    explicit-static = staticOverride.config.system.build.toplevel;
+    daemon-source = pkgs.openbsd.slaacd.src;
+    control-source = pkgs.openbsd.slaacctl.src;
+  };
 }

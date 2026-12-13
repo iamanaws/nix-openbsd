@@ -16,16 +16,12 @@ assert builtins.all pkgs.lib.isDerivation (builtins.attrValues packages);
   passed = true;
   # Nixpkgs' inputDerivation retains complete build inputs without building the
   # package itself. Fresh outputs are requested only by the runtime suite.
-  all = pkgs.linkFarm "openbsd-sandbox-package-inputs" (
-    pkgs.lib.mapAttrsToList (name: path: { inherit name path; }) {
-      inherit (pkgs) python3 sqlite;
-      cc = pkgs.stdenv.cc;
-      libcxx = pkgs.lib.getLib pkgs.stdenv.cc.libcxx;
-      inherit (pkgs.openbsd) ifconfig pfctl;
-      source = flake.outPath;
-      build-inputs = pkgs.linkFarm "openbsd-sandbox-package-build-inputs" (
-        pkgs.lib.mapAttrsToList (name: path: { inherit name path; }) inputs
-      );
-    }
-  );
+  all = pkgs.linkFarm "openbsd-sandbox-package-inputs" {
+    inherit (pkgs) python3 sqlite;
+    cc = pkgs.stdenv.cc;
+    libcxx = pkgs.lib.getLib pkgs.stdenv.cc.libcxx;
+    inherit (pkgs.openbsd) ifconfig pfctl;
+    source = flake.outPath;
+    build-inputs = pkgs.linkFarm "openbsd-sandbox-package-build-inputs" inputs;
+  };
 }

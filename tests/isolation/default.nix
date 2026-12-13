@@ -17,7 +17,18 @@ let
       '';
   inputs = {
     inherit probe;
-    tests = ./.;
+    tests = pkgs.lib.fileset.toSource {
+      root = ./.;
+      fileset = pkgs.lib.fileset.fileFilter (
+        file:
+        file.name == "build.nix"
+        || file.hasExt "sh"
+        ||
+          (file.hasExt "cc" || file.hasExt "py")
+          && file.name != "run.py"
+          && !(pkgs.lib.hasPrefix "snapshot-copy." file.name)
+      ) ./.;
+    };
     inherit (pkgs)
       bash
       coreutils
@@ -26,9 +37,6 @@ let
       ;
     input = pkgs.writeText "isolation-read-only-input" "declared input\n";
   };
-  fixtures =
-    name: paths:
-    pkgs.linkFarm name (pkgs.lib.mapAttrsToList (name: path: { inherit name path; }) paths);
 in
 assert pkgs.stdenv.buildPlatform.isOpenBSD;
 assert base.config.nix.settings.sandbox == false;
@@ -43,10 +51,10 @@ assert builtins.all (
 ) buildUsers;
 {
   passed = true;
-  all = fixtures "openbsd-isolation-tests" (
+  all = pkgs.linkFarm "openbsd-isolation-tests" (
     inputs
     // {
-      builder = fixtures "openbsd-isolation-builder-inputs" inputs;
+      builder = pkgs.linkFarm "openbsd-isolation-builder-inputs" inputs;
       inherit (pkgs) go nix;
       managedSystems = managed.all;
       cc = pkgs.stdenv.cc;

@@ -8,7 +8,7 @@ let
   nativeTests = import ../native {
     nixbsd = flake.inputs.nixbsd;
     scriptPkgs = pkgs;
-    nativeProject = flake.outPath;
+    project = flake.outPath;
     cores = 2;
     memorySize = 4096;
   };
@@ -17,19 +17,15 @@ assert flake.nixosConfigurations.openbsd-native.config.nix.settings.sandbox == f
 assert flake.nixosConfigurations.openbsd-native.config.nix.settings.sandbox-fallback == false;
 {
   passed = true;
-  all = pkgs.linkFarm "openbsd-sandbox-nix-inputs" (
-    pkgs.lib.mapAttrsToList (name: path: { inherit name path; }) {
-      inherit (pkgs) python3 coreutils;
-      inherit (pkgs.openbsd) ifconfig pfctl;
-      source = flake.outPath;
-      native-tests = nativeTests.guestTest;
-      pty-script = ../nixbsd/pty.sh;
-      pty-fixtures = pkgs.callPackage ../nixbsd/pty-fixtures.nix { };
-      isolation = (import ../isolation { inherit flake; }).all;
-      sandbox-packages = (import ../sandbox-packages { inherit flake; }).all;
-      build-inputs = pkgs.linkFarm "openbsd-sandbox-nix-build-inputs" (
-        pkgs.lib.mapAttrsToList (name: path: { inherit name path; }) inputs
-      );
-    }
-  );
+  all = pkgs.linkFarm "openbsd-sandbox-nix-inputs" {
+    inherit (pkgs) python3 coreutils;
+    inherit (pkgs.openbsd) ifconfig pfctl;
+    source = flake.outPath;
+    native-tests = nativeTests.guestTest;
+    pty-script = ../nixbsd/pty.sh;
+    pty-fixtures = pkgs.callPackage ../nixbsd/pty-fixtures.nix { };
+    isolation = (import ../isolation { inherit flake; }).all;
+    sandbox-packages = (import ../sandbox-packages { inherit flake; }).all;
+    build-inputs = pkgs.linkFarm "openbsd-sandbox-nix-build-inputs" inputs;
+  };
 }

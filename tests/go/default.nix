@@ -68,54 +68,19 @@ in
     standard
     application
     ;
-  all = pkgs.linkFarm "openbsd-go-tests" [
-    {
-      name = "toolchain";
-      path = pkgs.go;
-    }
-    {
-      name = "bootstrap";
-      path = pkgs.go.goBootstrap;
-    }
-    {
-      name = "shfmt";
-      path = pkgs.shfmt;
-    }
-    {
-      name = "patchelf";
-      path = pkgs.patchelf;
-    }
-    {
-      name = "go-source";
-      path = pkgs.go.src;
-    }
-    {
-      name = "bootstrap-source";
-      path = pkgs.go.goBootstrap.src;
-    }
-    {
-      name = "shfmt-source";
-      path = pkgs.shfmt.src;
-    }
-    {
-      name = "shfmt-modules";
-      path = pkgs.shfmt.goModules;
-    }
-    {
-      name = "pure";
-      path = pure;
-    }
-    {
-      name = "cgo";
-      path = cgo;
-    }
-    {
-      name = "standard";
-      path = standard;
-    }
-    {
-      name = "application";
-      path = application;
-    }
-  ];
+  all = pkgs.linkFarm "openbsd-go-tests" {
+    inherit
+      pure
+      cgo
+      standard
+      application
+      ;
+    inherit (pkgs) shfmt patchelf;
+    toolchain = pkgs.go;
+    bootstrap = pkgs.go.goBootstrap;
+    go-source = pkgs.go.src;
+    bootstrap-source = pkgs.go.goBootstrap.src;
+    shfmt-source = pkgs.shfmt.src;
+    shfmt-modules = pkgs.shfmt.goModules;
+  };
 }

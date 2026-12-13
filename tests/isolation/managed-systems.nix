@@ -60,7 +60,5 @@ assert
 systems
 // {
   passed = true;
-  all = pkgs.linkFarm "openbsd-managed-sandbox-systems" (
-    pkgs.lib.mapAttrsToList (name: path: { inherit name path; }) systems
-  );
+  all = pkgs.linkFarm "openbsd-managed-sandbox-systems" systems;
 }

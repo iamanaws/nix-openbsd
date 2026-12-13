@@ -225,45 +225,29 @@ assert right.config.system.build.toplevel.outPath != "";
   passed = true;
   inherit left right;
   all = pkgs.linkFarm "openbsd-network-tests" (
-    [
-      {
-        name = "left";
-        path = left.config.system.build.toplevel;
-      }
-      {
-        name = "right";
-        path = right.config.system.build.toplevel;
-      }
-      {
-        name = "routed-pf";
-        path = pkgs.writeText "network-routed-pf.conf" (rules false);
-      }
-      {
-        name = "protected-pf";
-        path = pkgs.writeText "network-protected-pf.conf" (rules true);
-      }
-    ]
-    ++
-      lib.concatMap
-        (name: [
-          {
-            inherit name;
-            path = pkgs.openbsd.${name};
-          }
-          {
-            name = name + "-source";
-            path = pkgs.openbsd.${name}.src;
-          }
-        ])
-        [
-          "bgpd"
-          "bgpctl"
-          "iked"
-          "ikectl"
-          "pfctl"
-          "ipsecctl"
-          "ping"
-          "tcpdump"
-        ]
+    {
+      left = left.config.system.build.toplevel;
+      right = right.config.system.build.toplevel;
+      routed-pf = pkgs.writeText "network-routed-pf.conf" (rules false);
+      protected-pf = pkgs.writeText "network-protected-pf.conf" (rules true);
+    }
+    //
+      lib.concatMapAttrs
+        (name: package: {
+          ${name} = package;
+          "${name}-source" = package.src;
+        })
+        {
+          inherit (pkgs.openbsd)
+            bgpd
+            bgpctl
+            iked
+            ikectl
+            pfctl
+            ipsecctl
+            ping
+            tcpdump
+            ;
+        }
   );
 }

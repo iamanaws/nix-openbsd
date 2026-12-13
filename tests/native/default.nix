@@ -1,9 +1,9 @@
 {
   nixbsd,
+  project,
   cores ? 8,
   memorySize ? 16384,
   scriptPkgs ? null,
-  nativeProject ? null,
 }:
 let
   host = nixbsd.inputs.nixpkgs.legacyPackages.x86_64-linux;
@@ -15,10 +15,9 @@ let
     modules = [
       ../../modules/system/openbsd.nix
       (import ../../modules/system/nixpkgs.nix {
-        inherit nixbsd;
+        inherit nixbsd project;
         publishedBootstrap = seedMetadata;
         referenceUsers = true;
-        project = projectSource;
       })
       ({ lib, pkgs, ... }: {
         nixpkgs.buildPlatform = "x86_64-linux";
@@ -95,7 +94,6 @@ let
     mkDerivation = attrs: attrs;
   };
   source = (pkgs.openbsd.callPackage ../../pkgs/openbsd/libagentx.nix { }).src;
-  projectSource = host.nix-gitignore.gitignoreSource [ ] ../..;
   # openbsd.makeMinimal uses buildPackages; this make must run in the guest.
   make = (pkgs.netbsd.makeMinimal.override { make-rules = pkgs.openbsd.make-rules; }).overrideAttrs {
     # Configure otherwise embeds the Linux sh found in the build environment.
@@ -103,98 +101,102 @@ let
   };
   environment = environmentPkgs.writeText "openbsd-native-environment.json" (
     builtins.toJSON {
-      inherit nativeProject;
+      # Only self-builds use the running release's package set.
+      nativeProject = if scriptPkgs == null then null else project;
       nixpkgs = nixbsd.inputs.nixpkgs.outPath;
       # Import sources with the recipes so guest builds can run without internet access.
       sources =
-        map (p: p.src.outPath) [
-          host.hello
-          host.zlib
-          host.pigz
-          host.bashNonInteractive
-          host.gnum4
-          host.bison
-          host.gnused
-          host.gzip
-          host.file
-          host.coreutils
-          host.diffutils
-          host.findutils
-          host.gnugrep
-          host.pcre2
-          host.gawk
-          host.gnutar
-          host.bzip2
-          host.patch
-          host.ed
-          host.lzip
-          host.patchelf
-          host.gmp
-          host.autoconf
-          host.automake
-          host.libtool
-          host.texinfo
-          host.gettext
-          host.libiconvReal
-          host.pkg-config-unwrapped
-          host.gnumake
-          host.xz
-          host.perl
-          host.python3Minimal
-          host.libffi
-          host.tcl
-          host.expect
-          host.dejagnu
-          host.python3Packages.build
-          host.python3Packages.calver
-          host.python3Packages.editables
-          host.python3Packages.flit-core
-          host.python3Packages.hatchling
-          host.python3Packages.iniconfig
-          host.python3Packages.installer
-          host.python3Packages.packaging
-          host.python3Packages.pathspec
-          host.python3Packages.pluggy
-          host.python3Packages.psutil
-          host.python3Packages.pygments
-          host.python3Packages.pyproject-hooks
-          host.python3Packages.pytest
-          host.python3Packages.setuptools
-          host.python3Packages.setuptools-scm
-          host.python3Packages.tomli
-          host.python3Packages.trove-classifiers
-          host.python3Packages.vcs-versioning
-          host.python3Packages.wheel
-          host.curlMinimal
-          host.openssl
-          host.nghttp2
-          host.libssh2
-          host.libkrb5
-          host.byacc
-          host.c-aresMinimal
-          host.libev
-          host.libedit
-          host.ncurses
-          host.cmakeMinimal
-          host.ninja
-          host.re2c
-          host.libuv
-          host.libarchive
-          host.libxml2
-          host.expat
-          host.zstd
-          host.rsync
-          host.rhash
-          host.lz4
-          host.lzo
-          host.xxhash
-          host.popt
-          host.groff
-          host.pax
-          host.mandoc
-          host.lndir
-          host.which
-        ]
+        map (p: p.src.outPath) (
+          with host;
+          [
+            hello
+            zlib
+            pigz
+            bashNonInteractive
+            gnum4
+            bison
+            gnused
+            gzip
+            file
+            coreutils
+            diffutils
+            findutils
+            gnugrep
+            pcre2
+            gawk
+            gnutar
+            bzip2
+            patch
+            ed
+            lzip
+            patchelf
+            gmp
+            autoconf
+            automake
+            libtool
+            texinfo
+            gettext
+            libiconvReal
+            pkg-config-unwrapped
+            gnumake
+            xz
+            perl
+            python3Minimal
+            libffi
+            tcl
+            expect
+            dejagnu
+            python3Packages.build
+            python3Packages.calver
+            python3Packages.editables
+            python3Packages.flit-core
+            python3Packages.hatchling
+            python3Packages.iniconfig
+            python3Packages.installer
+            python3Packages.packaging
+            python3Packages.pathspec
+            python3Packages.pluggy
+            python3Packages.psutil
+            python3Packages.pygments
+            python3Packages.pyproject-hooks
+            python3Packages.pytest
+            python3Packages.setuptools
+            python3Packages.setuptools-scm
+            python3Packages.tomli
+            python3Packages.trove-classifiers
+            python3Packages.vcs-versioning
+            python3Packages.wheel
+            curlMinimal
+            openssl
+            nghttp2
+            libssh2
+            libkrb5
+            byacc
+            c-aresMinimal
+            libev
+            libedit
+            ncurses
+            cmakeMinimal
+            ninja
+            re2c
+            libuv
+            libarchive
+            libxml2
+            expat
+            zstd
+            rsync
+            rhash
+            lz4
+            lzo
+            xxhash
+            popt
+            groff
+            pax
+            mandoc
+            lndir
+            which
+          ]
+        )
         ++ map (src: src.outPath) host.tzdata.srcs;
       # compiler-rt's src is filtered with a native runCommand, not a fetcher.
       llvmSource = (host.llvmPackages.callPackage ({ monorepoSrc }: monorepoSrc) { }).outPath;
@@ -237,12 +239,20 @@ let
     export NATIVE_NIXBSD=${nixbsd.outPath}
     export NATIVE_BUILD_CORES=${toString cores}
     export NATIVE_ENVIRONMENT=${environment}
-    export NATIVE_RECIPE=${projectSource}/tests/native/package.nix
-    export NATIVE_PACKAGES=${projectSource}/pkgs/openbsd/native-packages.nix
-    export NATIVE_CONSUMER=${projectSource}/tests/native/consumer.c
-    export NATIVE_PROJECT=${projectSource}
+    export NATIVE_PROJECT=${project}
+    export NATIVE_RECIPE=$NATIVE_PROJECT/tests/native/package.nix
+    export NATIVE_PACKAGES=$NATIVE_PROJECT/pkgs/openbsd/native-packages.nix
+    export NATIVE_CONSUMER=$NATIVE_PROJECT/tests/native/consumer.c
     ${builtins.readFile ./test.sh}
   '';
+  runner = host.lib.fileset.toSource {
+    root = ../.;
+    fileset = host.lib.fileset.unions [
+      ./run.py
+      ../guest.py
+      ../prepare.py
+    ];
+  };
   vm = system.config.system.build.vm;
 in
 {
@@ -254,6 +264,6 @@ in
     ;
   test = host.writeShellScriptBin "test-openbsd-native" ''
     export PATH=${host.nix}/bin:$PATH
-    exec ${host.lib.getExe' host.python3 "python3"} ${./run.py} ${host.lib.getExe' vm "run-native-packages-vm"} ${guestTest} "$@"
+    exec ${host.lib.getExe' host.python3 "python3"} ${runner}/native/run.py ${host.lib.getExe' vm "run-native-packages-vm"} ${guestTest} "$@"
   '';
 }

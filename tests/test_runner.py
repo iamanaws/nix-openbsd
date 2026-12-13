@@ -147,53 +147,49 @@ class GuestTests(unittest.TestCase):
 
 class PreparationTests(unittest.TestCase):
     def prepare(self, work, upload=True):
-        target = '/nix/store/' + 'a' * 32 + '-dns-fixtures'
+        targets = {'dns': '/nix/store/' + 'a' * 32 + '-dns-fixtures',
+                   'slaac': '/nix/store/' + 'b' * 32 + '-slaac-tests'}
 
-        class Guest:
-            def __init__(self, *_):
-                pass
+        closure = ('\n'.join(targets.values()) + '\n').encode()
+        missing = (targets['dns'] + '\n').encode()
+        real_run = subprocess.run
 
-            def __enter__(self):
-                return self
+        def run_guest(command, _):
+            url = re.search(r'http://[^ ]+', command).group().replace('10.0.2.2', '127.0.0.1')
+            script = urlopen(url).read().decode()
+            real_run(['bash', '-n'], input=script, text=True, check=True)
+            self.assertEqual(script.count('nativeInputs'), 1)
+            self.assertIn(json.dumps(targets), script)
+            self.assertNotIn('generations', script)
+            self.assertEqual(script.count('--dry-run'), 1)
+            self.assertIn('Uncached toolchain inputs', script)
+            endpoint = url.rsplit('/', 1)[0]
+            request = Request(endpoint + '/missing', data=closure + b'\n' + closure)
+            self.assertEqual(urlopen(request).read(), missing)
+            if upload:
+                request = Request(endpoint + '/outputs.nar', data=b'NAR', method='PUT')
+                self.assertEqual(urlopen(request).status, 200)
 
-            def __exit__(self, *_):
-                pass
+        def command(args, **kwargs):
+            if '--import' in args:
+                self.assertEqual(kwargs['stdin'].read(), b'NAR')
+            if '--add-root' in args:
+                self.assertIn('--stdin', args)
+                self.assertEqual(kwargs['input'], closure.decode())
 
-            def run(self, command, _):
-                url = re.search(r'http://[^ ]+', command).group().replace('10.0.2.2', '127.0.0.1')
-                script = urlopen(url).read().decode()
-                subprocess.run(['bash', '-n'], input=script, text=True, check=True)
-                self_check.assertIn('nativeTargets.dns', script)
-                self_check.assertNotIn('nativeTargets.generations', script)
-                self_check.assertNotIn(' -A ', script)
-                if upload:
-                    request = Request(url.rsplit('/', 1)[0] + '/outputs.nar', data=b'NAR', method='PUT')
-                    self_check.assertEqual(urlopen(request).status, 200)
-
-        self_check = self
-        with patch.object(prepare, 'Guest', Guest), \
-             patch.object(prepare.subprocess, 'check_output', return_value=''), \
-             patch.object(prepare.subprocess, 'run') as run:
-            # The fake guest checks the generated shell using the real Bash.
-            real_run = subprocess.Popen
-
-            def command(args, **kwargs):
-                if args[:2] == ['bash', '-n']:
-                    process = real_run(args, stdin=subprocess.PIPE)
-                    process.communicate(kwargs['input'].encode())
-                    self.assertEqual(process.returncode, 0)
-                elif '--import' in args:
-                    self.assertEqual(kwargs['stdin'].read(), b'NAR')
-
-            run.side_effect = command
-            prepare.prepare(Path('/source'), Path('/launcher'), work, {'dns': target}, 10)
-        return target
+        with patch.object(prepare, 'Guest') as guest, \
+             patch.object(prepare.subprocess, 'check_output', return_value=missing) as query, \
+             patch.object(prepare.subprocess, 'run', side_effect=command):
+            guest.return_value.__enter__.return_value.run.side_effect = run_guest
+            prepare.prepare(Path('/source'), Path('/launcher'), work, targets, 10)
+        query.assert_called_once_with(['nix-store', '--check-validity', '--print-invalid', '--stdin'], input=closure)
+        return targets
 
     def test_native_outputs_are_imported_and_recorded(self):
         with tempfile.TemporaryDirectory() as directory:
             work = Path(directory) / 'build'
-            target = self.prepare(work)
-            self.assertEqual(json.loads((work / 'results.json').read_text()), {'dns': target})
+            targets = self.prepare(work)
+            self.assertEqual(json.loads((work / 'results.json').read_text()), targets)
             self.assertFalse((work / 'outputs.nar').exists())
 
     def test_missing_export_cannot_pass(self):
