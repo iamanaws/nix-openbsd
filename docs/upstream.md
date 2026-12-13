@@ -55,12 +55,6 @@ libraries built successfully even when consumers could not link them.
 - Verify the [native stdenv](../pkgs/openbsd/native-stdenv.nix) closure
   excludes bootstrap tools after changing compiler wrappers or the
   [Libtool hook](../pkgs/openbsd/fix-libtool.sh).
-- [Nixpkgs #569494](https://github.com/NixOS/nixpkgs/pull/569494) supplies
-  `--undefined-version` on LLVM 17 and newer. Test removing the duplicate
-  [native zlib flag](../pkgs/openbsd/package-overrides.nix) at the next
-  bootstrap rebuild. Verify that `libz.so` is built and its tests pass.
-  The [probe](../tests/upstream/zlib-shared.py) reproduces
-  [zlib #960](https://github.com/madler/zlib/issues/960) with strict version checks.
 
 ## OpenBSD and base libraries
 

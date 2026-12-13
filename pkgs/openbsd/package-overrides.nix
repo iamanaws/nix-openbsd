@@ -138,12 +138,6 @@ final: prev: {
     # Parallel filesystem tests have hung on OpenBSD inode locks.
     enableParallelChecking = false;
   });
-  zlib = prev.zlib.overrideAttrs (old: {
-    # The shared-library probe uses zlib's full version script: madler/zlib#960.
-    env = (old.env or { }) // {
-      NIX_LDFLAGS = (old.env.NIX_LDFLAGS or "") + " --undefined-version";
-    };
-  });
   gnutar = prev.gnutar.overrideAttrs (old: {
     prePatch = (old.prePatch or "") + ''
       (cd gnu; patch -p2 < ${./gnulib-openbsd-fseeko.patch})
