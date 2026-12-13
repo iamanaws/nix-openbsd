@@ -30,34 +30,24 @@ seed outputs by store path. When a seed changes, its cross-build derivation
 tells Nix how to rebuild it on Linux. The [native stdenv check](../tests/native/package.nix)
 rejects references to seed outputs in the final toolchain closure.
 
-These historical NixBSD checks run from a workspace containing both repositories:
-
-```sh
-nix build path:./nixbsd#openbsd-base.config.nix.package
-nix build path:./nixbsd#openbsd-base.vm
-OPENBSD_VM_FLAKE="path:$PWD/nixbsd" bash nixbsd/scripts/smoke-test-nix-openbsd-vm.sh
-```
-
-The 2026-09-12 run covered local-store and daemon builds as root and bestie:
-builder UIDs, evaluation, failure cleanup, PTYs, NARs, signed HTTPS substitution,
-Git, concurrent builds and GC. A native C consumer used cross-built TinyCC.
-Fixtures use loopback port 18443 and public keys.
-`OPENBSD_VM_KEEP_TMP=1` retains logs.
-Current [native checks](../tests/native/README.md) validate the rebuilt tools.
+The [standalone NixBSD tests](../tests/nixbsd/README.md) exercise the
+cross-built system with a temporary C compiler and local HTTPS fixtures.
+The [native checks](../tests/native/README.md) validate the rebuilt tools.
 
 ## Default Nixpkgs bootstrap
 
-At the pinned Nixpkgs revision, its default OpenBSD Nix recipe fails ncurses
-evaluation because `stdenv.cc.libc` is null. It expects `/usr` tools; this
-project supplies a native stdenv. From the same workspace:
+To evaluate the default OpenBSD Nix recipe without nix-openbsd's native
+stdenv, run this diagnostic from the project root.
 
 ```sh
-bash nixbsd/scripts/check-nix-openbsd-native.sh
+nix eval --impure -f tests/nixbsd --argstr nixbsd "$(realpath ../nixbsd)" --raw nativeNix.drvPath
 ```
 
-The FreeBSD recipe evaluates with packaged Clang and libc; this check does not
-build it. The standalone base image also reports stack-limit and initial-GC-heap
-login warnings.
+With Nixpkgs `aa994752b268`, evaluation recurses through the initial stdenv,
+xz, libtool, file and coreutils. This is separate from the cross-built VM.
+The FreeBSD recipe evaluates with packaged Clang and libc. This check only
+evaluates the derivation. In the standalone OpenBSD VM, Nix warns that the
+32 MiB stack limit is below its requested 60 MiB.
 
 The [removed OpenBSD port](https://github.com/openbsd/ports/commit/7f027d386301a6844d1f4e054b0833943e6a33bd)
 used Nix 2.3.16. Its peer-credential fix is upstream; build-system and fetcher
