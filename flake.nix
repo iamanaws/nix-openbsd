@@ -67,7 +67,22 @@
         }:
         import ./modules/system/nixpkgs.nix {
           inherit nixbsd referenceUsers publishedBootstrap;
-          project = self.outPath;
+          # Keep documentation and test changes out of installed nixos-rebuild.
+          project = lib.fileset.toSource {
+            root = ./.;
+            fileset = lib.fileset.unions [
+              ./compat.nix
+              ./default.nix
+              ./flake.lock
+              ./flake.nix
+              ./installer
+              ./modules
+              ./overlays
+              ./pkgs
+              ./vm
+              ./www
+            ];
+          };
         };
       switchModule = nixbsd.outPath + "/modules/system/activation/switchable-system.nix";
       nativeModule = { config, pkgs, ... }: {
