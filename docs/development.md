@@ -18,8 +18,8 @@ shell that launches the program. The default login class sets the soft limit
 to zero. Configure it with `users.classes.default.settings.coredumpsize`.
 
 [Recipes](../pkgs/openbsd) define the stdenv, toolchain and OpenBSD utilities.
-The [overlay](../overlays/openbsd.nix) extends Nixpkgs. NixBSD and Nixpkgs are
-pinned separately. See [Nix internals](nix-internals.md) for runtime fixes and
+The [overlay](../overlays/openbsd.nix) extends the Nixpkgs revision pinned
+by NixBSD. See [Nix internals](nix-internals.md) for runtime fixes and
 [tests](testing.md) for validation.
 
 ## Native targets
