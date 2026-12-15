@@ -15,7 +15,7 @@ The tested guest and installer target OpenBSD 8.0 on amd64.
 On x86_64 Linux with Nix flakes and KVM available, run:
 
 ```sh
-nix run github:iamanaws/nix-openbsd#native-vm
+nix run github:iamanaws/nix-openbsd
 ```
 
 Log in as `bestie` with password `toor`. Inside the VM, try a native package:

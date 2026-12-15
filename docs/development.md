@@ -66,22 +66,21 @@ These run on Linux:
 
 | Target | Output |
 | --- | --- |
-| `native-vm` | Native launcher and image; experimental launchers also exist on [other hosts](vm.md#hosts). |
+| `native-vm` (default) | Native launcher and image, also available on [other hosts](vm.md#hosts). |
 | `native-system-image` | Native QCOW2 image. |
 | `native-raw-image` | Native raw `disk.img`; see [disk export](vm.md#raw-disk-export). |
-| `vm` | Cross-built reference demo with native Nix. |
-| `minimal-vm` | Bootstrap VM. |
+| `cross-vm` | Linux cross-build of the webserver demo with native Nix. |
+| `cross-vm-minimal` | Linux cross-build of the bootstrap guest, including Nix. |
 | `system-image`, `toplevel` | Cross-built reference image and system closure. |
 | `libagentx` | Example cross-built OpenBSD package. |
 
 Image assembly needs the native closure locally or in the cache. EFI remains
 cross-built. The [configuration template](configuration.md#build-images) also
 exports images for a personal system with a configurable root size.
-To run the cross-built reference demo:
+To run the cross-built reference demo on x86_64 Linux:
 
 ```sh
-nix build .#vm
-./result/bin/run-openbsd-webserver-vm
+nix run .#cross-vm
 ```
 
 ## Cache maintenance

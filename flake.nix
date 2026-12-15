@@ -255,7 +255,16 @@
           };
         }
       );
-      nativeVM = nativeVMs.${system};
+      vmPackages = hostSystem: {
+        default = nativeVMs.${hostSystem}.launcher;
+        builder-vm = nativeVMs.${hostSystem}.builder;
+        native-vm = nativeVMs.${hostSystem}.launcher;
+        native-system-image = nativeVMs.${hostSystem}.image;
+        native-raw-image = nativeVMs.${hostSystem}.rawImage;
+        native-nix = nativeNix;
+        native-nix-binary-tarball = nativeNixTarballs.${hostSystem};
+        native-system = openbsdNative.config.system.build.toplevel;
+      };
       nativeNixTarballs = forAllHosts (
         hostSystem:
         import ./pkgs/openbsd/binary-tarball.nix {
@@ -449,6 +458,7 @@
           pkgs = hostPackages.${hostSystem};
         in
         {
+          default = self.apps.${hostSystem}.native-vm;
           nixos-rebuild = {
             type = "app";
             program = lib.getExe (
@@ -486,7 +496,7 @@
           };
           native-vm = {
             type = "app";
-            program = "${nativeVMs.${hostSystem}.launcher}/bin/run-openbsd-native-vm";
+            program = lib.getExe nativeVMs.${hostSystem}.launcher;
           };
           test-native-vm = {
             type = "app";
@@ -555,115 +565,97 @@
           };
         };
 
-      packages =
-        forAllHosts (hostSystem: {
-          builder-vm = nativeVMs.${hostSystem}.builder;
-          native-vm = nativeVMs.${hostSystem}.launcher;
-          native-system-image = nativeVMs.${hostSystem}.image;
-          native-raw-image = nativeVMs.${hostSystem}.rawImage;
+      packages = forAllHosts vmPackages // {
+        x86_64-openbsd = {
+          update-errata = nativeSystemPackages.callPackage ./tools/errata {
+            inherit (nativeSystemPackages.openbsd) signify;
+          };
           native-nix = nativeNix;
-          native-nix-binary-tarball = nativeNixTarballs.${hostSystem};
           native-system = openbsdNative.config.system.build.toplevel;
-        })
-        // {
-          x86_64-openbsd = {
-            update-errata = nativeSystemPackages.callPackage ./tools/errata {
-              inherit (nativeSystemPackages.openbsd) signify;
-            };
-            native-nix = nativeNix;
-            native-system = openbsdNative.config.system.build.toplevel;
-            inherit (nativeSystemPackages)
-              doas
-              hello
-              jq
-              curl
-              sqlite
-              sqlite-utils
-              tmux
-              libevent
-              fmt
-              go
-              shfmt
-              python3
-              ;
-            git = nativeSystemPackages.gitMinimal;
-            inherit (nativeSystemPackages.openbsd) slaacd slaacctl;
-            smtpd = nativeSystemPackages.openbsd.smtpd;
-            python-cffi = nativeSystemPackages.python3.withPackages (ps: [
-              ps.cffi
-              ps.setuptools
-            ]);
-          };
-
-          ${system} = {
-            inherit (hostPackages.${system}.callPackage ./vm/stock-7.9.nix { })
-              openbsd79-install-iso
-              openbsd79-kernel
-              ;
-            builder-vm = nativeVM.builder;
-            native-vm = nativeVM.launcher;
-            native-system-image = nativeVM.image;
-            native-raw-image = nativeVM.rawImage;
-            native-nix = nativeNix;
-            native-nix-binary-tarball = nativeNixTarballs.${system};
-            native-system = openbsdNative.config.system.build.toplevel;
-            inherit (openbsdWebserver.pkgs.openbsd)
-              acme-client
-              arp
-              bgpctl
-              bgpd
-              cron
-              crontab
-              dhcpd
-              dhcpleased
-              dhcpleasectl
-              doas
-              httpd
-              ikectl
-              iked
-              ipsecctl
-              isakmpd
-              libagentx
-              libedit
-              libkeynote
-              libpcap
-              libradius
-              netstat
-              newsyslog
-              ntpctl
-              ntpd
-              ospfctl
-              ospfd
-              pfctl
-              pflogd
-              ping
-              rad
-              relayctl
-              relayd
-              resolvd
-              ripctl
-              ripd
-              sensorsd
-              slaacd
-              slaacctl
-              smtpd
-              snmp
-              snmp_mibs
-              snmpd
-              snmpd_metrics
-              syslogc
-              syslogd
-              tcpdump
-              traceroute
-              unwind
-              w
-              ;
-            default = openbsdWebserver.config.system.build.vm;
-            minimal-vm = openbsdBase.config.system.build.vm;
-            vm = openbsdWebserver.config.system.build.vm;
-            system-image = openbsdWebserver.config.system.build.systemImage;
-            toplevel = openbsdWebserver.config.system.build.toplevel;
-          };
+          inherit (nativeSystemPackages)
+            doas
+            hello
+            jq
+            curl
+            sqlite
+            sqlite-utils
+            tmux
+            libevent
+            fmt
+            go
+            shfmt
+            python3
+            ;
+          git = nativeSystemPackages.gitMinimal;
+          inherit (nativeSystemPackages.openbsd) slaacd slaacctl;
+          smtpd = nativeSystemPackages.openbsd.smtpd;
+          python-cffi = nativeSystemPackages.python3.withPackages (ps: [
+            ps.cffi
+            ps.setuptools
+          ]);
         };
+
+        ${system} = vmPackages system // {
+          inherit (hostPackages.${system}.callPackage ./vm/stock-7.9.nix { })
+            openbsd79-install-iso
+            openbsd79-kernel
+            ;
+          inherit (openbsdWebserver.pkgs.openbsd)
+            acme-client
+            arp
+            bgpctl
+            bgpd
+            cron
+            crontab
+            dhcpd
+            dhcpleased
+            dhcpleasectl
+            doas
+            httpd
+            ikectl
+            iked
+            ipsecctl
+            isakmpd
+            libagentx
+            libedit
+            libkeynote
+            libpcap
+            libradius
+            netstat
+            newsyslog
+            ntpctl
+            ntpd
+            ospfctl
+            ospfd
+            pfctl
+            pflogd
+            ping
+            rad
+            relayctl
+            relayd
+            resolvd
+            ripctl
+            ripd
+            sensorsd
+            slaacd
+            slaacctl
+            smtpd
+            snmp
+            snmp_mibs
+            snmpd
+            snmpd_metrics
+            syslogc
+            syslogd
+            tcpdump
+            traceroute
+            unwind
+            w
+            ;
+          cross-vm = openbsdWebserver.config.system.build.vm;
+          cross-vm-minimal = openbsdBase.config.system.build.vm;
+          system-image = openbsdWebserver.config.system.build.systemImage;
+          toplevel = openbsdWebserver.config.system.build.toplevel;
+        };
+      };
     };
 }

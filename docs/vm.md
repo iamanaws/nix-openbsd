@@ -1,6 +1,7 @@
 # Run the native VM
 
-Start with the [quick start](../README.md#quick-start).
+Follow the [quick start](../README.md#quick-start) or use `nix run .` from a checkout.
+
 The launcher assembles an amd64 image from package outputs; images stay outside
 the binary cache. The first guest package build may also fetch sources and inputs.
 
@@ -55,6 +56,10 @@ nix run github:iamanaws/nix-openbsd/openbsd-8.0#native-vm
 Use the same tag in package references. New OpenBSD releases get separate tags
 after validation.
 
+The [native configuration template](configuration.md#create-a-configuration)
+defaults to 8.0. To target 7.9, set `openbsd.release = "7.9";` in
+`configuration.nix`.
+
 ## Access and shutdown
 
 Both `bestie` and `root` use the public password `toor`.
@@ -86,7 +91,7 @@ Set these variables before launching:
 For example:
 
 ```sh
-NIX_VM_CORES=8 NIX_VM_MEMORY=8192 nix run github:iamanaws/nix-openbsd#native-vm
+NIX_VM_CORES=8 NIX_VM_MEMORY=8192 nix run github:iamanaws/nix-openbsd
 ```
 
 Guest builds use available CPUs, one package at a time. Disk limits apply to the
@@ -104,7 +109,7 @@ This deletes the VM and every file saved inside it:
 
 ```sh
 rm -rf openbsd-native-vm/
-nix run --refresh github:iamanaws/nix-openbsd#native-vm
+nix run --refresh github:iamanaws/nix-openbsd
 ```
 
 Use your chosen directory if you set `NIX_VM_STATE_DIR`.
@@ -246,6 +251,6 @@ root/EFI mounts and retained generations.
 ## Binary cache
 
 The guest daemon configures the standard Nix cache and `nix-openbsd.cachix.org`.
-The project cache holds cross-built seeds and native packages, including the
-system, Nix and toolchains. Release outputs are pinned; images and build history
-stay local.
+The release cache retains native packages, the system, Nix, toolchains and
+bootstrap seeds. It also retains the amd64 bootloader, MAKEDEV and device
+tree used to assemble images on other hosts. Images and build history stay local.

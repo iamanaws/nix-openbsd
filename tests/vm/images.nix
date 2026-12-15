@@ -4,6 +4,7 @@
   system ? "x86_64-linux",
 }:
 let
+  packages = flake.packages.${system};
   template = (import (flake.templates.native-system.path + "/flake.nix")).outputs {
     nix-openbsd = flake;
   };
@@ -73,6 +74,11 @@ let
   enabled =
     name: text: builtins.match ".*\n${name}[ \t]+[^\n]*[ \t]on[ \t]+secure\n.*" ("\n" + text) != null;
 in
+# Keep local evaluation independent of the availability of a built guest system.
+assert packages.default.meta.mainProgram == "run-openbsd-native-vm";
+assert packages.native-system-image.guestInputs ? bootloader;
+assert packages.native-system-image.guestInputs ? devices;
+assert packages.native-system-image.guestInputs ? makedev;
 assert configuration.config.networking.hostName == "my-openbsd";
 assert configuration.pkgs.stdenv.buildPlatform.system == "x86_64-openbsd";
 assert !configuration.config.services.httpd.enable;

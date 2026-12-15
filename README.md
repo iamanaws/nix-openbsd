@@ -17,7 +17,7 @@ OpenBSD, or configure your own system.
 On x86_64 Linux with KVM and Nix flakes enabled:
 
 ```sh
-nix run github:iamanaws/nix-openbsd#native-vm
+nix run github:iamanaws/nix-openbsd
 ```
 
 The flake includes `nix-openbsd.cachix.org` as an optional binary cache to save
