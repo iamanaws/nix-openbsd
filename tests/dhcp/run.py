@@ -1,15 +1,11 @@
 """Validate native DHCP leases and resolver updates between two OpenBSD guests."""
-import argparse
-import json
 from pathlib import Path
 import shlex
-import shutil
-import socket
 import sys
 import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from guest import Guest, install_guests, qmp
+from guest import fixture_parser, install_guests, linked_guests, qmp
 
 
 def run(guest, script, timeout=180):
@@ -17,19 +13,11 @@ def run(guest, script, timeout=180):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--source', required=True, type=Path)
-    parser.add_argument('--launcher', required=True, type=Path)
-    parser.add_argument('--fixtures', required=True, type=Path)
-    parser.add_argument('--vm-state', required=True, type=Path)
-    parser.add_argument('--timeout', type=int, default=3600)
-    parser.add_argument('--keep', action='store_true')
-    args = parser.parse_args()
+    args = fixture_parser(__doc__).parse_args()
     source = args.source.resolve(strict=True)
     fixtures = args.fixtures.resolve(strict=True)
     work = Path(tempfile.mkdtemp(prefix='nixopenbsd-dhcp.'))
     print('DHCP tests: ' + str(work), flush=True)
-    results = {}
     states = {role: work / role for role in ['server', 'client']}
     with install_guests(args.launcher, args.vm_state, states, work) as installers:
         for role, guest in installers.items():
@@ -42,22 +30,6 @@ dhcpleasectl -l vio0 | grep 'inet 10[.]0[.]2[.]15 '
 curl --retry 5 --retry-all-errors --retry-delay 1 -fsS https://nix-openbsd.cachix.org/nix-cache-info
 nixos-rebuild boot --store-path {shlex.quote(str(fixtures / role))}
 ''')
-    with socket.socket() as listener:
-        listener.bind(('127.0.0.1', 0))
-        port = listener.getsockname()[1]
-    # Unix socket paths must fit sockaddr_un even with a long --work-dir.
-    monitor_directory = tempfile.TemporaryDirectory(prefix='nixopenbsd-qmp.', dir='/tmp')
-    monitor = Path(monitor_directory.name) / 'client.qmp'
-
-    def network(role):
-        endpoint = ('listen' if role == 'server' else 'connect') + f'=127.0.0.1:{port}'
-        mac = '52:54:00:44:00:' + ('01' if role == 'server' else '02')
-        flags = ['-netdev', 'socket,id=dhcp,' + endpoint,
-                 '-device', 'virtio-net-pci,netdev=dhcp,id=dhcpnic,mac=' + mac]
-        if role == 'client':
-            monitor.unlink(missing_ok=True)
-            flags += ['-qmp', f'unix:{monitor},server=on,wait=off']
-        return flags
 
     def check_client(guest, dns):
         lookup = shlex.join(['python3', '-c',
@@ -83,16 +55,16 @@ grep -E '^nameserver[[:space:]]+{dns}([[:space:]]|$)' /etc/resolv.conf
 su -l bestie -c {shlex.quote(lookup)}
 ''')
 
-    success = False
-    try:
-        with Guest(args.launcher, states['server'], work / 'server.log', extra_args=network('server')) as server:
+    links = [('dhcp', 'dhcpnic', '52:54:00:44:00')]
+    with linked_guests(args, work, links) as (boot, monitor, results):
+        with boot('server') as server:
             run(server, f'''
 test "$(readlink -f /run/current-system)" = {shlex.quote(str((fixtures / 'server').resolve()))}
 /etc/rc.d/dhcpd check
 if ifconfig vio1 | grep -q AUTOCONF4; then exit 1; fi
 python3 {shlex.quote(str(source / 'tests/dhcp/dns-server.py'))} >/var/tmp/dhcp-dns.log 2>&1 &
 ''')
-            with Guest(args.launcher, states['client'], work / 'client.log', extra_args=network('client')) as client:
+            with boot('client') as client:
                 check_client(client, '192.0.2.1')
                 results['boot'] = 'passed'
                 # Change only the server. The client must renew without a control request.
@@ -153,19 +125,12 @@ touch /var/db/dhcpleased/test-persistence
 ''')
                 check_client(client, '192.0.2.254')
                 results['configurationChecksAndRestart'] = 'passed'
-            with Guest(args.launcher, states['client'], work / 'client-reboot.log', extra_args=network('client')) as client:
+            with boot('client', 'client-reboot.log') as client:
                 run(client, 'test -f /var/db/dhcpleased/test-persistence')
                 check_client(client, '192.0.2.254')
                 results['rebootPersistence'] = 'passed'
             results['result'] = 'passed'
-            success = True
-        print('DHCP_RUNTIME_PASS', flush=True)
-    finally:
-        monitor_directory.cleanup()
-        (work / 'results.json').write_text(json.dumps(results, indent=2) + '\n')
-        if success and not args.keep:
-            for state in states.values():
-                shutil.rmtree(state)
+    print('DHCP_RUNTIME_PASS', flush=True)
 
 
 if __name__ == '__main__':

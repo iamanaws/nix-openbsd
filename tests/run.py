@@ -244,7 +244,7 @@ class Runtime:
             inputs = self.ensure_prepared()
             command = [sys.executable, '-B', self.source / ('tests/' + name + '/run.py'),
                        '--source', self.source, '--launcher', self.launcher,
-                       '--inputs' if name == 'go' else '--fixtures', inputs[name], '--timeout', str(self.timeout),
+                       '--fixtures', inputs[name], '--timeout', str(self.timeout),
                        '--vm-state', self.work / 'native-preparation/state']
             if self.args.keep:
                 command.append('--keep')

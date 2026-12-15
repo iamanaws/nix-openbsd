@@ -1,15 +1,11 @@
 """Validate native IPv6 SLAAC against OpenBSD rad on two private Ethernet links."""
-import argparse
-import json
 from pathlib import Path
 import shlex
-import shutil
-import socket
 import sys
 import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from guest import Guest, install_guests, qmp
+from guest import fixture_parser, install_guests, linked_guests, qmp
 
 
 def run(guest, script, timeout=180):
@@ -27,21 +23,12 @@ wait_for() {
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--source', required=True, type=Path)
-    parser.add_argument('--launcher', required=True, type=Path)
-    parser.add_argument('--fixtures', required=True, type=Path)
-    parser.add_argument('--vm-state', required=True, type=Path)
-    parser.add_argument('--timeout', type=int, default=3600)
-    parser.add_argument('--keep', action='store_true')
-    args = parser.parse_args()
+    args = fixture_parser(__doc__).parse_args()
     source = args.source.resolve(strict=True)
     fixtures = args.fixtures.resolve(strict=True)
     work = Path(tempfile.mkdtemp(prefix='nixopenbsd-slaac.'))
     print('SLAAC tests: ' + str(work), flush=True)
     states = {role: work / role for role in ['server', 'client']}
-    results = {}
-    success = False
     with install_guests(args.launcher, args.vm_state, states, work) as installers:
         for role, guest in installers.items():
             run(guest, f'''
@@ -52,25 +39,6 @@ ifconfig vio0 | grep AUTOCONF6
 dhcpleasectl -l vio0 | grep 'inet 10[.]0[.]2[.]15 '
 nixos-rebuild boot --store-path {shlex.quote(str(fixtures / role))}
 ''')
-    ports = []
-    for _ in range(2):
-        with socket.socket() as listener:
-            listener.bind(('127.0.0.1', 0))
-            ports.append(listener.getsockname()[1])
-    monitor_directory = tempfile.TemporaryDirectory(prefix='nixopenbsd-qmp.', dir='/tmp')
-    monitor = Path(monitor_directory.name) / 'client.qmp'
-
-    def network(role):
-        flags = []
-        for number, port in enumerate(ports, 1):
-            endpoint = ('listen' if role == 'server' else 'connect') + f'=127.0.0.1:{port}'
-            mac = f'52:54:00:66:{number:02x}:' + ('01' if role == 'server' else '02')
-            flags += ['-netdev', f'socket,id=slaac{number},' + endpoint,
-                      '-device', f'virtio-net-pci,netdev=slaac{number},id=slaacnic{number},mac=' + mac]
-        if role == 'client':
-            monitor.unlink(missing_ok=True)
-            flags += ['-qmp', f'unix:{monitor},server=on,wait=off']
-        return flags
 
     def check_client(guest, prefix='2001:db8:100', dns='53', temporary=True):
         lookup = shlex.join(['python3', '-c',
@@ -100,8 +68,9 @@ su -l bestie -c {shlex.quote(lookup)}
         else:
             run(guest, 'if ifconfig vio1 | grep -q temporary; then exit 1; fi')
 
-    try:
-        with Guest(args.launcher, states['server'], work / 'server.log', extra_args=network('server')) as server:
+    links = [(f'slaac{i}', f'slaacnic{i}', f'52:54:00:66:{i:02x}') for i in (1, 2)]
+    with linked_guests(args, work, links) as (boot, monitor, results):
+        with boot('server') as server:
             run(server, f'''
 test ! -e /etc/rc.d/slaacd
 /etc/rc.d/rad check
@@ -111,7 +80,7 @@ test "$(sysctl -n net.inet6.ip6.forwarding)" = 1
 if ifconfig vio1 | grep -q AUTOCONF6; then exit 1; fi
 python3 {shlex.quote(str(source / 'tests/slaac/dns-server.py'))} >/var/tmp/slaac-dns.log 2>&1 &
 ''')
-            with Guest(args.launcher, states['client'], work / 'client.log', extra_args=network('client')) as client:
+            with boot('client') as client:
                 check_client(client)
                 results['bootAndStaticExclusion'] = 'passed'
                 # Stop all rad processes without sending a final withdrawal RA.
@@ -164,11 +133,11 @@ slaacctl send solicitation vio1
                 check_client(client, '2001:db8:200', '54')
                 results['serviceLifecycle'] = 'passed'
                 run(client, f'nixos-rebuild boot --store-path {shlex.quote(str(fixtures / "no-temporary"))}')
-            with Guest(args.launcher, states['client'], work / 'no-temporary.log', extra_args=network('client')) as client:
+            with boot('client', 'no-temporary.log') as client:
                 check_client(client, '2001:db8:200', '54', temporary=False)
                 results['rebootAndTemporaryAddressesDisabled'] = 'passed'
                 run(client, f'nixos-rebuild boot --store-path {shlex.quote(str(fixtures / "explicit-static"))}')
-            with Guest(args.launcher, states['client'], work / 'explicit-static.log', extra_args=network('client')) as client:
+            with boot('client', 'explicit-static.log') as client:
                 run(client, '''
 ifconfig vio2 | grep AUTOCONF6
 ifconfig vio2 | grep 'inet6 2001:db8:300::2 '
@@ -176,14 +145,7 @@ wait_for "ifconfig vio2 | grep 'inet6 2001:db8:300:' | grep autoconf | grep -v t
 ''')
                 results['explicitStaticOverride'] = 'passed'
             results['result'] = 'passed'
-            success = True
-        print('SLAAC_RUNTIME_PASS', flush=True)
-    finally:
-        monitor_directory.cleanup()
-        (work / 'results.json').write_text(json.dumps(results, indent=2) + '\n')
-        if success and not args.keep:
-            for state in states.values():
-                shutil.rmtree(state)
+    print('SLAAC_RUNTIME_PASS', flush=True)
 
 
 if __name__ == '__main__':

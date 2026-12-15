@@ -1,4 +1,5 @@
 """Console access and private copies of prepared OpenBSD test disks."""
+import argparse
 from contextlib import contextmanager, ExitStack
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -6,10 +7,12 @@ import os
 from pathlib import Path
 import re
 import secrets
+import shlex
 import shutil
 import signal
 import socket
 import subprocess
+import tempfile
 import threading
 import time
 
@@ -123,6 +126,76 @@ def install_guests(launcher, base, states, work):
         for guest in guests.values():
             guest.login()
         yield guests
+
+
+def fixture_parser(description, *aliases):
+    parser = argparse.ArgumentParser(description=description)
+    parser.add_argument('--source', required=True, type=Path)
+    parser.add_argument('--launcher', required=True, type=Path)
+    parser.add_argument('--fixtures', *aliases, required=True, type=Path)
+    parser.add_argument('--vm-state', required=True, type=Path)
+    parser.add_argument('--timeout', type=int, default=3600)
+    parser.add_argument('--keep', action='store_true')
+    return parser
+
+
+def run_sandbox(args, suite, extra=()):
+    fixtures = args.fixtures.resolve(strict=True)
+    work = Path(tempfile.mkdtemp(prefix=f'nixopenbsd-{suite}.'))
+    print(f'{suite} tests: {work}', flush=True)
+    state, log = work / 'state', work / 'console.log'
+    clone_state(args.vm_state, state)
+    command = [str(fixtures / 'python3/bin/python3'), '-B',
+               str(fixtures / 'source/tests' / suite / 'proof.py'), str(fixtures), str(args.timeout), *extra]
+    with Guest(args.launcher, state, log) as guest:
+        guest.run(shlex.join(command), args.timeout)
+    contents = log.read_text(errors='replace')
+    marker = suite.upper().replace('-', '_')
+    passed = marker + '_RUNTIME_PASS'
+    match = re.search(rf'^{marker}_RESULT (.+)$', contents, re.M)
+    assert passed in contents and match, f'Missing {marker} results in {log}'
+    results = json.loads(match.group(1))
+    assert results['result'] == 'passed', results
+    (work / 'results.json').write_text(json.dumps(results, indent=2) + '\n')
+    print(json.dumps(results), flush=True)
+    print(passed, flush=True)
+    if not args.keep:
+        shutil.rmtree(state)
+
+
+@contextmanager
+def linked_guests(args, work, links):
+    """Connect a server to a rebootable client over private QEMU NICs."""
+    # Reserve distinct ports for all links before releasing them to the server.
+    with ExitStack() as sockets:
+        ports = []
+        for _ in links:
+            listener = sockets.enter_context(socket.socket())
+            listener.bind(('127.0.0.1', 0))
+            ports.append(listener.getsockname()[1])
+
+    def boot(role, log=None):
+        endpoint, suffix = ('listen', '01') if role == 'server' else ('connect', '02')
+        flags = []
+        for (network, device, mac), port in zip(links, ports):
+            flags += ['-netdev', f'socket,id={network},{endpoint}=127.0.0.1:{port}',
+                      '-device', f'virtio-net-pci,netdev={network},id={device},mac={mac}:{suffix}']
+        if role == 'client':
+            monitor.unlink(missing_ok=True)
+            flags += ['-qmp', f'unix:{monitor},server=on,wait=off']
+        return Guest(args.launcher, work / role, work / (log or f'{role}.log'), extra_args=flags)
+
+    # Keep the QMP socket path short even with a long --work-dir.
+    results = {}
+    with tempfile.TemporaryDirectory(prefix='nixopenbsd-qmp.', dir='/tmp') as directory:
+        monitor = Path(directory) / 'client.qmp'
+        try:
+            yield boot, monitor, results
+        finally:
+            (work / 'results.json').write_text(json.dumps(results, indent=2) + '\n')
+    if not args.keep:
+        for role in ('server', 'client'):
+            shutil.rmtree(work / role)
 
 
 class Guest:

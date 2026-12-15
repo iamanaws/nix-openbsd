@@ -1,5 +1,4 @@
 """Build Go consumers through the daemon as a regular OpenBSD user."""
-import argparse
 from pathlib import Path
 import shlex
 import shutil
@@ -7,19 +6,12 @@ import sys
 import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from guest import Guest, clone_state
+from guest import Guest, clone_state, fixture_parser
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--source', required=True, type=Path)
-    parser.add_argument('--launcher', required=True, type=Path)
-    parser.add_argument('--inputs', required=True, type=Path)
-    parser.add_argument('--vm-state', required=True, type=Path)
-    parser.add_argument('--timeout', type=int, default=3600)
-    parser.add_argument('--keep', action='store_true')
-    args = parser.parse_args()
-    source, inputs = args.source.resolve(strict=True), args.inputs.resolve(strict=True)
+    args = fixture_parser(__doc__, '--inputs').parse_args()
+    source, inputs = args.source.resolve(strict=True), args.fixtures.resolve(strict=True)
     work = Path(tempfile.mkdtemp(prefix='nixopenbsd-go.'))
     print('Go runtime tests: ' + str(work), flush=True)
     state = work / 'state'
@@ -37,15 +29,11 @@ CGO_ENABLED=0 {shlex.quote(str(inputs / 'toolchain/bin/go'))} build -o "$go_work
 nix build --accept-flake-config --impure --no-link --file {shlex.quote(str(source / 'tests/go'))} --argstr flakeRef {shlex.quote(str(source))} --argstr nonce regular-user pure cgo --max-jobs 1 --cores 2 -L
 printf 'echo   hello\\n' | {shlex.quote(str(inputs / 'shfmt/bin/shfmt'))} -ln posix | grep -Fx 'echo hello'
 '''.strip()
-    success = False
-    try:
-        with Guest(args.launcher, state, work / 'console.log') as guest:
-            guest.run('su -l bestie -c ' + shlex.quote(user_commands), args.timeout)
-        success = True
-        print('GO_RUNTIME_PASS', flush=True)
-    finally:
-        if success and not args.keep:
-            shutil.rmtree(state)
+    with Guest(args.launcher, state, work / 'console.log') as guest:
+        guest.run('su -l bestie -c ' + shlex.quote(user_commands), args.timeout)
+    print('GO_RUNTIME_PASS', flush=True)
+    if not args.keep:
+        shutil.rmtree(state)
 
 
 if __name__ == '__main__':

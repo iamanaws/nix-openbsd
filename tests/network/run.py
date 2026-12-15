@@ -1,5 +1,4 @@
 """Native dual-stack transit routing, PF and IKEv2 on two disposable OpenBSD VMs."""
-import argparse
 from contextlib import ExitStack
 import json
 from pathlib import Path
@@ -10,7 +9,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from guest import Guest, install_guests
+from guest import Guest, fixture_parser, install_guests
 
 
 def run(guest, script, timeout=240):
@@ -34,14 +33,7 @@ wait_for() {
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--source', required=True, type=Path)
-    parser.add_argument('--launcher', required=True, type=Path)
-    parser.add_argument('--fixtures', required=True, type=Path)
-    parser.add_argument('--vm-state', required=True, type=Path)
-    parser.add_argument('--timeout', type=int, default=3600)
-    parser.add_argument('--keep', action='store_true')
-    args = parser.parse_args()
+    args = fixture_parser(__doc__).parse_args()
     source = args.source.resolve(strict=True)
     fixtures = args.fixtures.resolve(strict=True)
     work = Path(tempfile.mkdtemp(prefix='nixopenbsd-network.'))
@@ -106,7 +98,7 @@ kill -0 "$(cat /var/tmp/network-endpoint.pid)"
         prefix4 = ipv4.rsplit('.', 1)[0] + '.0/24'
         prefix6 = f'2001:db8:{number}::/64'
         for prefix in [prefix4, prefix6]:
-            run(guest, f'wait_for "' + ('' if present else '! ') + f"bgpctl show rib | grep -Fq '{prefix}'\"")
+            run(guest, 'wait_for "' + ('' if present else '! ') + f"bgpctl show rib | grep -Fq '{prefix}'\"")
         if present:
             run(guest, f'''
 wait_for "route -n get {ipv4} | grep -q 'gateway: 192.0.2.{number}'"

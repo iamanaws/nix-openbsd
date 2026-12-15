@@ -1,5 +1,4 @@
 """Run Nix sandbox integration tests in a private copy of a native OpenBSD VM."""
-import argparse
 import json
 from pathlib import Path
 import re
@@ -10,7 +9,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from guest import Guest, clone_state
+from guest import Guest, clone_state, fixture_parser
 
 
 def run_managed(args, fixtures, work):
@@ -40,13 +39,7 @@ def run_managed(args, fixtures, work):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--source', required=True, type=Path)
-    parser.add_argument('--launcher', required=True, type=Path)
-    parser.add_argument('--fixtures', required=True, type=Path)
-    parser.add_argument('--vm-state', required=True, type=Path)
-    parser.add_argument('--timeout', type=int, default=3600)
-    parser.add_argument('--keep', action='store_true')
+    parser = fixture_parser(__doc__)
     parser.add_argument('--managed-only', action='store_true')
     args = parser.parse_args()
     fixtures = args.fixtures.resolve(strict=True)
