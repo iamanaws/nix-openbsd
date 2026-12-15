@@ -56,6 +56,19 @@ in
           mainProgram = "slaacctl";
         };
       });
+      libcurses = openbsdPrev.libcurses.overrideAttrs (
+        old:
+        {
+          # Debug header paths otherwise bring the compiler into the runtime closure.
+          postInstall = (old.postInstall or "") + ''
+            find "$out/lib" -type f \( -name '*.a' -o -name '*.so.*' \) \
+              -exec "''${STRIP:-strip}" --strip-debug {} +
+          '';
+        }
+        // prev.lib.optionalAttrs (prev.stdenv.buildPlatform.isLinux) {
+          disallowedReferences = (old.disallowedReferences or [ ]) ++ [ prev.stdenv.cc ];
+        }
+      );
       libcMinimal = openbsdPrev.libcMinimal.overrideAttrs (old: {
         patches = map (
           patch:
