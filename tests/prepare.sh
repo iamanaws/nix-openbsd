@@ -11,20 +11,19 @@ if (( need_hosts )) && [[ ! -e /etc/hosts ]]; then
 fi
 build=(nix --log-format raw build --accept-flake-config --impure
     --file "$source/tests/targets.nix" --argstr flakeRef "$source"
-    --argstr expected "$expected" nativeInputs
+    --argstr selection "$selection" --argstr expected "$expected" nativeInputs
     --max-jobs 1 --cores "$cores" --keep-failed -L)
 if (( ! allow_toolchain )); then
-    "${build[@]}" --dry-run > "$work/plan" 2>&1 || { cat "$work/plan" >&2; exit 1; }
-    cat "$work/plan"
+    "${build[@]}" --dry-run 2>&1 | tee "$work/plan"
     if grep -Eq '/nix/store/[^ ]*-(llvm|clang|compiler-rt|libcxx|libcxxabi|libunwind)-[0-9][[:alnum:].+_-]*[.]drv' "$work/plan"; then
         echo 'Uncached toolchain inputs: run --suite native or --all, or use a prepared --vm-state.' >&2
         exit 1
     fi
 fi
 "${build[@]}" --print-out-paths -o "$work/result" > "$work/outputs"
-if [[ -n $packages ]]; then
+if [[ -n $tmux ]]; then
     # tmux opens /dev/ptm to create a terminal for each pane.
-    su -l bestie -c "timeout 30 '$packages/packages/test-tmux'"
+    su -l bestie -c "timeout 30 '$tmux'"
 fi
 
 bash "$source/tests/export.sh" "$url" "$work/outputs"

@@ -83,16 +83,22 @@ def transfer(work, paths, *, export=False, targets=None):
     archive.unlink()
 
 
-def prepare(source, launcher, work, targets, timeout, vm_state=None, allow_toolchain=False):
+def prepare(source, launcher, work, targets, timeout, vm_state=None, allow_toolchain=False, selection=None):
     work.mkdir(parents=True, exist_ok=False)
     state = work / 'state'
     if vm_state:
         clone_state(vm_state, state)
     with transfer(work, [source], export=True, targets=targets) as url:
+        checks = (selection or {}).get('packages', [])
+        # The packages check also exercises a real terminal outside its build.
+        tmux = ''
+        if 'packages' in targets and (not checks or 'packages' in checks):
+            tmux = targets['packages'] + '/packages/test-tmux'
         settings = dict(url=url, source=source, expected=json.dumps(targets),
+                        selection=json.dumps(selection or {}),
                         cores=os.environ.get('NIX_VM_CORES', '2'), allow_toolchain=int(allow_toolchain),
                         need_hosts=int('go' in targets or 'packages' in targets),
-                        base=targets.get('base', ''), packages=targets.get('packages', ''))
+                        base=targets.get('base', ''), tmux=tmux)
         (work / 'public').mkdir()
         with (work / 'public/build.sh').open('w') as script:
             for name, value in settings.items():
@@ -109,6 +115,7 @@ def main():
     parser.add_argument('--launcher', required=True, type=Path)
     parser.add_argument('--work-dir', required=True, type=Path)
     parser.add_argument('--targets', required=True, type=Path)
+    parser.add_argument('--selection', type=json.loads)
     parser.add_argument('--timeout', type=int, default=3600)
     parser.add_argument('--vm-state', type=Path)
     parser.add_argument('--allow-toolchain', action='store_true')
@@ -119,7 +126,7 @@ def main():
                               for name, p in targets.items()):
         parser.error('expected non-empty native target store paths')
     prepare(args.source, args.launcher, args.work_dir, targets, args.timeout,
-            args.vm_state, args.allow_toolchain)
+            args.vm_state, args.allow_toolchain, args.selection)
 
 
 if __name__ == '__main__':

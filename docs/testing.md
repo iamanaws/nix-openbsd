@@ -15,6 +15,19 @@ nix run .#test -- --all
 nix run .#test -- --list
 ```
 
+Use `--package` once per check to prepare only the requested packages.
+For example, to test libevent and Lua together, run
+
+```sh
+nix run .#test -- --package libevent --package lua
+```
+
+Names come from `checks.x86_64-openbsd`. Use `--suite packages` for all checks.
+The `packages` check includes the interactive tmux test.
+Uncached builds of `nodejs`, `npm`, `pnpm` and `yarn` require the
+`openbsd-wxneeded` feature. Use an [opted-in builder](vm.md#temporary-builder)
+to build them. Selecting a check does not enable the exception.
+
 VM suites run on x86_64 Linux, normally with KVM. Local checks also run on other
 supported hosts. VM suites run sequentially.
 
@@ -157,7 +170,9 @@ Inside a native VM with sandboxing configured, the guest
 [`sandbox-packages/proof.py`](../tests/sandbox-packages/proof.py) accepts
 `--managed` to use the running system daemon.
 
-For a shorter run of the five workflow projects and their installed consumers:
+`--workflows-only` runs the five workflow projects and their installed consumers.
+It skips preparation of the six other packages, including the Go toolchain and
+module downloads for shfmt and dbmate.
 
 ```sh
 nix run .#test -- --suite sandbox-packages --workflows-only --vm-state ./openbsd-native-vm --keep

@@ -41,8 +41,10 @@ class SelectionTests(unittest.TestCase):
             self.assertEqual(len(all_suites), len(set(all_suites)))
 
     def test_all_and_focus_cannot_silently_override_each_other(self):
-        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
-            runner.arguments(['--all', '--suite', 'dns'])
+        for argv in [['--all', '--suite', 'dns'], ['--all', '--package', 'lua'],
+                     ['--suite', 'packages', '--package', 'lua']]:
+            with self.subTest(argv=argv), contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                runner.arguments(argv)
 
     def test_live_only_requires_explicit_generation_suites(self):
         for argv in [['--all'], [], ['--suite', 'packages'], ['--suite', 'dns', '--suite', 'local']]:
@@ -52,19 +54,28 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(runner.select_suites(args), ['dns', 'generations'])
         self.assertTrue(args.live_only)
 
-    def test_workflows_only_requires_and_reaches_package_suite(self):
+    def test_package_selection_reaches_host_and_guest(self):
         for argv in [[], ['--all'], ['--suite', 'isolation']]:
             with self.subTest(argv=argv), contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
                 runner.arguments([*argv, '--workflows-only'])
-        with tempfile.TemporaryDirectory() as directory:
-            work = Path(directory)
-            args = runner.arguments(['--suite', 'sandbox-packages', '--workflows-only'])
-            runtime = runner.Runtime(args, ['sandbox-packages'], work)
-            runtime.launcher = Path('/launcher')
-            with patch.object(runtime, 'ensure_prepared', return_value={'sandbox-packages': '/fixtures'}), \
-                 patch.object(runtime, 'command') as command:
-                runtime.run_suite('sandbox-packages', work / 'packages.log')
-            self.assertIn('--workflows-only', command.call_args.args[0])
+        for suite, argv, checks in [
+                ('packages', ['--suite', 'packages'], []),
+                ('packages', ['--package', 'lua', '--package', 'libevent'], ['lua', 'libevent']),
+                ('sandbox-packages', ['--suite', 'sandbox-packages', '--workflows-only'], [])]:
+            with self.subTest(argv=argv), tempfile.TemporaryDirectory() as directory:
+                work = Path(directory)
+                args = runner.arguments([*argv, '--vm-state', directory])
+                self.assertEqual(runner.select_suites(args), [suite])
+                runtime = runner.Runtime(args, [suite], work)
+                runtime.launcher = Path('/launcher')
+                with patch.object(runtime, 'command', return_value=json.dumps({suite: '/fixtures'})) as command:
+                    runtime.run_suite(suite, work / 'packages.log')
+                host, guest, *rest = [call.args[0] for call in command.call_args_list]
+                selection = host[host.index('selection') + 1]
+                self.assertEqual(json.loads(selection), {'packages': checks, 'workflowsOnly': args.workflows_only})
+                self.assertEqual(guest[guest.index('--selection') + 1], selection)
+                if args.workflows_only:
+                    self.assertIn('--workflows-only', rest[0])
 
     def test_listing_needs_no_nix_or_vm(self):
         with patch.object(runner, 'Runtime', side_effect=AssertionError('Unexpected test run')):

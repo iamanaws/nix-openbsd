@@ -4,9 +4,10 @@
   nonce ? "",
   outside ? "",
   ports ? "[]",
+  workflowsOnly ? false,
 }:
 let
-  recipes = {
+  regular = {
     hello = {
       package = pkgs.hello;
       buildSystem = "Make";
@@ -31,8 +32,9 @@ let
       package = pkgs.dbmate;
       buildSystem = "Go/SQLite cgo";
     };
-  }
-  // import ./workflows.nix { inherit pkgs; };
+  };
+  recipes =
+    pkgs.lib.optionalAttrs (!workflowsOnly) regular // import ./workflows.nix { inherit pkgs; };
   hook = name: event: ''
     ${pkgs.lib.getExe' pkgs.python3 "python3"} -B ${./guard.py} ${
       pkgs.lib.escapeShellArgs [

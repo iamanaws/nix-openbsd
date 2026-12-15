@@ -52,6 +52,8 @@ def arguments(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     selection = parser.add_mutually_exclusive_group()
     selection.add_argument('--suite', choices=SUITES, action='append', help='run only this suite; repeat to select several')
+    selection.add_argument('--package', action='append', metavar='CHECK',
+                           help='run only this OpenBSD package check; repeat to select several')
     selection.add_argument('--all', '--full', action='store_true', help='include the long native toolchain and runtime suites')
     parser.add_argument('--list', action='store_true', help='list suites without building or booting a VM')
     parser.add_argument('--work-dir', type=Path, help='empty directory for logs and CI reports')
@@ -74,6 +76,8 @@ def arguments(argv=None):
 
 
 def select_suites(args):
+    if args.package:
+        return ['packages']
     if args.all:
         return ['local', 'native', *REGULAR[1:], 'sandbox-packages', 'sandbox-nix']
     return list(dict.fromkeys(args.suite or REGULAR))
@@ -98,7 +102,7 @@ def write_reports(work, source, results):
 
 def run_suites(runtime, suites, work):
     results = []
-    interrupted = False
+    status = 0
     for name in suites:
         log = work / (name + '.log')
         started = time.monotonic()
@@ -108,17 +112,16 @@ def run_suites(runtime, suites, work):
             runtime.run_suite(name, log)
         except KeyboardInterrupt:
             result.update(result='interrupted', error='Interrupted')
-            interrupted = True
         except Exception as error:
             result.update(result='failed', error=str(error))
         result['seconds'] = round(time.monotonic() - started, 3)
         results.append(result)
         print(f"{result['result'].upper()} {name} ({result['seconds']:.1f}s)" +
               (': ' + result['error'] if result['error'] else ''), flush=True)
-        write_reports(work, runtime.source, results)
-        if interrupted:
-            break
-    return 130 if interrupted else write_reports(work, runtime.source, results)
+        status = write_reports(work, runtime.source, results)
+        if result['result'] == 'interrupted':
+            return 130
+    return status
 
 
 class Runtime:
@@ -192,8 +195,10 @@ class Runtime:
         if self.prepared is not None:
             return self.prepared
         try:
+            selection = json.dumps({'packages': self.args.package or [], 'workflowsOnly': self.args.workflows_only})
             expected = json.loads(self.command([
                 'nix', 'eval', '--json', *self.target_args(),
+                '--argstr', 'selection', selection,
                 '--argstr', 'suites', ' '.join(self.suites), 'nativePaths',
             ], capture=True))
             targets = self.work / 'native-targets.json'
@@ -204,6 +209,7 @@ class Runtime:
             command = [sys.executable, '-B', self.source / 'tests/prepare.py',
                        '--source', self.source, '--launcher', starter,
                        '--work-dir', self.work / 'native-preparation', '--targets', targets,
+                       '--selection', selection,
                        '--timeout', str(self.timeout)]
             if self.args.vm_state:
                 command += ['--vm-state', self.args.vm_state.resolve(strict=True)]
@@ -212,7 +218,10 @@ class Runtime:
             self.command(command)
             self.prepared = expected
         except Exception as error:
-            self.prepare_error = f'Native test preparation failed: {error}; see {self.work / "native-preparation"}'
+            detail = str(error)
+            if isinstance(error, subprocess.CalledProcessError):
+                detail = f'{error.cmd[0]} exited with {error.returncode}'
+            self.prepare_error = f'Native test preparation failed ({detail}). See {self.log}'
             raise RuntimeError(self.prepare_error) from error
         return self.prepared
 

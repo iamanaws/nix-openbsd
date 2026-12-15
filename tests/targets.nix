@@ -2,6 +2,7 @@
   flakeRef,
   system ? builtins.currentSystem,
   suites ? "",
+  selection ? "{}",
   expected ? "{}",
   cores ? 8,
   memorySize ? 16384,
@@ -12,6 +13,19 @@ let
   inherit (nixbsd.inputs.nixpkgs) lib;
   host = nixbsd.inputs.nixpkgs.legacyPackages.${system};
   pkgs = flake.legacyPackages.x86_64-openbsd;
+  # Apply the same selection before evaluating inputs on the host and in the guest.
+  options = builtins.fromJSON selection;
+  names = options.packages or [ ];
+  checks = flake.checks.x86_64-openbsd;
+  selectedChecks =
+    if names == [ ] then
+      checks
+    else
+      lib.genAttrs names (
+        name:
+        checks.${name}
+          or (throw "Unknown OpenBSD package check '${name}'. Choose from: ${lib.concatStringsSep ", " (builtins.attrNames checks)}")
+      );
   firmwarePath = builtins.unsafeDiscardStringContext (
     flake.nixosConfigurations.openbsd-webserver.pkgs.buildPackages.OVMF.fd.outPath
   );
@@ -23,12 +37,16 @@ let
     network = (import ./network { inherit flake; }).all;
     isolation = (import ./isolation { inherit flake; }).all;
     sandbox-nix = (import ./sandbox-nix { inherit flake; }).all;
-    sandbox-packages = (import ./sandbox-packages { inherit flake; }).all;
+    sandbox-packages =
+      (import ./sandbox-packages {
+        inherit flake;
+        workflowsOnly = options.workflowsOnly or false;
+      }).all;
     go-bootstrap = pkgs.go.goBootstrap;
     go-toolchain = pkgs.go;
     shfmt = pkgs.shfmt;
     go = (import ./go { inherit pkgs; }).all;
-    packages = pkgs.linkFarm "openbsd-package-test-results" flake.checks.x86_64-openbsd;
+    packages = pkgs.linkFarm "openbsd-package-test-results" selectedChecks;
     generations = (import ./generations/fixtures.nix { inherit flake; }).all;
     dns = (import ./generations/dns-fixtures.nix { inherit flake; }).all;
     logging = (import ./generations/logging-fixtures.nix { inherit flake; }).all;

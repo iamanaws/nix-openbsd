@@ -115,12 +115,12 @@ def build_packages(fixtures, timeout, recipe='sandbox-packages', consumer=consum
     arguments = [str(source / ('tests/' + recipe + '/packages.nix')),
                  '--argstr', 'flakeRef', str(source), '--argstr', 'nonce', nonce,
                  '--argstr', 'outside', str(outside), '--argstr', 'ports', ports]
+    if workflows_only:
+        arguments += ['--arg', 'workflowsOnly', 'true']
     packages = json.loads(command(['nix-instantiate', '--eval', '--strict', '--json',
                                    *arguments, '-A', 'metadata'],
                                   env=env | {'NIX_REMOTE': 'local'}).stdout)
-    if workflows_only:
-        packages = {name: package for name, package in packages.items() if name.startswith('workflow-')}
-        assert packages, 'no workflow projects selected'
+    assert packages, 'no sandbox projects selected'
     paths = [path for package in packages.values() for path in package['outputs'].values()]
     assert all(not Path(path).exists() for path in paths), 'fresh package output already exists'
     subprocess.run(['/etc/rc.d/nix_daemon', 'check' if managed else 'stop'], check=True)
