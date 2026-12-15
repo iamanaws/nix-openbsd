@@ -50,6 +50,7 @@ def main():
     unknown.write_text('undeclared store input\n')
     undeclared = subprocess.check_output(['nix-store', '--add', unknown], text=True).strip()
     ifconfig = str(fixtures / 'ifconfig/bin/ifconfig')
+    probe = fixtures / 'probe/bin/exec-probe'
     pool = [201, 202, 203, 204]
     results = {'nix': version, 'binary': str(nix.parent / 'nix'), 'defaultSandbox': False}
     payload = b'fixed-output isolation fixture\n'
@@ -328,7 +329,7 @@ def main():
         for case in cases:
             check_abandoned_flags(case)
             assert not user_processes(case['metadata']['uid'])
-            command([fixtures / 'probe/bin/exec-probe', 'ipc-removed',
+            command([probe, 'ipc-removed',
                      *map(str, case['metadata']['ipc'])], check=True)
         for case in cases:
             old_uid = case['metadata']['uid']
@@ -342,58 +343,35 @@ def main():
             while Path(case['parent']).exists() or user_processes(preferred):
                 assert time.monotonic() < deadline, case
                 time.sleep(.1)
-            command([fixtures / 'probe/bin/exec-probe', 'ipc-removed',
+            command([probe, 'ipc-removed',
                      *map(str, recovered['ipc'])], check=True)
             clean_domains()
         record('flaggedOrdinaryAndFixedOutputRootsRecoverAfterReboot')
         print('ISOLATION_REBOOT_RESULT ' + json.dumps(results), flush=True)
         print('ISOLATION_REBOOT_PASS', flush=True)
 
-    clean_domains()
-    for thread in threads:
-        thread.start()
-    subprocess.run(['/etc/rc.d/nix_daemon', 'stop'], check=True)
-    policies = ExitStack()
-    try:
-        from pf import disabled
-        pfctl = policies.enter_context(disabled(fixtures / 'pfctl/bin/pfctl'))
-        if args.prepare_reboot or args.resume_reboot:
-            start_daemon()
-            if args.prepare_reboot:
-                prepare_reboot()
-            else:
-                resume_reboot()
-            return
+    def check_helper(name, *options):
         library = str(fixtures / 'libcxx/lib')
-        subprocess.run([sys.executable, '-B', fixtures / 'tests/helper-policies.py',
+        subprocess.run([sys.executable, '-B', fixtures / f'tests/{name}.py',
                         '--cxx', fixtures / 'cc/bin/c++',
-                        '--shell', fixtures / 'bash/bin/bash',
-                        '--template', fixtures / 'tests/helper-policies.cc',
-                        '--descriptor-source', fixtures / 'descriptorSource',
-                        '--sandbox-patch', fixtures / 'sandboxPatch',
-                        '--builder-source', fixtures / 'builderSource'], check=True,
+                        '--template', fixtures / f'tests/{name}.cc', *options], check=True,
                        env=os.environ | {'LDFLAGS': '-L' + library + ' -Wl,-rpath,' + library})
+
+    def check_helpers():
+        check_helper('helper-policies', '--shell', fixtures / 'bash/bin/bash',
+                     '--descriptor-source', fixtures / 'descriptorSource',
+                     '--sandbox-patch', fixtures / 'sandboxPatch',
+                     '--builder-source', fixtures / 'builderSource')
         record('focusedHelperUnveilAndPledgeCompatibility')
-        subprocess.run([sys.executable, '-B', fixtures / 'tests/build-dir-cleanup.py',
-                        '--cxx', fixtures / 'cc/bin/c++',
-                        '--template', fixtures / 'tests/build-dir-cleanup.cc',
-                        '--builder-source', fixtures / 'builderSource',
-                        '--patch', fixtures / 'sandboxPatch'], check=True,
-                       env=os.environ | {'LDFLAGS': '-L' + library + ' -Wl,-rpath,' + library})
+        check_helper('build-dir-cleanup', '--builder-source', fixtures / 'builderSource',
+                     '--patch', fixtures / 'sandboxPatch')
         record('focusedFailedBuildDirectoryCleanup')
-        subprocess.run([sys.executable, '-B', fixtures / 'tests/file-flags.py',
-                        '--cxx', fixtures / 'cc/bin/c++',
-                        '--template', fixtures / 'tests/file-flags.cc',
-                        '--patch', fixtures / 'sandboxPatch'], check=True,
-                       env=os.environ | {'LDFLAGS': '-L' + library + ' -Wl,-rpath,' + library})
+        check_helper('file-flags', '--patch', fixtures / 'sandboxPatch')
         record('focusedBuildFileFlags')
-        subprocess.run([sys.executable, '-B', fixtures / 'tests/kill-user.py',
-                        '--cxx', fixtures / 'cc/bin/c++',
-                        '--template', fixtures / 'tests/kill-user.cc',
-                        '--process-source', fixtures / 'processSource'], check=True,
-                       env=os.environ | {'LDFLAGS': '-L' + library + ' -Wl,-rpath,' + library})
+        check_helper('kill-user', '--process-source', fixtures / 'processSource')
         record('focusedProcessKillHelper')
-        start_daemon()
+
+    def check_ordinary_builds(pfctl):
         build('pf-disabled-sandbox')
         rules = work / 'unrelated-pf.conf'
         rules.write_text('set skip on lo0\npass all no state\n')
@@ -433,6 +411,7 @@ def main():
         clean_domains()
         record('inheritedPledgeUnveilAndNativeToolCompatibility')
 
+    def check_resource_limits():
         limits = json.loads(build('default-resource-limits', kind='limits', regular=True).read_text())
         assert limits['nproc'] == [512, 1024] and limits['nofile'] == [512, 1024], limits
         for caps, expected in [
@@ -466,7 +445,7 @@ def main():
                 assert metadata['descriptorExhaustion'] == 'EMFILE'
             clean_domains()
             assert not user_processes(metadata['uid'])
-            command([fixtures / 'probe/bin/exec-probe', 'ipc-removed', *map(str, metadata['ipc'])], check=True)
+            command([probe, 'ipc-removed', *map(str, metadata['ipc'])], check=True)
         record('hardResourceCeilingsExhaustionAndCancellationCleanup')
 
         start_daemon(inherited_limits={resource.RLIMIT_NPROC: (64, 64),
@@ -495,6 +474,7 @@ def main():
         start_daemon()
         record('sandboxedNativeConsumersWithFiniteDataLimit')
 
+    def check_fixed_outputs_and_mappings():
         for address, port in zip(['127.0.0.1', '[::1]'], ports):
             url = f'http://{address}:{port}/'
             for kind in ['fetch', 'builtin-fetch']:
@@ -541,6 +521,7 @@ def main():
             assert 'ISOLATION_BUILDER_STARTED' not in error
         record('unsupportedRecursiveNixAndUidRangeRejectBeforeBuilder')
 
+    def check_routing_pool():
         for domains in ['', '0201', '0', '256', '201 invalid']:
             start_daemon(domains)
             error = build('bad-pool-' + domains.replace(' ', '-'), expected=1,
@@ -576,6 +557,7 @@ def main():
         clean_domains()
         record('concurrentBuildsHaveSeparateUsersAndDomains')
 
+    def check_worker_recovery():
         # Killing a daemon worker bypasses normal cleanup. The next holder of
         # its build-user lock must kill all old processes before reclaiming loN.
         with one_build_user() as uid, held_build() as (client, abandoned, _):
@@ -621,14 +603,14 @@ def main():
                     assert error.returncode != 0 and 'is busy; retry building' in error.stderr, error.stderr
                     assert (parent / 'root/build/flagged').stat().st_flags != 0
                     assert user_processes(abandoned['uid'])
-                    command([fixtures / 'probe/bin/exec-probe', 'ipc-verify', 'host',
+                    command([probe, 'ipc-verify', 'host',
                              *map(str, abandoned['ipc'])], check=True)
             with prefer_build_user(preferred), held_build(argv=argv) as (_, recovered, _):
                 assert recovered['uid'] == preferred, (abandoned, recovered)
                 assert (recovered['uid'] != abandoned['uid']) == different_user
                 if different_user:
                     assert not user_processes(abandoned['uid'])
-                    command([fixtures / 'probe/bin/exec-probe', 'ipc-removed',
+                    command([probe, 'ipc-removed',
                              *map(str, abandoned['ipc'])], check=True)
             # A cancelled client can exit before its worker finishes cleanup.
             deadline = time.monotonic() + 30
@@ -636,7 +618,7 @@ def main():
                 assert time.monotonic() < deadline, parent
                 time.sleep(.1)
             assert not user_processes(abandoned['uid']) and not user_processes(recovered['uid'])
-            command([fixtures / 'probe/bin/exec-probe', 'ipc-removed',
+            command([probe, 'ipc-removed',
                      *map(str, recovered['ipc'])], check=True)
             # A different abandoned UID keeps its tagged domain until that UID
             # is reused, independently of filesystem recovery for this derivation.
@@ -646,8 +628,10 @@ def main():
             clean_domains()
         record('flaggedRootsRecoverAfterWorkerDeathAndDaemonRestart')
         record('flaggedFixedOutputRootsRecoverWithoutPrivateRoutingDomains')
+
+    def check_cleanup():
         metadata = json.loads(build('ipc-cleanup', kind='ipc').read_text())
-        subprocess.run([str(fixtures / 'probe/bin/exec-probe'), 'ipc-removed',
+        subprocess.run([str(probe), 'ipc-removed',
                         *map(str, metadata['ipc'])], check=True)
         clean_domains()
         record('buildUserSysVIPCCleanup')
@@ -703,9 +687,9 @@ def main():
         clean_domains()
         record('DetachedChildFailureKeepFailedAndTimeoutCleanup')
 
+    def check_ipc_and_groups():
         output = build('inherited-descriptor-audit', kind='fd-audit', regular=True)
         assert output.read_text() == 'FD_AUDIT_PASS\n'
-        probe = fixtures / 'probe/bin/exec-probe'
         ipc = {}
         try:
             for name, mode, gid in [('private', '600', 0), ('public', '666', 0),
@@ -768,6 +752,7 @@ print('DOMAIN_ZERO_JOIN_PASS')
         start_daemon()
         record('rootSharedAndDuplicatePrimaryGroupsRejectBeforeBuilder')
 
+    def check_cancellation_and_restart():
         start_daemon('201')
         with one_build_user() as uid:
             for attempt in range(4):
@@ -782,6 +767,32 @@ print('DOMAIN_ZERO_JOIN_PASS')
         build('daemon-restart', regular=True)
         clean_domains()
         record('daemonRestart')
+
+    clean_domains()
+    for thread in threads:
+        thread.start()
+    subprocess.run(['/etc/rc.d/nix_daemon', 'stop'], check=True)
+    policies = ExitStack()
+    try:
+        from pf import disabled
+        pfctl = policies.enter_context(disabled(fixtures / 'pfctl/bin/pfctl'))
+        if args.prepare_reboot or args.resume_reboot:
+            start_daemon()
+            if args.prepare_reboot:
+                prepare_reboot()
+            else:
+                resume_reboot()
+            return
+        check_helpers()
+        start_daemon()
+        check_ordinary_builds(pfctl)
+        check_resource_limits()
+        check_fixed_outputs_and_mappings()
+        check_routing_pool()
+        check_worker_recovery()
+        check_cleanup()
+        check_ipc_and_groups()
+        check_cancellation_and_restart()
         assert outside.read_text() == 'public isolation fixture\n'
         assert not Path(str(outside) + '-write').exists()
         assert Path(undeclared).read_text() == 'undeclared store input\n'
