@@ -42,23 +42,64 @@ in
       "build.openssh.dev" = native.openssh.dev.outPath;
       "build.installShellFiles" = native.installShellFiles.outPath;
     }
+    // outputs "image." (flake.packages.x86_64-linux.native-system-image.guestInputs or { })
     // lib.optionalAttrs cross (
-      outputs "cross." (
-        removeAttrs flake.packages.x86_64-linux [
-          "builder-vm"
-          "default"
-          "minimal-vm"
-          "native-nix"
-          "native-nix-binary-tarball"
-          "native-raw-image"
-          "native-system"
-          "native-system-image"
-          "native-vm"
-          "system-image"
-          "toplevel"
-          "vm"
-        ]
-      )
+      outputs "cross." {
+        # Keep cache policy independent of new Linux flake outputs.
+        inherit (flake.packages.x86_64-linux)
+          openbsd79-install-iso
+          openbsd79-kernel
+          acme-client
+          arp
+          bgpctl
+          bgpd
+          cron
+          crontab
+          dhcpd
+          dhcpleased
+          dhcpleasectl
+          doas
+          httpd
+          ikectl
+          iked
+          ipsecctl
+          isakmpd
+          libagentx
+          libedit
+          libkeynote
+          libpcap
+          libradius
+          netstat
+          newsyslog
+          ntpctl
+          ntpd
+          ospfctl
+          ospfd
+          pfctl
+          pflogd
+          ping
+          rad
+          relayctl
+          relayd
+          resolvd
+          ripctl
+          ripd
+          sensorsd
+          slaacd
+          slaacctl
+          smtpd
+          snmp
+          snmp_mibs
+          snmpd
+          snmpd_metrics
+          syslogc
+          syslogd
+          tcpdump
+          traceroute
+          unwind
+          w
+          ;
+      }
     );
   bootstrap = lib.optionalAttrs bootstrap (
     lib.concatMapAttrs (

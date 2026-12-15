@@ -60,7 +60,7 @@ def main():
     parser.add_argument('--bootstrap', action='store_true',
                         help='also check the seed outputs required during evaluation')
     parser.add_argument('--cross', action='store_true',
-                        help='also check all outputs of the cross-built package targets')
+                        help='also check the selected cross-built packages and stock release media')
     parser.add_argument('--local', action='store_true', help='check bundle retention before publication')
     args = parser.parse_args()
     if args.local and not args.release_bundle:

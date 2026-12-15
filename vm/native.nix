@@ -185,6 +185,8 @@ let
     '';
     passthru = old.passthru // {
       filename = "openbsd-native.qcow2";
+      # Other image hosts fetch these exact amd64 outputs from the release cache.
+      guestInputs = { inherit bootloader devices makedev; };
     };
   });
   rawImage =
