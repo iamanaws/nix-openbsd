@@ -8,31 +8,7 @@ import subprocess
 import syslog
 import time
 
-
-def run(*args, success=True):
-    result = subprocess.run(list(map(str, args)), capture_output=True, text=True, timeout=120)
-    print(result.stdout + result.stderr, end='', flush=True)
-    assert (result.returncode == 0) == success, (args, result.returncode)
-    return result.stdout.strip()
-
-
-def eventually(check, timeout=30):
-    deadline = time.monotonic() + timeout
-    while True:
-        try:
-            return check()
-        except (AssertionError, OSError):
-            if time.monotonic() >= deadline:
-                raise
-            time.sleep(.2)
-
-
-def process(name):
-    rows = subprocess.check_output(['ps', '-ax', '-o', 'pid=,ppid=,comm='], text=True)
-    parents = [int(fields[0]) for line in rows.splitlines()
-               if len(fields := line.split()) == 3 and fields[1:] == ['1', name]]
-    assert len(parents) == 1, (name, parents)
-    return parents[0]
+from service_checks import eventually, process, run
 
 
 def emit(name):

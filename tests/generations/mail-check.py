@@ -6,36 +6,9 @@ import pwd
 import shlex
 import socket
 import stat
-import subprocess
 import time
 
-
-def run(*args, success=True, input=None, exit_code=None):
-    result = subprocess.run(list(map(str, args)), input=input, capture_output=True,
-                            text=True, timeout=120)
-    print(result.stdout + result.stderr, end='', flush=True)
-    assert (result.returncode == exit_code if exit_code is not None else
-            (result.returncode == 0) == success), (args, result.returncode)
-    return result.stdout.strip()
-
-
-def eventually(check, timeout=45):
-    deadline = time.monotonic() + timeout
-    while True:
-        try:
-            return check()
-        except (AssertionError, OSError):
-            if time.monotonic() >= deadline:
-                raise
-            time.sleep(.2)
-
-
-def process(name):
-    rows = subprocess.check_output(['ps', '-ax', '-o', 'pid=,ppid=,comm='], text=True)
-    parents = [int(fields[0]) for line in rows.splitlines()
-               if len(fields := line.split()) == 3 and fields[1:] == ['1', name]]
-    assert len(parents) == 1, (name, parents)
-    return parents[0]
+from service_checks import eventually, process, run
 
 
 def send(recipient='root', user='bestie', token=None, offline=False):
@@ -171,7 +144,7 @@ def live(a, b, fixtures):
     def queued_envelope():
         output = run('smtpctl', 'show', 'queue')
         assert output and 'bestie' in output
-    eventually(queued_envelope)
+    eventually(queued_envelope, timeout=45)
     Path('/root/mail-queued').write_text(queued)
     print('MAIL_LIVE_PASS', flush=True)
 

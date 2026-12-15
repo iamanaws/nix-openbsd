@@ -1,35 +1,20 @@
 """Exercise OpenBSD's maintenance scripts and their local hooks."""
 import argparse
+from functools import partial
 import hashlib
 import os
 from pathlib import Path
 import pwd
 import re
 import stat
-import subprocess
 import time
+
+from service_checks import eventually, process, run as run_command
+
+run = partial(run_command, timeout=180)
 
 STATE = Path('/var/lib/maintenance-test')
 PERIODS = ('daily', 'weekly', 'monthly')
-
-
-def run(*args, success=True, exit_code=None, env=None):
-    result = subprocess.run(list(map(str, args)), capture_output=True, text=True, timeout=180, env=env)
-    print(result.stdout + result.stderr, end='', flush=True)
-    assert (result.returncode == exit_code if exit_code is not None else
-            (result.returncode == 0) == success), (args, result.returncode)
-    return result.stdout
-
-
-def eventually(check, timeout=60):
-    deadline = time.monotonic() + timeout
-    while True:
-        try:
-            return check()
-        except (AssertionError, OSError):
-            if time.monotonic() >= deadline:
-                raise
-            time.sleep(.2)
 
 
 def token():
@@ -58,7 +43,7 @@ def report(period, marker):
 
 
 def delivered(marker):
-    eventually(lambda: assert_mail(marker))
+    eventually(lambda: assert_mail(marker), timeout=60)
 
 
 def assert_mail(marker):
@@ -88,14 +73,6 @@ def calendar(package):
         delivered(marker)
     finally:
         path.unlink(missing_ok=True)
-
-
-def process(name):
-    rows = subprocess.check_output(['ps', '-ax', '-o', 'pid=,ppid=,comm='], text=True)
-    matches = [fields[0] for line in rows.splitlines()
-               if len(fields := line.split()) == 3 and fields[1:] == ['1', name]]
-    assert len(matches) == 1, (name, matches)
-    return matches[0]
 
 
 def check_generation(name):

@@ -11,18 +11,12 @@ import select
 import shlex
 import signal
 import stat
-import subprocess
 import time
+
+from service_checks import run
 
 
 DOAS = '/run/wrappers/bin/doas'
-
-
-def run(*args, success=True):
-    result = subprocess.run(list(map(str, args)), capture_output=True, text=True, timeout=120)
-    print(result.stdout + result.stderr, end='', flush=True)
-    assert (result.returncode == 0) == success, (args, result.returncode)
-    return result.stdout.strip()
 
 
 def user(name, *args, success=True):

@@ -29,7 +29,7 @@ def prepare(args, payload):
             settings['with_cronctl'] = int('cronctl check' in metadata['services']['cron']['check'])
             scripts = ['live-check.sh', 'cron-check.sh', 'ntpd-check.sh', 'ssh-check.sh', 'routing-check.sh']
         else:
-            scripts = [args.suite + '-check.py']
+            scripts = ['service_checks.py', args.suite + '-check.py']
         if args.suite == 'doas':
             # GC can remove the fixture bundle before the rollback/recovery probes.
             settings['doas_tools'] = (args.fixtures / 'coreutils').resolve(strict=True) / 'bin'
@@ -48,9 +48,11 @@ def prepare(args, payload):
     with (payload / 'phase.sh').open('w') as stream:
         for key, value in settings.items():
             print(f'{key}={shlex.quote(str(value))}', file=stream)
+        print(f'required=({shlex.join(map(str, systems))})', file=stream)
         stream.write(Path(__file__).with_name('phase.sh').read_text())
     if not args.recovery_state:
-        return sorted(closure(*systems) - closure(args.base_system))
+        # Resolve the closure only if the guest requests an import.
+        return lambda: sorted(closure(*systems) - closure(args.base_system))
 
 
 def recover(guest, system):

@@ -11,7 +11,7 @@ import unittest
 from test_rebuild import render_rebuild
 
 
-class BootTests(unittest.TestCase):
+class GenerationTestCase(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
@@ -99,6 +99,8 @@ ln -sfn "system-$number-link" "$profile"
         self.assertEqual(result.returncode == 0, success, result.stdout + result.stderr)
         return result
 
+
+class BootTests(GenerationTestCase):
     def test_boot_and_rollback_preserve_running_system(self):
         self.run_rebuild('boot', '--store-path', self.b)
         self.assertEqual(self.profile.resolve(), self.b)

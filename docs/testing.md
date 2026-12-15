@@ -120,8 +120,9 @@ To reuse inputs, supply a stopped VM directory containing `disk.qcow2` and
 nix run .#test -- --suite dns --vm-state ./openbsd-native-vm
 ```
 
-Tests use private copies. Focused runs stop if they would rebuild LLVM or the
-C++ runtimes; prepare those with native suites or an existing VM.
+Tests use private copies. Generation tests import a store archive only if the
+guest lacks a required store path. Focused runs stop if they would rebuild
+LLVM or the C++ runtimes. Prepare those with native suites or an existing VM.
 
 Isolation checks enable the OpenBSD sandbox in a temporary daemon inside one
 disposable VM. They cover regular-user builds, concurrent domains, cancellation,

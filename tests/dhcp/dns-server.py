@@ -1,14 +1,13 @@
 """Answer the DHCP fixture's resolver queries using the existing DNS test data."""
-import importlib.util
 from contextlib import ExitStack
+from importlib import import_module
 from pathlib import Path
 import socketserver
+import sys
 import threading
 
-spec = importlib.util.spec_from_file_location('dns_checks', Path(__file__).parents[1] / 'generations/dns-check.py')
-module = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(module)
-responder = module.TestDNS()
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'generations'))
+responder = import_module('dns-check').TestDNS()
 
 
 class Answer(socketserver.BaseRequestHandler):

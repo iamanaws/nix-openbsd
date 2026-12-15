@@ -138,12 +138,6 @@ let
         ];
       })
     ];
-    invalid-cron = system [
-      ({ lib, ... }: {
-        services.cron.systemCronJobs = [ "60 * * * * daemon true" ];
-        services.ntpd.config = lib.mkForce "server 127.0.0.2\n";
-      })
-    ];
     invalid-ntpd = system [
       ({ lib, ... }: {
         services.ntpd.config = lib.mkForce "this is not an ntpd configuration";
@@ -183,6 +177,14 @@ let
     failed-directories = system [
       changed
       { services.tempfiles.directories."/var/lib/directory-test/blocker/child" = { }; }
+    ];
+  }
+  // pkgs.lib.optionalAttrs withCronctl {
+    invalid-cron = system [
+      ({ lib, ... }: {
+        services.cron.systemCronJobs = [ "60 * * * * daemon true" ];
+        services.ntpd.config = lib.mkForce "server 127.0.0.2\n";
+      })
     ];
   };
 in

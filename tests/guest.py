@@ -51,7 +51,8 @@ class PayloadHandler(BaseHTTPRequestHandler):
             # HTTP/1.0 delimits the archive by EOF. No host copy is needed.
             self.send_response(200)
             self.end_headers()
-            export_paths(self.server.paths, self.wfile)
+            paths = self.server.paths
+            export_paths(paths() if callable(paths) else paths, self.wfile)
             return
         if self.server.payload and Path(name).name == name:
             path = self.server.payload / name

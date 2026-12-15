@@ -11,7 +11,11 @@ fetch() {
 }
 
 install_systems() {
-    curl --noproxy '*' -fsS "$url/source.nar" | nix-store --import
+    # A clone of the preparation VM normally contains every requested input.
+    if ! nix-store --check-validity "${required[@]}" 2>/dev/null; then
+        curl --noproxy '*' -fsS "$url/source.nar" | nix-store --import
+        nix-store --check-validity "${required[@]}"
+    fi
     # Reused disks may contain data from an earlier generation test.
     /etc/rc.d/cron stop
     rm -rf /var/lib/cron-test /var/lib/directory-test
@@ -54,6 +58,7 @@ check_services() {
             local args=("$expected" "$a" "$b")
             if [[ $suite == doas ]]; then args+=("$doas_tools"); fi
             if [[ $expected == live ]]; then args+=("$fixtures"); fi
+            fetch service_checks.py
             fetch "$suite-check.py"
             python3 -B "$work/$suite-check.py" "${args[@]}"
             ;;

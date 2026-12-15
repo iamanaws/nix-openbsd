@@ -2,10 +2,10 @@
 import json
 import shutil
 import unittest
-import test_boot
+from test_boot import GenerationTestCase
 
 
-class LiveTests(test_boot.BootTests):
+class LiveTests(GenerationTestCase):
     def setUp(self):
         super().setUp()
         self.running = self.root / 'running'
@@ -48,6 +48,16 @@ test ! -f {system}/fail-activate
                 'services': {'app': {'script': str(script),
                                     'files': ['app.conf'], 'check': ''}},
             }))
+
+    def test_boot_and_rollback_leave_live_services_untouched(self):
+        for target, args in [(self.b, ('--store-path', self.b)), (self.a, ('--rollback',))]:
+            with self.subTest(target=target.name):
+                self.run_rebuild('boot', *args)
+                self.assertEqual(self.profile.resolve(), target)
+                self.assertIn(str(target / 'kernel'), self.default.read_text())
+                self.assertEqual((self.root / 'run/current-system').resolve(), self.a)
+                self.assertTrue(self.running.exists())
+                self.assertEqual(self.events.read_text(), '')
 
     def test_switch_selects_profile_before_activation(self):
         activate = self.b / 'activate'
