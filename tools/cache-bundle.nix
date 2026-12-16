@@ -11,11 +11,6 @@ let
   inventory = import ./cache-roots.nix { inherit flakeRef; };
   name = "openbsd-${flake.nixosConfigurations.openbsd-native.config.openbsd.release}";
 
-  compilerSources = cc: [
-    cc.cc.src
-    cc.cc.libllvm.src
-    cc.bintools.bintools.lld.src
-  ];
   # The same source can have different input overrides in two branches of the lock.
   flakeSources =
     parents: input:
@@ -25,19 +20,14 @@ let
         builtins.attrValues (input.inputs or { })
       )
     );
-  sources =
-    flakeSources [ ] flake
-    ++ [
-      native.openbsd.source
-      native.nix.src
-      native.go.src
-      native.go.goBootstrap
-      native.go.goBootstrap.src
-      native.shfmt.src
-      native.shfmt.goModules
-    ]
-    ++ compilerSources native.stdenv.cc
-    ++ compilerSources native.openbsd.sys.stdenv.cc;
+  buildInputs = flakeSources [ ] flake ++ [
+    native.openbsd.source
+    native.nix.src
+    native.go.src
+    native.go.goBootstrap
+    native.shfmt.src
+    native.shfmt.goModules
+  ];
 
   # A tool can occur in several bootstrap stages with different inputs.
   tools = [
@@ -75,7 +65,7 @@ let
   paths =
     assert lib.assertMsg (missing == [ ]) "Missing native tools: ${lib.concatStringsSep ", " missing}";
     lib.unique (
-      map toString sources
+      map toString buildInputs
       ++ builtins.attrValues (removeAttrs inventory.roots [ "native-system.out" ])
       ++ builtins.attrValues inventory.bootstrap
       ++ lib.concatMap (
