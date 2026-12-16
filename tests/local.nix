@@ -1,21 +1,7 @@
 { pkgs, flake }:
 let
   inherit (pkgs) lib;
-
-  # Share the flake across checks and evaluate them without booting a VM.
-  configurations = [
-    ./base
-    ./security
-    ./mail
-    ./maintenance
-    ./dhcp
-    ./slaac
-    ./vm/images.nix
-    ./network
-    ./isolation
-    ./sandbox-packages
-    ./sandbox-nix
-  ];
+  catalogue = import ./suites.nix;
 
   # Include new top-level unittest modules without pulling in the VM suites.
   pythonFiles =
@@ -54,7 +40,7 @@ let
         touch "$out"
       '';
 in
-assert builtins.all (path: (import path { inherit flake; }).passed) configurations;
+assert builtins.all (path: (import path { inherit flake; }).passed) catalogue.configurations;
 pkgs.linkFarm "openbsd-local-tests" (
   lib.mapAttrs check {
     runner = {
@@ -73,6 +59,7 @@ pkgs.linkFarm "openbsd-local-tests" (
       ];
       tools = lib.optional (lib.meta.availableOn pkgs.stdenv.hostPlatform pkgs.signify) pkgs.signify;
       script = ''
+        export OPENBSD_TEST_SUITES=${catalogue.manifestFile pkgs}
         for script in tests/*.sh tests/native/*.sh; do bash -n "$script"; done
         python3 -m unittest discover -s tests -p 'test_*.py'
         python3 -m unittest discover -s vm -p 'test_*.py'

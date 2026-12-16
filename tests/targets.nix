@@ -26,47 +26,23 @@ let
         checks.${name}
           or (throw "Unknown OpenBSD package check '${name}'. Choose from: ${lib.concatStringsSep ", " (builtins.attrNames checks)}")
       );
-  firmwarePath = builtins.unsafeDiscardStringContext (
-    flake.nixosConfigurations.openbsd-webserver.pkgs.buildPackages.OVMF.fd.outPath
-  );
+  firmwarePath = builtins.unsafeDiscardStringContext flake.nixosConfigurations.openbsd-webserver.pkgs.buildPackages.OVMF.fd.outPath;
+  catalogue = import ./suites.nix;
   nativeTargets = {
     base = flake.packages.x86_64-openbsd.native-system;
     dhcpleased = pkgs.openbsd.dhcpleased;
-    dhcp = (import ./dhcp { inherit flake; }).all;
-    slaac = (import ./slaac { inherit flake; }).all;
-    network = (import ./network { inherit flake; }).all;
-    isolation = (import ./isolation { inherit flake; }).all;
-    sandbox-nix = (import ./sandbox-nix { inherit flake; }).all;
-    sandbox-packages =
-      (import ./sandbox-packages {
-        inherit flake;
-        workflowsOnly = options.workflowsOnly or false;
-      }).all;
     go-bootstrap = pkgs.go.goBootstrap;
     go-toolchain = pkgs.go;
-    shfmt = pkgs.shfmt;
-    go = (import ./go { inherit pkgs; }).all;
-    packages = pkgs.linkFarm "openbsd-package-test-results" selectedChecks;
-    generations = (import ./generations/fixtures.nix { inherit flake; }).all;
-    dns = (import ./generations/dns-fixtures.nix { inherit flake; }).all;
-    logging = (import ./generations/logging-fixtures.nix { inherit flake; }).all;
-    doas = (import ./generations/doas-fixtures.nix { inherit flake; }).all;
-    mail = (import ./generations/mail-fixtures.nix { inherit flake; }).all;
+    inherit (pkgs) shfmt;
     maintenance-scripts = pkgs.openbsd.maintenance-scripts;
-    maintenance = (import ./generations/maintenance-fixtures.nix { inherit flake; }).all;
-    cron-fallback =
-      (import ./generations/fixtures.nix {
-        inherit flake;
-        withCronctl = false;
-      }).all;
+  }
+  // catalogue.targets {
+    inherit flake pkgs selectedChecks;
+    workflowsOnly = options.workflowsOnly or false;
   };
-  # The base suite uses the cross-built VM. Only native boot tests need the native base.
-  selected = lib.splitString " " suites;
-  fixtures = builtins.filter (name: name != "base" && nativeTargets ? ${name}) selected;
-  needsBase =
-    builtins.elem "vm" selected
-    || builtins.elem "workflow" selected
-    || builtins.any (name: name != "packages" && name != "go") fixtures;
+  suiteNames = lib.splitString " " suites;
+  selected = builtins.filter (suite: builtins.elem suite.name suiteNames) catalogue.manifest;
+  fixtures = lib.unique (lib.concatMap (suite: suite.fixtures) selected);
   # Recovery runs GC before evaluating the template. Retain the builder
   # baseline and its own pinned NixBSD and Nixpkgs inputs too.
   inputSources =
@@ -83,9 +59,7 @@ in
     sqliteUtils = flake.packages.x86_64-openbsd.sqlite-utils.outPath;
   };
   offlineRoots = lib.unique (inputSources flake);
-  nativePaths = lib.genAttrs (fixtures ++ lib.optional needsBase "base") (
-    name: nativeTargets.${name}.outPath
-  );
+  nativePaths = lib.genAttrs fixtures (name: nativeTargets.${name}.outPath);
   # Evaluate the requested fixtures together. Refuse host/guest drift before building.
   nativeInputs = lib.mapAttrsToList (
     name: path:

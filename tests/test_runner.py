@@ -1,94 +1,120 @@
 """Check focused selection, CI failures and the native fixture transfer protocol."""
+
 import contextlib
-import importlib.util
 import io
 import json
-from pathlib import Path
 import re
 import subprocess
 import tempfile
 import unittest
-from unittest.mock import patch
+from itertools import chain, repeat
+from pathlib import Path
+from unittest.mock import Mock, patch
 from urllib.request import Request, urlopen
 from xml.etree import ElementTree as ET
 
-import prepare
 import guest
-
-spec = importlib.util.spec_from_file_location('project_tests', Path(__file__).with_name('run.py'))
-runner = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(runner)
+import prepare
+import run as runner
 
 
 class SelectionTests(unittest.TestCase):
     def test_focused_suites_exclude_unrequested_work(self):
-        args = runner.arguments(['--suite', 'dns'])
-        self.assertEqual(runner.select_suites(args), ['dns'])
-        args = runner.arguments(['--suite', 'dns', '--suite', 'local', '--suite', 'dns'])
-        self.assertEqual(runner.select_suites(args), ['dns', 'local'])
+        args = runner.arguments(["--suite", "dns"])
+        self.assertEqual(runner.select_suites(args), ["dns"])
+        args = runner.arguments(["--suite", "dns", "--suite", "local", "--suite", "dns"])
+        self.assertEqual(runner.select_suites(args), ["dns", "local"])
 
     def test_regular_and_all_selections(self):
         regular = runner.select_suites(runner.arguments([]))
-        self.assertEqual(set(regular), set(runner.REGULAR))
-        self.assertFalse(set(regular) & set(runner.NATIVE))
-        self.assertNotIn('sandbox-packages', regular)
-        self.assertNotIn('sandbox-nix', regular)
-        self.assertEqual(runner.select_suites(runner.arguments(['--suite', 'sandbox-packages'])),
-                         ['sandbox-packages'])
-        for flag in ['--all', '--full']:
+        self.assertEqual(regular[:2], ["local", "base"])
+        self.assertFalse(set(regular) & {"native", "bootstrap", "toolchain", "cxx", "nix"})
+        self.assertNotIn("sandbox-packages", regular)
+        self.assertNotIn("sandbox-nix", regular)
+        self.assertEqual(runner.select_suites(runner.arguments(["--suite", "sandbox-packages"])), ["sandbox-packages"])
+        for flag in ["--all", "--full"]:
             all_suites = runner.select_suites(runner.arguments([flag]))
-            self.assertEqual(set(all_suites), set(regular) | {'native', 'sandbox-packages', 'sandbox-nix'})
+            self.assertEqual(set(all_suites), set(regular) | {"native", "sandbox-packages", "sandbox-nix"})
             self.assertEqual(len(all_suites), len(set(all_suites)))
 
     def test_all_and_focus_cannot_silently_override_each_other(self):
-        for argv in [['--all', '--suite', 'dns'], ['--all', '--package', 'lua'],
-                     ['--suite', 'packages', '--package', 'lua']]:
+        for argv in [
+            ["--all", "--suite", "dns"],
+            ["--all", "--package", "lua"],
+            ["--suite", "packages", "--package", "lua"],
+        ]:
             with self.subTest(argv=argv), contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
                 runner.arguments(argv)
 
     def test_live_only_requires_explicit_generation_suites(self):
-        for argv in [['--all'], [], ['--suite', 'packages'], ['--suite', 'dns', '--suite', 'local']]:
+        for argv in [["--all"], [], ["--suite", "packages"], ["--suite", "dns", "--suite", "local"]]:
             with self.subTest(argv=argv), contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
-                runner.arguments([*argv, '--live-only'])
-        args = runner.arguments(['--suite', 'dns', '--suite', 'generations', '--live-only'])
-        self.assertEqual(runner.select_suites(args), ['dns', 'generations'])
+                runner.arguments([*argv, "--live-only"])
+        args = runner.arguments(["--suite", "dns", "--suite", "generations", "--live-only"])
+        self.assertEqual(runner.select_suites(args), ["dns", "generations"])
         self.assertTrue(args.live_only)
 
     def test_package_selection_reaches_host_and_guest(self):
-        for argv in [[], ['--all'], ['--suite', 'isolation']]:
+        for argv in [[], ["--all"], ["--suite", "isolation"]]:
             with self.subTest(argv=argv), contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
-                runner.arguments([*argv, '--workflows-only'])
+                runner.arguments([*argv, "--workflows-only"])
         for suite, argv, checks in [
-                ('packages', ['--suite', 'packages'], []),
-                ('packages', ['--package', 'lua', '--package', 'libevent'], ['lua', 'libevent']),
-                ('sandbox-packages', ['--suite', 'sandbox-packages', '--workflows-only'], [])]:
+            ("packages", ["--suite", "packages"], []),
+            ("packages", ["--package", "lua", "--package", "libevent"], ["lua", "libevent"]),
+            ("sandbox-packages", ["--suite", "sandbox-packages", "--workflows-only"], []),
+        ]:
             with self.subTest(argv=argv), tempfile.TemporaryDirectory() as directory:
                 work = Path(directory)
-                args = runner.arguments([*argv, '--vm-state', directory])
+                args = runner.arguments([*argv, "--vm-state", directory])
                 self.assertEqual(runner.select_suites(args), [suite])
                 runtime = runner.Runtime(args, [suite], work)
-                runtime.launcher = Path('/launcher')
-                with patch.object(runtime, 'command', return_value=json.dumps({suite: '/fixtures'})) as command:
-                    runtime.run_suite(suite, work / 'packages.log')
+                runtime.prepared_launcher = Path("/launcher")
+                fixtures = work / "fixtures"
+                fixtures.mkdir()
+                outputs = [fixtures / name for name in sorted(checks or ["lua"])]
+                for output in outputs:
+                    output.touch()
+                with patch.object(runtime, "command", return_value=json.dumps({suite: str(fixtures)})) as command:
+                    for step in runtime.steps():
+                        runtime.run_suite(step, work / f"{step}.log")
                 host, guest, *rest = [call.args[0] for call in command.call_args_list]
-                selection = host[host.index('selection') + 1]
-                self.assertEqual(json.loads(selection), {'packages': checks, 'workflowsOnly': args.workflows_only})
-                self.assertEqual(guest[guest.index('--selection') + 1], selection)
+                selection = host[host.index("selection") + 1]
+                self.assertEqual(json.loads(selection), {"packages": checks, "workflowsOnly": args.workflows_only})
+                self.assertEqual(guest[guest.index("--selection") + 1], selection)
                 if args.workflows_only:
-                    self.assertIn('--workflows-only', rest[0])
+                    self.assertIn("--workflows-only", rest[0])
+                    self.assertEqual(rest[0][2].name, "run.py")
+                else:
+                    self.assertEqual(rest[0], ["nix-store", "--check-validity", *outputs])
+
+    def test_incomplete_package_selection_fails(self):
+        with tempfile.TemporaryDirectory() as directory:
+            work = Path(directory)
+            args = runner.arguments(["--package", "lua", "--package", "libevent"])
+            runtime = runner.Runtime(args, ["packages"], work)
+            fixtures = work / "fixtures"
+            fixtures.mkdir()
+            (fixtures / "lua").touch()
+            runtime.prepared = {"packages": str(fixtures)}
+            with patch.object(runtime, "command"), self.assertRaisesRegex(RuntimeError, "libevent"):
+                runtime.run_suite("packages", work / "packages.log")
 
     def test_listing_needs_no_nix_or_vm(self):
-        with patch.object(runner, 'Runtime', side_effect=AssertionError('Unexpected test run')):
-            with contextlib.redirect_stdout(io.StringIO()) as output:
-                self.assertEqual(runner.main(['--list']), 0)
-        self.assertIn('dns', output.getvalue())
+        with (
+            patch.object(runner, "Runtime", side_effect=AssertionError("Unexpected test run")),
+            contextlib.redirect_stdout(io.StringIO()) as output,
+        ):
+            self.assertEqual(runner.main(["--list"]), 0)
+        self.assertIn("dns", output.getvalue())
 
     def test_required_kvm_is_checked_before_vm_preparation(self):
-        with patch.dict(runner.os.environ, NIX_VM_ACCEL='kvm'), \
-             patch.object(runner.os, 'access', return_value=False), \
-             patch.object(runner, 'Runtime', side_effect=AssertionError('Unexpected test run')):
-            with self.assertRaisesRegex(SystemExit, '/dev/kvm'):
-                runner.main(['--suite', 'dhcp', '--host-system', 'x86_64-linux'])
+        with (
+            patch.dict(runner.os.environ, NIX_VM_ACCEL="kvm"),
+            patch.object(runner.os, "access", return_value=False),
+            patch.object(runner, "Runtime", side_effect=AssertionError("Unexpected test run")),
+            self.assertRaisesRegex(SystemExit, "/dev/kvm"),
+        ):
+            runner.main(["--suite", "dhcp", "--host-system", "x86_64-linux"])
 
     def test_focused_runtime_forwards_live_only_and_timeout(self):
         for name in ['dns', 'logging', 'doas', 'mail', 'maintenance']:
@@ -96,10 +122,12 @@ class SelectionTests(unittest.TestCase):
                 work = Path(directory)
                 args = runner.arguments(['--suite', name, '--live-only', '--timeout', '1200'])
                 runtime = runner.Runtime(args, [name], work)
-                runtime.launcher = Path('/launcher')
-                with patch.object(runtime, 'ensure_prepared', return_value={'base': '/base', name: '/' + name}), \
-                     patch.object(runtime, 'command') as command:
-                    runtime.run_suite(name, work / (name + '.log'))
+                runtime.prepared_launcher = Path("/launcher")
+                runtime.prepared = {"base": "/base", name: "/" + name}
+                with patch.object(runtime, "command") as command:
+                    for step in runtime.steps():
+                        if step != "prepare":
+                            runtime.run_suite(step, work / (step + ".log"))
                 argv = command.call_args.args[0]
                 self.assertIn('--live-only', argv)
                 self.assertEqual(argv[argv.index('--timeout') + 1], '1200')
@@ -107,26 +135,39 @@ class SelectionTests(unittest.TestCase):
 
 
 class ReportTests(unittest.TestCase):
-    def test_failure_survives_a_later_pass(self):
-        class Runtime:
-            source = '/test/source'
-
-            def run_suite(self, name, log):
-                log.touch()
-                if name == 'dns':
-                    raise RuntimeError('DNS failed')
-
+    def check_failure(self, failure, expected):
         with tempfile.TemporaryDirectory() as directory:
             work = Path(directory)
-            with contextlib.redirect_stdout(io.StringIO()):
-                code = runner.run_suites(Runtime(), ['dns', 'local'], work)
-            self.assertEqual(code, 1)
-            report = json.loads((work / 'results.json').read_text())
-            self.assertEqual(report['result'], 'failed')
-            self.assertEqual([r['result'] for r in report['suites']], ['failed', 'passed'])
-            xml = ET.parse(work / 'junit.xml').getroot()
-            self.assertEqual(xml.attrib['failures'], '1')
-            self.assertEqual(xml.find('testcase/failure').attrib['message'], 'DNS failed')
+            runtime = runner.Runtime(runner.arguments([]), ["dns", "local", "logging"], work)
+            deadlines = {}
+
+            def run(name, log):
+                log.touch()
+                deadlines[name] = runtime.deadline
+                if name == failure:
+                    raise RuntimeError("failed " + name)
+
+            with patch.object(runtime, "run_suite", run), contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(runner.run_suites(runtime), 1)
+            report = json.loads((work / "results.json").read_text())
+            self.assertEqual(report["result"], "failed")
+            self.assertEqual([r["suite"] for r in report["suites"]], ["prepare", "dns", "local", "logging"])
+            self.assertEqual([r["result"] for r in report["suites"]], expected)
+            xml = ET.parse(work / "junit.xml").getroot()
+            self.assertEqual(xml.attrib["failures"], "1")
+            failure_node = xml.find("testcase/failure")
+            assert failure_node is not None
+            self.assertEqual(failure_node.get("message"), "failed " + failure)
+            self.assertEqual(len(xml.findall("testcase/skipped")), expected.count("skipped"))
+            return deadlines
+
+    def test_preparation_failure_skips_only_dependent_suites(self):
+        deadlines = self.check_failure("prepare", ["failed", "skipped", "passed", "skipped"])
+        self.assertEqual(list(deadlines), ["prepare", "local"])
+
+    def test_suite_failure_does_not_block_later_suites(self):
+        deadlines = self.check_failure("dns", ["passed", "failed", "passed", "passed"])
+        self.assertEqual(deadlines["prepare"], deadlines["dns"])
 
 
 class GuestTests(unittest.TestCase):
@@ -158,58 +199,64 @@ class GuestTests(unittest.TestCase):
 
 class PreparationTests(unittest.TestCase):
     def prepare(self, work, upload=True):
-        targets = {'dns': '/nix/store/' + 'a' * 32 + '-dns-fixtures',
-                   'slaac': '/nix/store/' + 'b' * 32 + '-slaac-tests'}
+        targets = {
+            "dns": "/nix/store/" + "a" * 32 + "-dns-fixtures",
+            "slaac": "/nix/store/" + "b" * 32 + "-slaac-tests",
+        }
 
-        closure = ('\n'.join(targets.values()) + '\n').encode()
-        missing = (targets['dns'] + '\n').encode()
+        closure = ("\n".join(targets.values()) + "\n").encode()
+        missing = (targets["dns"] + "\n").encode()
         real_run = subprocess.run
 
         def run_guest(command, _):
-            url = re.search(r'http://[^ ]+', command).group().replace('10.0.2.2', '127.0.0.1')
+            match = re.search(r"http://[^ ]+", command)
+            assert match is not None, command
+            url = match.group().replace("10.0.2.2", "127.0.0.1")
             script = urlopen(url).read().decode()
-            real_run(['bash', '-n'], input=script, text=True, check=True)
-            self.assertEqual(script.count('nativeInputs'), 1)
+            real_run(["bash", "-n"], input=script, text=True, check=True)
+            self.assertEqual(script.count("nativeInputs"), 1)
             self.assertIn(json.dumps(targets), script)
-            self.assertNotIn('generations', script)
-            self.assertEqual(script.count('--dry-run'), 1)
-            self.assertIn('Uncached toolchain inputs', script)
-            endpoint = url.rsplit('/', 1)[0]
-            request = Request(endpoint + '/missing', data=closure + b'\n' + closure)
+            self.assertNotIn("generations", script)
+            self.assertEqual(script.count("--dry-run"), 1)
+            self.assertIn("Uncached toolchain inputs", script)
+            endpoint = url.rsplit("/", 1)[0]
+            request = Request(endpoint + "/missing", data=closure + b"\n" + closure)
             self.assertEqual(urlopen(request).read(), missing)
             if upload:
-                request = Request(endpoint + '/outputs.nar', data=b'NAR', method='PUT')
+                request = Request(endpoint + "/outputs.nar", data=b"NAR", method="PUT")
                 self.assertEqual(urlopen(request).status, 200)
 
         def command(args, **kwargs):
-            if '--import' in args:
-                self.assertEqual(kwargs['stdin'].read(), b'NAR')
-            if '--add-root' in args:
-                self.assertIn('--stdin', args)
-                self.assertEqual(kwargs['input'], closure.decode())
+            if "--import" in args:
+                self.assertEqual(kwargs["stdin"].read(), b"NAR")
+            if "--add-root" in args:
+                self.assertIn("--stdin", args)
+                self.assertEqual(kwargs["input"], closure.decode())
 
-        with patch.object(prepare, 'Guest') as guest, \
-             patch.object(prepare.subprocess, 'check_output', return_value=missing) as query, \
-             patch.object(prepare.subprocess, 'run', side_effect=command):
+        with (
+            patch.object(prepare, "Guest") as guest,
+            patch.object(prepare.subprocess, "check_output", return_value=missing) as query,
+            patch.object(prepare.subprocess, "run", side_effect=command),
+        ):
             guest.return_value.__enter__.return_value.run.side_effect = run_guest
-            prepare.prepare(Path('/source'), Path('/launcher'), work, targets, 10)
-        query.assert_called_once_with(['nix-store', '--check-validity', '--print-invalid', '--stdin'], input=closure)
+            prepare.prepare(Path("/source"), Path("/launcher"), work, targets, 10)
+        query.assert_called_once_with(["nix-store", "--check-validity", "--print-invalid", "--stdin"], input=closure)
         return targets
 
     def test_native_outputs_are_imported_and_recorded(self):
         with tempfile.TemporaryDirectory() as directory:
-            work = Path(directory) / 'build'
+            work = Path(directory) / "build"
             targets = self.prepare(work)
-            self.assertEqual(json.loads((work / 'results.json').read_text()), targets)
-            self.assertFalse((work / 'outputs.nar').exists())
+            self.assertEqual(json.loads((work / "results.json").read_text()), targets)
+            self.assertFalse((work / "outputs.nar").exists())
 
     def test_missing_export_cannot_pass(self):
         with tempfile.TemporaryDirectory() as directory:
-            work = Path(directory) / 'build'
-            with self.assertRaisesRegex(RuntimeError, 'did not export'):
+            work = Path(directory) / "build"
+            with self.assertRaisesRegex(RuntimeError, "did not export"):
                 self.prepare(work, upload=False)
-            self.assertFalse((work / 'results.json').exists())
+            self.assertFalse((work / "results.json").exists())
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()

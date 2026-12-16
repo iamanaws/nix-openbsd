@@ -1,8 +1,8 @@
 """Run focused OpenBSD regression suites, or the complete set with --all."""
+
 import argparse
 import json
 import os
-from pathlib import Path
 import platform
 import shlex
 import shutil
@@ -11,115 +11,134 @@ import subprocess
 import sys
 import tempfile
 import time
+from functools import cached_property
+from pathlib import Path
 from xml.etree import ElementTree as ET
 
+from guest import SOURCE, load_suites
 
-SUITES = {
-    'local': 'Local unit tests and configuration evaluation',
-    'base': 'Base VM service and network startup checks',
-    'packages': 'Native package consumers and package regression checks',
-    'go': 'Native Go standard tests, cgo, shfmt and regular-user builds',
-    'dhcp': 'Native DHCP leases, DNS updates, carrier recovery and reboot persistence',
-    'slaac': 'Native IPv6 SLAAC, lifetimes, DNS updates, static exclusions and recovery',
-    'vm': 'Fresh native VM, cache downloads and restart',
-    'workflow': 'Regular-user builds, personal configuration and live rollback',
-    'generations': 'HTTP, cron, NTP, directories, failure recovery and boot recovery',
-    'dns': 'DNS updates, failure recovery, cache preservation and boot recovery',
-    'logging': 'Log delivery, rotation, live updates, failure recovery and boot recovery',
-    'doas': 'Native privilege management, authentication and configuration rollback',
-    'mail': 'Local delivery, cron output, persistent queues and configuration rollback',
-    'maintenance': 'OpenBSD daily, weekly and monthly scripts, reports and local configuration',
-    'cron-fallback': 'Generation checks without cronctl',
-    'network': 'Native IPv4/IPv6 forwarding, PF, BGP and IPsec recovery',
-    'isolation': 'Nix sandbox filesystem/network isolation, compiler consumers and lifecycle cleanup',
-    'sandbox-nix': 'Fresh Nix internal builds followed by runtime, PTY, isolation and package checks',
-    'sandbox-packages': 'Fresh Nixpkgs package builds and consumers through the sandboxed daemon',
-    'native': 'Native bootstrap, toolchain, C++ and Nix validation (slow)',
-    'bootstrap': 'Focused native bootstrap and package builds',
-    'toolchain': 'Focused LLVM, Clang and LLD checks (slow)',
-    'cxx': 'Focused libc++ and libc++abi suites (slow)',
-    'nix': 'Focused native Nix CLI and daemon checks',
-}
-REGULAR = ('local', 'base', 'packages', 'go', 'dhcp', 'slaac', 'vm', 'workflow', 'generations',
-           'dns', 'logging', 'doas', 'mail', 'maintenance', 'cron-fallback', 'network', 'isolation')
-GENERATIONS = {'generations', 'dns', 'logging', 'doas', 'mail', 'maintenance', 'cron-fallback'}
-NATIVE = {'native': '--all', 'bootstrap': None, 'toolchain': '--toolchain',
-          'cxx': '--cxx', 'nix': '--nix'}
-BASELINE = 'github:iamanaws/nix-openbsd/openbsd-8.0'
+SUITES = load_suites()
+BASELINE = "github:iamanaws/nix-openbsd/openbsd-8.0"
 
 
 def arguments(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     selection = parser.add_mutually_exclusive_group()
-    selection.add_argument('--suite', choices=SUITES, action='append', help='run only this suite; repeat to select several')
-    selection.add_argument('--package', action='append', metavar='CHECK',
-                           help='run only this OpenBSD package check; repeat to select several')
-    selection.add_argument('--all', '--full', action='store_true', help='include the long native toolchain and runtime suites')
-    parser.add_argument('--list', action='store_true', help='list suites without building or booting a VM')
-    parser.add_argument('--work-dir', type=Path, help='empty directory for logs and CI reports')
-    parser.add_argument('--keep', action='store_true', help='also retain successful test disks')
-    parser.add_argument('--vm-state', type=Path, help='copy a stopped native VM for faster fixture preparation')
-    parser.add_argument('--live-only', action='store_true', help='skip reboots, GC and console recovery in selected generation suites')
-    parser.add_argument('--workflows-only', action='store_true', help='run only the five tool projects in --suite sandbox-packages')
-    parser.add_argument('--baseline', default=BASELINE, help='published native VM used to build new test inputs')
-    parser.add_argument('--timeout', type=int, help='seconds per suite; defaults to 1 hour, 2 hours for isolation, or 24 hours for native suites')
-    parser.add_argument('--source', type=Path, default=Path(__file__).resolve().parents[1], help=argparse.SUPPRESS)
-    parser.add_argument('--host-system', default=platform.machine() + '-' + platform.system().lower(), help=argparse.SUPPRESS)
+    selection.add_argument(
+        "--suite", choices=SUITES, action="append", help="run only this suite; repeat to select several"
+    )
+    selection.add_argument(
+        "--package",
+        action="append",
+        metavar="CHECK",
+        help="run only this OpenBSD package check; repeat to select several",
+    )
+    selection.add_argument(
+        "--all", "--full", action="store_true", help="include the long native toolchain and runtime suites"
+    )
+    parser.add_argument("--list", action="store_true", help="list suites without building or booting a VM")
+    parser.add_argument("--work-dir", type=Path, help="empty directory for logs and CI reports")
+    parser.add_argument("--keep", action="store_true", help="also retain successful test disks")
+    parser.add_argument("--vm-state", type=Path, help="copy a stopped native VM for faster fixture preparation")
+    parser.add_argument(
+        "--live-only", action="store_true", help="skip reboots, GC and console recovery in selected generation suites"
+    )
+    parser.add_argument(
+        "--workflows-only", action="store_true", help="run only the five tool projects in --suite sandbox-packages"
+    )
+    parser.add_argument("--baseline", default=BASELINE, help="published native VM used to build new test inputs")
+    parser.add_argument(
+        "--timeout",
+        type=int,
+        help="seconds per suite; defaults to 1 hour, 2 hours for isolation, or 24 hours for native suites",
+    )
+    parser.add_argument(
+        "--host-system", default=platform.machine() + "-" + platform.system().lower(), help=argparse.SUPPRESS
+    )
     args = parser.parse_args(argv)
     if args.timeout is not None and args.timeout <= 0:
-        parser.error('--timeout must be positive')
-    if args.live_only and (not args.suite or not set(args.suite) <= GENERATIONS):
-        parser.error('--live-only requires --suite generations, dns, logging, doas, mail, maintenance or cron-fallback')
-    if args.workflows_only and set(args.suite or []) != {'sandbox-packages'}:
-        parser.error('--workflows-only requires --suite sandbox-packages')
+        parser.error("--timeout must be positive")
+    for enabled, option, supported in [
+        (args.live_only, "--live-only", [name for name, suite in SUITES.items() if suite["runner"] == "generation"]),
+        (args.workflows_only, "--workflows-only", [name for name, suite in SUITES.items() if suite.get("workflows")]),
+    ]:
+        if enabled and (not args.suite or not set(args.suite).issubset(supported)):
+            parser.error(f"{option} requires --suite " + ", ".join(supported))
     return args
 
 
 def select_suites(args):
     if args.package:
-        return ['packages']
-    if args.all:
-        return ['local', 'native', *REGULAR[1:], 'sandbox-packages', 'sandbox-nix']
-    return list(dict.fromkeys(args.suite or REGULAR))
+        return ["packages"]
+    if args.suite:
+        return list(dict.fromkeys(args.suite))
+    groups = {"regular", "extended"} if args.all else {"regular"}
+    return [name for name, suite in SUITES.items() if suite.get("group", "regular") in groups]
 
 
-def write_reports(work, source, results):
-    failed = any(r['result'] != 'passed' for r in results)
-    (work / 'results.json').write_text(json.dumps({
-        'source': str(source), 'result': 'failed' if failed else 'passed', 'suites': results,
-    }, indent=2) + '\n')
-    report = ET.Element('testsuite', name='nix-openbsd', tests=str(len(results)),
-                        failures=str(sum(r['result'] != 'passed' for r in results)),
-                        time=f"{sum(r['seconds'] for r in results):.3f}")
+def write_reports(work, results):
+    failed = sum(r["result"] in ("failed", "interrupted") for r in results)
+    skipped = sum(r["result"] == "skipped" for r in results)
+    (work / "results.json").write_text(
+        json.dumps(
+            {
+                "source": str(SOURCE),
+                "result": "failed" if failed else "passed",
+                "suites": results,
+            },
+            indent=2,
+        )
+        + "\n"
+    )
+    report = ET.Element(
+        "testsuite",
+        name="nix-openbsd",
+        tests=str(len(results)),
+        failures=str(failed),
+        skipped=str(skipped),
+        time=f"{sum(r['seconds'] for r in results):.3f}",
+    )
     for result in results:
-        case = ET.SubElement(report, 'testcase', name=result['suite'], time=f"{result['seconds']:.3f}")
-        if result['result'] != 'passed':
-            ET.SubElement(case, 'failure', message=result['error']).text = result['log']
-        ET.SubElement(case, 'system-out').text = 'Log: ' + result['log']
-    ET.ElementTree(report).write(work / 'junit.xml', encoding='utf-8', xml_declaration=True)
+        case = ET.SubElement(report, "testcase", name=result["suite"], time=f"{result['seconds']:.3f}")
+        if result["result"] == "skipped":
+            ET.SubElement(case, "skipped", message=result["error"])
+        elif result["result"] != "passed":
+            ET.SubElement(case, "failure", message=result["error"]).text = result["log"]
+        ET.SubElement(case, "system-out").text = "Log: " + result["log"]
+    ET.ElementTree(report).write(work / "junit.xml", encoding="utf-8", xml_declaration=True)
     return 1 if failed else 0
 
 
-def run_suites(runtime, suites, work):
+def run_suites(runtime):
+    work = runtime.work
     results = []
     status = 0
-    for name in suites:
-        log = work / (name + '.log')
+    blocked = False
+    for name in runtime.steps():
+        log = work / (name + ".log")
         started = time.monotonic()
-        result = {'suite': name, 'result': 'passed', 'log': str(log), 'error': ''}
-        print(f'RUN {name}: {log}', flush=True)
-        try:
-            runtime.run_suite(name, log)
-        except KeyboardInterrupt:
-            result.update(result='interrupted', error='Interrupted')
-        except Exception as error:
-            result.update(result='failed', error=str(error))
-        result['seconds'] = round(time.monotonic() - started, 3)
+        result = {"suite": name, "result": "passed", "log": str(log), "error": ""}
+        if blocked and SUITES[name]["fixtures"]:
+            result.update(result="skipped", error="Fixture preparation failed", log=str(work / "prepare.log"))
+        else:
+            print(f"RUN {name}: {log}", flush=True)
+            try:
+                runtime.run_suite(name, log)
+            except KeyboardInterrupt:
+                result.update(result="interrupted", error="Interrupted")
+            except Exception as error:  # noqa: BLE001 - Report failures and continue independent suites.
+                result.update(result="failed", error=str(error))
+                if name == "prepare":
+                    blocked = True
+        result["seconds"] = round(time.monotonic() - started, 3)
         results.append(result)
-        print(f"{result['result'].upper()} {name} ({result['seconds']:.1f}s)" +
-              (': ' + result['error'] if result['error'] else ''), flush=True)
-        status = write_reports(work, runtime.source, results)
-        if result['result'] == 'interrupted':
+        print(
+            f"{result['result'].upper()} {name} ({result['seconds']:.1f}s)"
+            + (": " + result["error"] if result["error"] else ""),
+            flush=True,
+        )
+        status = write_reports(work, results)
+        if result["result"] == "interrupted":
             return 130
     return status
 
@@ -127,132 +146,199 @@ def run_suites(runtime, suites, work):
 class Runtime:
     def __init__(self, args, suites, work):
         self.args, self.suites, self.work = args, suites, work
-        self.source = args.source.resolve(strict=True)
-        self.ref = 'path:' + str(self.source)
+        self.ref = "path:" + str(SOURCE)
         self.env = os.environ | {
-            'PYTHONDONTWRITEBYTECODE': '1',
-            'NIX_VM_CORES': os.environ.get('NIX_VM_CORES', '2'),
-            'NIX_VM_MEMORY': os.environ.get('NIX_VM_MEMORY', '4096'),
-            'NIX_VM_DISK_READ_BPS': os.environ.get('NIX_VM_DISK_READ_BPS', '41943040'),
-            'NIX_VM_DISK_WRITE_BPS': os.environ.get('NIX_VM_DISK_WRITE_BPS', '20971520'),
+            "PYTHONDONTWRITEBYTECODE": "1",
+            "NIX_VM_CORES": os.environ.get("NIX_VM_CORES", "2"),
+            "NIX_VM_MEMORY": os.environ.get("NIX_VM_MEMORY", "4096"),
+            "NIX_VM_DISK_READ_BPS": os.environ.get("NIX_VM_DISK_READ_BPS", "41943040"),
+            "NIX_VM_DISK_WRITE_BPS": os.environ.get("NIX_VM_DISK_WRITE_BPS", "20971520"),
         }
         # The older cross-built runners use QEMU_OPTS instead of NIX_VM_DISK_*.
-        self.env['QEMU_OPTS'] = (
-            '-set drive.drive1.cache.direct=on '
-            '-set drive.drive1.bps_rd=' + self.env['NIX_VM_DISK_READ_BPS'] + ' '
-            '-set drive.drive1.bps_wr=' + self.env['NIX_VM_DISK_WRITE_BPS'] + ' '
-            + os.environ.get('QEMU_OPTS', '')
+        self.env["QEMU_OPTS"] = (
+            "-set drive.drive1.cache.direct=on "
+            "-set drive.drive1.bps_rd=" + self.env["NIX_VM_DISK_READ_BPS"] + " "
+            "-set drive.drive1.bps_wr=" + self.env["NIX_VM_DISK_WRITE_BPS"] + " " + os.environ.get("QEMU_OPTS", "")
         )
         if args.keep:
-            self.env['OPENBSD_VM_KEEP_TMP'] = '1'
-        self.prepared = None
-        self.prepare_error = None
-        self.launcher = None
+            self.env["OPENBSD_VM_KEEP_TMP"] = "1"
+        self.prepared: dict[str, str] = {}
 
-    def command(self, args, capture=False, env=None):
+    def command(self, args, capture=False, env=None) -> str:
         args = list(map(str, args))
-        with self.log.open('ab', buffering=0) as log:
-            log.write(('$ ' + shlex.join(args) + '\n').encode())
-            process = subprocess.Popen(args, stdout=subprocess.PIPE if capture else log,
-                                       stderr=log, env=env or self.env, start_new_session=True)
+        with self.log.open("ab", buffering=0) as log:
+            log.write(("$ " + shlex.join(args) + "\n").encode())
+            process = subprocess.Popen(
+                args,
+                stdout=subprocess.PIPE if capture else log,
+                stderr=log,
+                env=env or self.env,
+                start_new_session=True,
+            )
             try:
                 output, _ = process.communicate(timeout=max(0, self.deadline - time.monotonic()))
-            except (subprocess.TimeoutExpired, KeyboardInterrupt):
+            except (subprocess.TimeoutExpired, KeyboardInterrupt) as error:
                 process.send_signal(signal.SIGINT)
                 try:
                     process.wait(timeout=100)
                 except subprocess.TimeoutExpired:
                     os.killpg(process.pid, signal.SIGKILL)
                     process.wait()
+                if isinstance(error, subprocess.TimeoutExpired):
+                    raise TimeoutError(f"Timed out after {self.timeout}s. See {self.log}") from error
                 raise
             if process.returncode:
-                raise subprocess.CalledProcessError(process.returncode, args)
-            return output.decode().strip() if capture else None
+                raise RuntimeError(f"{Path(args[0]).name} exited with status {process.returncode}. See {self.log}")
+            return output.decode().strip() if output is not None else ""
 
     def target_args(self):
-        return ['--impure', '--file', str(self.source / 'tests/targets.nix'),
-                '--argstr', 'flakeRef', str(self.source),
-                '--argstr', 'system', self.args.host_system]
+        return [
+            "--impure",
+            "--file",
+            str(SOURCE / "tests/targets.nix"),
+            "--argstr",
+            "flakeRef",
+            str(SOURCE),
+            "--argstr",
+            "system",
+            self.args.host_system,
+        ]
 
     def build(self, name, installables, extra=()):
-        link = self.work / 'outputs' / name
+        link = self.work / "outputs" / name
         link.parent.mkdir(exist_ok=True)
-        limits = [] if name == 'local' else ['--max-jobs', '1', '--cores', '2']
-        self.command(['nix', 'build', '--accept-flake-config', *limits,
-                      '--builders', '', '--out-link', link, *extra, *installables])
+        limits = [] if name == "local" else ["--max-jobs", "1", "--cores", "2"]
+        self.command(
+            [
+                "nix",
+                "build",
+                "--accept-flake-config",
+                *limits,
+                "--builders",
+                "",
+                "--out-link",
+                link,
+                *extra,
+                *installables,
+            ]
+        )
         return link.resolve(strict=True)
 
-    def ensure_launcher(self):
-        if self.launcher is None:
-            self.launcher = self.build('prepared-launcher', ['preparedLauncher'], self.target_args())
-            qemu = self.command(['nix', 'eval', '--raw', *self.target_args(), 'qemu.outPath'], capture=True)
-            self.env['PATH'] = qemu + '/bin:' + self.env['PATH']
-        return self.launcher
+    @cached_property
+    def fresh_launcher(self):
+        return self.build("native-vm", [self.ref + "#native-vm"])
 
-    def ensure_prepared(self):
-        if self.prepare_error:
-            raise RuntimeError(self.prepare_error)
-        if self.prepared is not None:
-            return self.prepared
-        try:
-            selection = json.dumps({'packages': self.args.package or [], 'workflowsOnly': self.args.workflows_only})
-            expected = json.loads(self.command([
-                'nix', 'eval', '--json', *self.target_args(),
-                '--argstr', 'selection', selection,
-                '--argstr', 'suites', ' '.join(self.suites), 'nativePaths',
-            ], capture=True))
-            targets = self.work / 'native-targets.json'
-            targets.write_text(json.dumps(expected, indent=2) + '\n')
-            self.ensure_launcher()
-            starter = (self.launcher if self.args.vm_state else
-                       self.build('baseline-launcher', [self.args.baseline + '#native-vm']))
-            command = [sys.executable, '-B', self.source / 'tests/prepare.py',
-                       '--source', self.source, '--launcher', starter,
-                       '--work-dir', self.work / 'native-preparation', '--targets', targets,
-                       '--selection', selection,
-                       '--timeout', str(self.timeout)]
-            if self.args.vm_state:
-                command += ['--vm-state', self.args.vm_state.resolve(strict=True)]
-            if self.args.all or any(s in ['native', 'toolchain'] for s in self.suites):
-                command += ['--allow-toolchain']
-            self.command(command)
-            self.prepared = expected
-        except Exception as error:
-            detail = str(error)
-            if isinstance(error, subprocess.CalledProcessError):
-                detail = f'{error.cmd[0]} exited with {error.returncode}'
-            self.prepare_error = f'Native test preparation failed ({detail}). See {self.log}'
-            raise RuntimeError(self.prepare_error) from error
-        return self.prepared
+    @cached_property
+    def prepared_launcher(self):
+        qemu = self.command(["nix", "eval", "--raw", *self.target_args(), "qemu.outPath"], capture=True)
+        self.env["PATH"] = qemu + "/bin:" + self.env["PATH"]
+        return self.build("prepared-launcher", ["preparedLauncher"], self.target_args())
+
+    def prepare(self):
+        selection = json.dumps({"packages": self.args.package or [], "workflowsOnly": self.args.workflows_only})
+        expected = json.loads(
+            self.command(
+                [
+                    "nix",
+                    "eval",
+                    "--json",
+                    *self.target_args(),
+                    "--argstr",
+                    "selection",
+                    selection,
+                    "--argstr",
+                    "suites",
+                    " ".join(self.suites),
+                    "nativePaths",
+                ],
+                capture=True,
+            )
+        )
+        targets = self.work / "native-targets.json"
+        targets.write_text(json.dumps(expected, indent=2) + "\n")
+        starter = (
+            self.prepared_launcher
+            if self.args.vm_state
+            else self.build("baseline-launcher", [self.args.baseline + "#native-vm"])
+        )
+        command = [
+            sys.executable,
+            "-B",
+            SOURCE / "tests/prepare.py",
+            "--source",
+            SOURCE,
+            "--launcher",
+            starter,
+            "--work-dir",
+            self.work / "native-preparation",
+            "--targets",
+            targets,
+            "--selection",
+            selection,
+            "--timeout",
+            str(self.timeout),
+        ]
+        if self.args.vm_state:
+            command += ["--vm-state", self.args.vm_state.resolve(strict=True)]
+        if any(SUITES[name].get("allowToolchain") for name in self.suites):
+            command += ["--allow-toolchain"]
+        self.command(command)
+        self.prepared = expected
+
+    def steps(self):
+        pending = True
+        for name in self.suites:
+            suite = SUITES[name]
+            # Time preparation separately within the first dependent suite's deadline.
+            self.timeout = self.args.timeout or suite.get("timeout", 3600)
+            self.deadline = time.monotonic() + self.timeout
+            if pending and suite["fixtures"]:
+                pending = False
+                yield "prepare"
+            yield name
 
     def run_suite(self, name, log):
         self.log = log
         directory = self.work / name
         directory.mkdir()
-        self.env['TMPDIR'] = str(directory)
-        self.timeout = self.args.timeout or (86400 if name in NATIVE or name == 'sandbox-nix'
-                                             else 7200 if name == 'isolation' else 3600)
-        self.deadline = time.monotonic() + self.timeout
-        if name == 'local':
-            self.build('local', [self.ref + '#checks.' + self.args.host_system + '.local'])
-        elif name == 'base':
-            self.command(['bash', self.source / 'tests/base/run.sh', '--max-jobs', '1', '--cores', '2', '--builders', ''])
-        elif name in NATIVE:
+        self.env["TMPDIR"] = str(directory)
+        if name == "prepare":
+            return self.prepare()
+        suite = SUITES[name]
+        runner = suite["runner"]
+        if runner == "local":
+            self.build("local", [self.ref + "#checks." + self.args.host_system + ".local"])
+        elif runner == "base":
+            self.command(["bash", SOURCE / "tests/base/run.sh", "--max-jobs", "1", "--cores", "2", "--builders", ""])
+        elif runner == "native":
             extra = self.target_args() + [
-                '--arg', 'cores', os.environ.get('NIX_VM_CORES', '8'),
-                '--arg', 'memorySize', os.environ.get('NIX_VM_MEMORY', '16384'),
+                "--arg",
+                "cores",
+                os.environ.get("NIX_VM_CORES", "8"),
+                "--arg",
+                "memorySize",
+                os.environ.get("NIX_VM_MEMORY", "16384"),
             ]
-            runner = self.build('native', ['native'], extra)
-            command = [runner / 'bin/test-openbsd-native']
-            if NATIVE[name]:
-                command.append(NATIVE[name])
-            self.command(command, env=self.env | {'OPENBSD_VM_TIMEOUT': str(self.timeout)})
-        elif name == 'packages':
-            self.ensure_prepared()
-        elif name in ['go', 'dhcp', 'slaac', 'network', 'isolation', 'sandbox-packages', 'sandbox-nix']:
-            inputs = self.ensure_prepared()
-            command = [sys.executable, '-B', self.source / ('tests/' + name + '/run.py'),
-                       '--source', self.source, '--launcher', self.launcher,
+            native = self.build("native", ["native"], extra)
+            self.command(
+                [native / "bin/test-openbsd-native", *suite["flags"]],
+                env=self.env | {"OPENBSD_VM_TIMEOUT": str(self.timeout)},
+            )
+        elif runner == "packages":
+            # The guest already ran the checks. Verify the imported outputs.
+            outputs = sorted(Path(self.prepared[name]).iterdir())
+            if not outputs:
+                raise RuntimeError("No package checks were imported")
+            if self.args.package:
+                requested = sorted(set(self.args.package))
+                imported = [path.name for path in outputs]
+                if imported != requested:
+                    raise RuntimeError(f"Requested package checks {requested}, imported {imported}")
+            self.command(["nix-store", "--check-validity", *(path.resolve(strict=True) for path in outputs)])
+        elif runner in ('guest', 'network'):
+            inputs = self.prepared
+            command = [sys.executable, '-B', SOURCE / ('tests/' + name + '/run.py'),
+                       '--source', SOURCE, '--launcher', self.prepared_launcher,
                        '--fixtures', inputs[name], '--timeout', str(self.timeout),
                        '--vm-state', self.work / 'native-preparation/state']
             if self.args.keep:
@@ -260,9 +346,8 @@ class Runtime:
             if name == 'sandbox-packages' and self.args.workflows_only:
                 command.append('--workflows-only')
             self.command(command)
-        elif name in ['vm', 'workflow']:
-            self.ensure_prepared()
-            command = [sys.executable, '-B', self.source / 'tests/vm/run.py', self.source,
+        elif runner == 'vm':
+            command = [sys.executable, '-B', SOURCE / 'tests/vm/run.py', SOURCE,
                        '--timeout', str(self.timeout), '--builders', '']
             if name == 'workflow':
                 command.append('--system-workflow')
@@ -270,11 +355,11 @@ class Runtime:
                 command.append('--keep')
             self.command(command)
         else:
-            inputs = self.ensure_prepared()
+            inputs = self.prepared
             fixtures = Path(inputs[name])
             suite = 'live' if name in ('generations', 'cron-fallback') else name
-            command = [sys.executable, '-B', self.source / 'tests/generations/run.py',
-                       '--source', self.source, '--launcher', self.launcher,
+            command = [sys.executable, '-B', SOURCE / 'tests/generations/run.py',
+                       '--source', SOURCE, '--launcher', self.prepared_launcher,
                        '--base-system', inputs['base'], '--system-a', fixtures / 'a',
                        '--system-b', fixtures / 'b',
                        f'--{suite}-fixtures', fixtures,
@@ -288,32 +373,32 @@ class Runtime:
 
     def cleanup(self, success):
         if success and not self.args.keep and self.prepared:
-            shutil.rmtree(self.work / 'native-preparation/state')
-            shutil.rmtree(self.work / 'native-preparation/roots')
+            shutil.rmtree(self.work / "native-preparation/state")
+            shutil.rmtree(self.work / "native-preparation/roots")
 
 
 def main(argv=None):
     args = arguments(argv)
     if args.list:
-        for name, description in SUITES.items():
-            print(f'{name:15} {description}')
+        for name, suite in SUITES.items():
+            print(f"{name:15} {suite['description']}")
         return 0
     suites = select_suites(args)
-    if args.host_system != 'x86_64-linux' and suites != ['local']:
-        raise SystemExit('VM suites currently require x86_64-linux; --suite local is portable.')
-    if suites != ['local'] and os.environ.get('NIX_VM_ACCEL') == 'kvm' and not os.access('/dev/kvm', os.R_OK | os.W_OK):
-        raise SystemExit('NIX_VM_ACCEL=kvm requires read and write access to /dev/kvm.')
-    work = args.work_dir.resolve() if args.work_dir else Path(tempfile.mkdtemp(prefix='nixopenbsd-tests.'))
+    if args.host_system != "x86_64-linux" and suites != ["local"]:
+        raise SystemExit("VM suites currently require x86_64-linux; --suite local is portable.")
+    if suites != ["local"] and os.environ.get("NIX_VM_ACCEL") == "kvm" and not os.access("/dev/kvm", os.R_OK | os.W_OK):
+        raise SystemExit("NIX_VM_ACCEL=kvm requires read and write access to /dev/kvm.")
+    work = args.work_dir.resolve() if args.work_dir else Path(tempfile.mkdtemp(prefix="nixopenbsd-tests."))
     work.mkdir(parents=True, exist_ok=True)
     if any(work.iterdir()):
-        raise SystemExit('--work-dir must be empty')
-    print(f'Test results: {work}', flush=True)
+        raise SystemExit("--work-dir must be empty")
+    print(f"Test results: {work}", flush=True)
     runtime = Runtime(args, suites, work)
-    code = run_suites(runtime, suites, work)
+    code = run_suites(runtime)
     runtime.cleanup(code == 0)
-    print(f'Reports: {work / "results.json"} and {work / "junit.xml"}', flush=True)
+    print(f"Reports: {work / 'results.json'} and {work / 'junit.xml'}", flush=True)
     return code
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     sys.exit(main())

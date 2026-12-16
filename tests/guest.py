@@ -17,6 +17,27 @@ import threading
 import time
 
 
+SOURCE = Path(__file__).resolve().parents[1]
+
+
+def load_suites(runner=None):
+    # The packaged runner and local checks receive the catalogue at build time.
+    if path := os.environ.get("OPENBSD_TEST_SUITES"):
+        manifest = Path(path).read_text()
+    else:
+        manifest = subprocess.check_output(
+            [
+                "nix",
+                "eval",
+                "--json",
+                "--file",
+                Path(__file__).with_name("suites.nix"),
+                "manifest",
+            ]
+        )
+    return {suite["name"]: suite for suite in json.loads(manifest) if runner is None or suite["runner"] == runner}
+
+
 def closure(*paths):
     return set(subprocess.check_output(
         ['nix-store', '--query', '--requisites', *paths], text=True,

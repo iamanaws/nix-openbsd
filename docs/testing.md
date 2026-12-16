@@ -33,9 +33,10 @@ supported hosts. VM suites run sequentially.
 
 [Local checks](../tests/local.nix) evaluate the test configurations together.
 Nix can run and cache the runner, generation and snapshot tests independently.
-[Native targets](../tests/targets.nix) group the fixtures for the requested VM
-suites into one build. Before building, the guest checks that its output paths
-match the host's plan. It exports only the paths the host is missing.
+[Suite definitions](../tests/suites.nix) select the runner and fixtures for each test.
+[Native targets](../tests/targets.nix) group the requested fixtures into one build.
+The guest checks that its output paths match the host’s plan before building
+and exports only the paths the host is missing.
 
 ## Suites
 
@@ -205,7 +206,7 @@ file when absent for libc lookup tests.
 | Suite timeout | One hour; two hours for `isolation`; 24 hours for native bootstrap and `sandbox-nix` suites. |
 
 `NIX_VM_CORES` and `NIX_VM_MEMORY` override guest resources.
-`--timeout SECONDS` overrides the suite limit, including fixture preparation.
+`--timeout SECONDS` overrides the suite limit, including preparation for the first suite that needs it.
 
 ## Reports
 
@@ -215,9 +216,12 @@ Use an empty output directory:
 nix run .#test -- --all --work-dir test-results
 ```
 
-The runner writes `results.json`, `junit.xml` and per-suite logs.
-Failures do not stop later suites; the final exit code is 1 if any fail, otherwise
-0. Failed disks remain for diagnosis; `--keep` retains successful disks too.
+The runner writes `results.json`, `junit.xml` and per-suite logs. The `prepare`
+entry times the shared native build, including package checks. If preparation
+fails, dependent suites are skipped and independent suites still run.
+
+The runner exits with 1 if any check fails. Failed disks remain for diagnosis.
+`--keep` retains successful disks too.
 Nix may reuse successful package and unit-test derivations from cache.
 
 ## Additional checks
