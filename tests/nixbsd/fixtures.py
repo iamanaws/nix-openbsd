@@ -6,9 +6,9 @@ import hashlib
 import ipaddress
 import lzma
 import os
-from pathlib import Path
 import subprocess
 import sys
+from pathlib import Path
 
 from cryptography import x509
 from cryptography.hazmat.primitives import serialization
@@ -36,10 +36,15 @@ def certificate(signing_key, name):
         .not_valid_before(datetime.datetime(2020, 1, 1))
         .not_valid_after(datetime.datetime(2100, 1, 1))
         .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
-        .add_extension(x509.SubjectAlternativeName([
-            x509.IPAddress(ipaddress.ip_address("127.0.0.1")),
-            x509.IPAddress(ipaddress.ip_address("10.0.2.2")),
-        ]), critical=False)
+        .add_extension(
+            x509.SubjectAlternativeName(
+                [
+                    x509.IPAddress(ipaddress.ip_address("127.0.0.1")),
+                    x509.IPAddress(ipaddress.ip_address("10.0.2.2")),
+                ]
+            ),
+            critical=False,
+        )
         .sign(signing_key, None)
         .public_bytes(serialization.Encoding.PEM)
     )
@@ -50,10 +55,13 @@ out.mkdir()
 tls_key = key("nix-openbsd-test-tls")
 (out / "cert.pem").write_bytes(certificate(tls_key, "Nix OpenBSD test"))
 (out / "untrusted.pem").write_bytes(certificate(key("untrusted"), "Untrusted test CA"))
-(out / "key.pem").write_bytes(tls_key.private_bytes(
-    serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
-    serialization.NoEncryption(),
-))
+(out / "key.pem").write_bytes(
+    tls_key.private_bytes(
+        serialization.Encoding.PEM,
+        serialization.PrivateFormat.PKCS8,
+        serialization.NoEncryption(),
+    )
+)
 (out / "tls-probe").write_text("TLS verification must reject the wrong CA\n")
 cache_key = key("nix-openbsd-test-cache")
 public = base64.b64encode(cache_key.public_key().public_bytes_raw()).decode()
@@ -79,9 +87,7 @@ for mode in ("local", "daemon-root", "daemon-user"):
         signer = key("wrong-cache-key") if case == "bad-signature" else cache_key
         signature = base64.b64encode(signer.sign(fingerprint)).decode()
         compressed = lzma.compress(nar.read_bytes())
-        (cache / "nar" / f"{name}.nar.xz").write_bytes(
-            b"broken NAR" if case == "corrupt" else compressed
-        )
+        (cache / "nar" / f"{name}.nar.xz").write_bytes(b"broken NAR" if case == "corrupt" else compressed)
         info = (
             f"StorePath: {store_path}\nURL: nar/{name}.nar.xz\nCompression: xz\n"
             f"NarHash: sha256:{digest}\nNarSize: {nar.stat().st_size}\nReferences: \n"

@@ -1,19 +1,5 @@
-{ flake }:
+{ pkgs, lib, ... }:
 let
-  base = flake.nixosConfigurations.openbsd-native.extendModules {
-    modules = [
-      ({ pkgs, ... }: {
-        environment.systemPackages = [ pkgs.python3 ];
-        services.smtpd.aliases = "root: bestie\npostmaster: root\nMAILER-DAEMON: postmaster\n";
-        environment.etc."locate.rc".text = ''
-          SEARCHPATHS=/var/lib/maintenance-test/locate
-          PRUNEPATHS=""
-        '';
-        services.tempfiles.directories."/var/lib/maintenance-test".group = "root";
-      })
-    ];
-  };
-  pkgs = base.pkgs;
   settings = name: {
     services.maintenance = {
       enable = true;
@@ -40,32 +26,31 @@ let
   };
   a = settings "a";
   b = settings "b";
-  system = modules: (base.extendModules { inherit modules; }).config.system.build.toplevel;
-  systems = {
-    a = system [ a ];
-    b = system [ b ];
-    invalid = system [
+in
+{
+  common = {
+    services.smtpd.aliases = "root: bestie\npostmaster: root\nMAILER-DAEMON: postmaster\n";
+    environment.etc."locate.rc".text = ''
+      SEARCHPATHS=/var/lib/maintenance-test/locate
+      PRUNEPATHS=""
+    '';
+    services.tempfiles.directories."/var/lib/maintenance-test".group = "root";
+  };
+  inherit a b;
+  tools = { inherit (pkgs.openbsd) calendar locate; };
+  variants = {
+    invalid = [
       b
-      ({ lib, ... }: { services.maintenance.daily.config = lib.mkForce "if then\n"; })
+      { services.maintenance.daily.config = lib.mkForce "if then\n"; }
     ];
-    invalid-schedule = system [
+    invalid-schedule = [
       b
-      ({ lib, ... }: { services.maintenance.daily.schedule = lib.mkForce "99 99 * * *"; })
+      { services.maintenance.daily.schedule = lib.mkForce "99 99 * * *"; }
     ];
-    failed-activation = system [
-      b
-      { system.activationScripts.maintenanceFailure.text = "false"; }
-    ];
-    without-monthly = system [
+    without-monthly = [
       a
       { services.maintenance.monthly.enable = false; }
     ];
-    disabled = system [ ];
+    disabled = [ ];
   };
-in
-systems
-// {
-  all = pkgs.linkFarm "openbsd-maintenance-generation-tests" (
-    systems // { inherit (pkgs.openbsd) calendar locate; }
-  );
 }

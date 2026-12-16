@@ -6,6 +6,13 @@
   ...
 }:
 let
+  runner = lib.fileset.toSource {
+    root = ../.;
+    fileset = lib.fileset.unions [
+      ./auth.py
+      ../guest.py
+    ];
+  };
   probeValue = "spaces 'quote' $dollar ; semicolon";
   askpass = pkgs.buildPackages.writeShellScript "openbsd-test-askpass" ''
     printf '%s\n' 'VmTest-New9!'
@@ -13,17 +20,19 @@ let
 in
 {
 
-  users.groups.service_probe = { };
-  users.users.service_probe = {
-    isSystemUser = true;
-    group = "service_probe";
-    extraGroups = [ "wheel" ];
-  };
-  users.classes.service_probe.settings = {
-    tc = "daemon";
-    openfiles = {
-      cur = 64;
-      max = 64;
+  users = {
+    groups.service_probe = { };
+    users.service_probe = {
+      isSystemUser = true;
+      group = "service_probe";
+      extraGroups = [ "wheel" ];
+    };
+    classes.service_probe.settings = {
+      tc = "daemon";
+      openfiles = {
+        cur = 64;
+        max = 64;
+      };
     };
   };
   init.services.service-probe = {
@@ -51,7 +60,7 @@ in
   init.services.argument-probe = {
     startType = "foreground";
     startCommand = [
-      "${pkgs.coreutils}/bin/sleep"
+      (lib.getExe' pkgs.coreutils "sleep")
       "300"
     ];
     dependencies = [ "FILESYSTEMS" ];
@@ -63,8 +72,8 @@ in
       echo "The OpenBSD VM tests require KVM" >&2
       exit 1
     fi
-    exec ${pkgs.buildPackages.python3}/bin/python3 ${./auth.py} \
-      ${config.system.build.vm}/bin/run-${config.system.name}-vm \
-      ${pkgs.buildPackages.openssh}/bin/ssh ${askpass} ${pkgs.openbsd.id}/bin/id
+    exec ${lib.getExe' pkgs.buildPackages.python3 "python3"} -B ${runner}/nixbsd/auth.py \
+      ${lib.getExe' config.system.build.vm "run-${config.system.name}-vm"} \
+      ${lib.getExe' pkgs.buildPackages.openssh "ssh"} ${askpass} ${lib.getExe' pkgs.openbsd.id "id"}
   '';
 }

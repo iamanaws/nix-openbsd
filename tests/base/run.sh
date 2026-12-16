@@ -9,11 +9,9 @@ flake_ref=${OPENBSD_VM_FLAKE:-path:$repo_root}
 base_checks=false
 if [[ "$vm_attribute" == openbsd-base && -z ${OPENBSD_VM_PROBE:-} ]]; then
   base_checks=true
-  probe_command="$(cat "$repo_root/tests/base/probe.sh")"
-  probe_command+=$'\n'
-  probe_command+="$(nix eval --impure --raw --file "$repo_root/tests/base/default.nix" --argstr flakeRef "$flake_ref" probe)"
+  probe_command="$(nix eval --impure --raw --file "$repo_root/tests/base/default.nix" --argstr flakeRef "$flake_ref" probe)"
   success_pattern=OPENBSD_NETWORK_PASS
-  failure_pattern='OPENBSD_(BASE|NETWORK)_FAIL'
+  failure_pattern=OPENBSD_NETWORK_FAIL
 else
   probe_command=${OPENBSD_VM_PROBE:-id -u}
   success_pattern=${OPENBSD_VM_SUCCESS_PATTERN:-$'\r0\r'}
@@ -69,6 +67,10 @@ login_sent=false
 password_sent=false
 probe_sent=false
 while ((SECONDS < deadline)); do
+  if grep -Fq 'system activation FAILED' "$log_file"; then
+    echo "OpenBSD VM activation failed ($vm_attribute)." >&2
+    break
+  fi
   if [[ "$probe_sent" == true && -n "$failure_pattern" ]] && grep -Eq "$failure_pattern" "$log_file"; then
     echo "OpenBSD VM probe reported failure ($vm_attribute)." >&2
     break
@@ -100,7 +102,9 @@ while ((SECONDS < deadline)); do
   sleep 1
 done
 
-echo "OpenBSD VM did not complete its probe within ${timeout_seconds}s." >&2
+if ((SECONDS >= deadline)); then
+  echo "OpenBSD VM did not complete its probe within ${timeout_seconds}s." >&2
+fi
 echo "Console output:" >&2
 printf '%s\n' "-----" >&2
 cat "$log_file" >&2

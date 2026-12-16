@@ -10,6 +10,6 @@ pkgs.tinycc.overrideAttrs (old: {
   makeFlags = (old.makeFlags or [ ]) ++ [ "x86_64-libtcc1-usegcc=yes" ];
   postPatch = old.postPatch + ''
     substituteInPlace Makefile \
-      --replace-fail '$(CC) -DC2STR' '${pkgs.buildPackages.stdenv.cc}/bin/cc -DC2STR'
+      --replace-fail '$(CC) -DC2STR' '${pkgs.lib.getExe' pkgs.buildPackages.stdenv.cc "cc"} -DC2STR'
   '';
 })

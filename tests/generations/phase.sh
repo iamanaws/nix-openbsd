@@ -1,5 +1,6 @@
 # run.py supplies the resolved store paths and suite settings before this script.
 set -euo pipefail
+readonly base a b suite fixtures live_only required
 phase=$1
 url=$2
 work=$(mktemp -d)
@@ -10,39 +11,46 @@ fetch() {
         -fsS "$url/$1" -o "$work/$1"
 }
 
+# Boot and test can leave the running generation and the profile at different paths.
+check_selection() {
+    test /run/current-system -ef "$1"
+    test /nix/var/nix/profiles/system -ef "$2"
+    if (( $# == 3 )); then test "$(cat /boot/nixos/default.conf)" = "$3"; fi
+}
+
+service_pid() {
+    ps -ax -o pid=,ppid=,comm= | awk -v name="$1" '
+        $2 == 1 && $3 == name { pid=$1; count++ }
+        END { if (count != 1) exit 1; print pid }
+    '
+}
+
 install_systems() {
-    # A clone of the preparation VM normally contains every requested input.
-    if ! nix-store --check-validity "${required[@]}" 2>/dev/null; then
-        curl --noproxy '*' -fsS "$url/source.nar" | nix-store --import
-        nix-store --check-validity "${required[@]}"
-    fi
-    # Reused disks may contain data from an earlier generation test.
     /etc/rc.d/cron stop
-    rm -rf /var/lib/cron-test /var/lib/directory-test
-    case "$suite" in
-        logging) rm -f /var/log/logging-* /root/logging-persistence ;;
-        mail) rm -f /var/mail/bestie /var/mail/mail-test /root/mail-persistence /root/mail-queued ;;
-        maintenance)
-            rm -rf /var/lib/maintenance-test
-            rm -f /root/maintenance-persistence /var/log/{daily,weekly,monthly,security}.out*
-            ;;
-    esac
+    curl --noproxy '*' -fsS "$url/source.nar" | nix-store --import
+    nix-store --check-validity "${required[@]}"
     "$a/sw/bin/nixos-rebuild" boot --store-path "$a"
-    test "$(readlink -f /run/current-system)" = "$base"
+    check_selection "$base" "$a"
     touch /root/generation-persistence
-    if [[ -n $personal ]]; then
-        # Keep the template and its inputs through the rollback GC.
-        fetch roots
-        echo "$personal" >> "$work/roots"
-        nix-store --add-root /root/native-input --realise --stdin < "$work/roots"
-    fi
 }
 
 check_services() {
     local expected=$1
     case "$suite" in
-        '') return 0 ;;
-        live)
+        cron-fallback)
+            if [[ $expected == live ]]; then
+                fetch cron-check.sh
+                source "$work/cron-check.sh"
+            else
+                /etc/rc.d/cron check
+                test "$(cat /var/lib/cron-test/boots)" = $'boot\nboot'
+                test "$(sqlite3 /var/lib/cron-test/jobs.db 'select count(distinct generation) from runs;')" = 2
+            fi
+            ;;
+        generations)
+            fetch assertions.sh
+            # shellcheck source=../assertions.sh
+            source "$work/assertions.sh"
             fetch ntpd-check.sh
             source "$work/ntpd-check.sh"
             case "$expected" in
@@ -55,8 +63,8 @@ check_services() {
             esac
             ;;
         *)
-            local args=("$expected" "$a" "$b")
-            if [[ $suite == doas ]]; then args+=("$doas_tools"); fi
+            local args=("$expected")
+            if [[ $suite == doas ]]; then args+=("${doas_tools:?}"); fi
             if [[ $expected == live ]]; then args+=("$fixtures"); fi
             fetch service_checks.py
             fetch "$suite-check.py"
@@ -78,19 +86,19 @@ case "$phase" in
     a)
         check_services live
         if (( ! live_only )); then
-            test "$(readlink -f /run/current-system)" = "$a"
+            check_selection "$a" "$a"
             nixos-rebuild boot --store-path "$b"
-            test "$(readlink -f /run/current-system)" = "$a"
+            check_selection "$a" "$b"
         fi
         ;;
     b)
-        test "$(readlink -f /run/current-system)" = "$b"
+        check_selection "$b" "$b"
         nixos-rebuild boot --rollback
-        test "$(readlink -f /nix/var/nix/profiles/system)" = "$a"
+        check_selection "$b" "$a"
         check_services b
         ;;
     rollback)
-        test "$(readlink -f /run/current-system)" = "$a"
+        check_selection "$a" "$a"
         test -f /root/generation-persistence
         nix-store --query --roots "$a" | grep /nix/var/nix/profiles/
         nix-store --query --roots "$b" | grep /nix/var/nix/profiles/
@@ -100,61 +108,11 @@ case "$phase" in
         check_services a
         ;;
     recovery)
-        test "$(readlink -f /run/current-system)" = "$a"
-        test "$(readlink -f /run/booted-system)" = "$a"
-        test "$(readlink -f /nix/var/nix/profiles/system)" = "$b"
+        check_selection "$a" "$b"
+        test /run/booted-system -ef "$a"
         nixos-rebuild boot --rollback
-        test "$(readlink -f /nix/var/nix/profiles/system)" = "$a"
+        check_selection "$a" "$a"
         check_services a
-        if [[ -n $personal ]]; then
-            mkdir -p /root/my-openbsd
-            cp "$project"/templates/native-system/*.nix /root/my-openbsd/
-            chmod u+w /root/my-openbsd/*.nix
-            cd /root/my-openbsd
-            cp "$project/tests/vm/test-user.nix" .
-            sed -i 's|[.]/configuration[.]nix|./configuration.nix ./test-user.nix|' flake.nix
-            (umask 077 && awk -F: '$1 == "root" { print $2 }' /etc/master.passwd > /var/db/root.hash)
-            nix flake lock --override-input nix-openbsd path:"$project"
-            nixos-rebuild boot --flake .#my-openbsd
-            test "$(readlink -f /nix/var/nix/profiles/system)" = "$personal"
-        fi
-        ;;
-    personal)
-        test "$(readlink -f /run/current-system)" = "$personal"
-        test "$(hostname)" = my-openbsd
-        ping=$(whereis ping)
-        test -x "$ping"
-        test "$ping" = "$(command -v ping)"
-        bin="$work/bin"
-        mkdir "$bin"
-        ln -s "$ping" "$bin/ping"
-        test "$(PATH="$bin:$PATH" whereis ping)" = "$bin/ping"
-        test "$(ulimit -Sc)" = 0
-        test "$(su -l bestie -c 'ulimit -Sc')" = 0
-        test "$SHELL" = /run/current-system/sw/bin/ksh
-        for user in nobody daemon sshd nixbld1; do
-            shell=$(awk -F: -v user="$user" '$1 == user { print $7 }' /etc/passwd)
-            test "${shell##*/}" = nologin
-            test -x "$shell"
-            if "$shell"; then exit 1; fi
-        done
-        case "$(nixos-version)" in *'@codeName@'*) exit 1 ;; esac
-        test "$(nix shell --offline nixpkgs#hello -c hello)" = 'Hello, world!'
-        test "$(nix-shell -p hello --run hello)" = 'Hello, world!'
-        test "$(hello)" = 'Hello, world!'
-        /etc/rc.d/resolvd check
-        test ! -e /etc/rc.d/httpd
-        test ! -e /etc/rc.d/relayd
-        mkdir -p /home/bestie/system-test
-        cp /root/my-openbsd/*.nix /root/my-openbsd/flake.lock /home/bestie/system-test/
-        chown -R bestie /home/bestie/system-test
-        su -l bestie -c 'cd system-test && nixos-rebuild build --flake .#my-openbsd'
-        test "$(readlink -f /home/bestie/system-test/result)" = "$personal"
-        cd /root/my-openbsd
-        nixos-rebuild build --flake .#my-openbsd
-        nixos-rebuild dry-activate --flake .#my-openbsd
-        nixos-rebuild switch --flake .#my-openbsd
-        echo PERSONAL_SYSTEM_PASS
         ;;
     *) echo "Unknown generation phase: $phase" >&2; exit 1 ;;
 esac

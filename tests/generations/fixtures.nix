@@ -6,7 +6,7 @@ let
   base = flake.nixosConfigurations.openbsd-native.extendModules {
     modules = [ cron ];
   };
-  pkgs = base.pkgs;
+  inherit (base) pkgs;
   system = modules: (base.extendModules { inherit modules; }).config.system.build.toplevel;
   job =
     name:
@@ -60,22 +60,24 @@ let
     boot.kernel.sysctl."net.inet.ip.forwarding" = 1;
     environment.etc."generation-test".text = "generation B\n";
     nix.settings.connect-timeout = 17;
-    services.sensorsd.config = lib.mkAfter "\n# generation B";
-    services.openssh.settings = {
-      PasswordAuthentication = false;
-      KbdInteractiveAuthentication = false;
-    };
-    services.ntpd.config = lib.mkForce "server 127.0.0.3\n";
-    services.tempfiles.directories = {
-      "/var/lib/directory-test" = {
-        mode = lib.mkForce "0750";
-        user = lib.mkForce "root";
-        group = lib.mkForce "wheel";
-      };
-      "/var/lib/directory-test/new" = { };
-    };
     environment.systemPackages = [ pkgs.hello ];
-    services.httpd.documentRoot = lib.mkForce (pkgs.writeTextDir "index.html" "NixBSD generation B\n");
+    services = {
+      sensorsd.config = lib.mkAfter "\n# generation B";
+      openssh.settings = {
+        PasswordAuthentication = false;
+        KbdInteractiveAuthentication = false;
+      };
+      ntpd.config = lib.mkForce "server 127.0.0.3\n";
+      tempfiles.directories = {
+        "/var/lib/directory-test" = {
+          mode = lib.mkForce "0750";
+          user = lib.mkForce "root";
+          group = lib.mkForce "wheel";
+        };
+        "/var/lib/directory-test/new" = { };
+      };
+      httpd.documentRoot = lib.mkForce (pkgs.writeTextDir "index.html" "NixBSD generation B\n");
+    };
     init.services.generation_probe = {
       description = "Generation test daemon";
       dependencies = [ "DAEMON" ];
@@ -90,7 +92,7 @@ let
     changed
     { services.cron.systemCronJobs = [ "* * * * * daemon ${job "b"}" ]; }
   ];
-  systems = {
+  generations = {
     a = system [
       ({ lib, ... }: {
         services.cron.systemCronJobs = [ "* * * * * daemon ${job "a"}" ];
@@ -178,8 +180,6 @@ let
       changed
       { services.tempfiles.directories."/var/lib/directory-test/blocker/child" = { }; }
     ];
-  }
-  // pkgs.lib.optionalAttrs withCronctl {
     invalid-cron = system [
       ({ lib, ... }: {
         services.cron.systemCronJobs = [ "60 * * * * daemon true" ];
@@ -187,6 +187,13 @@ let
       })
     ];
   };
+  systems =
+    if withCronctl then
+      generations
+    else
+      pkgs.lib.genAttrs [ "a" "b" ] (
+        name: system [ { services.cron.systemCronJobs = [ "* * * * * daemon ${job name}" ]; } ]
+      );
 in
 systems
 // {

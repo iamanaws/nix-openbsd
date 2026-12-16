@@ -6,6 +6,6 @@ pkgs.writeShellApplication {
     nix.nix-cli
   ];
   text = ''
-    exec python3 -B ${source}/tests/vm/run.py ${source} "$@"
+    exec python3 -B ${source}/tests/vm/run.py "$@"
   '';
 }

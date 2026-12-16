@@ -43,22 +43,57 @@ let
   suiteNames = lib.splitString " " suites;
   selected = builtins.filter (suite: builtins.elem suite.name suiteNames) catalogue.manifest;
   fixtures = lib.unique (lib.concatMap (suite: suite.fixtures) selected);
-  # Recovery runs GC before evaluating the template. Retain the builder
-  # baseline and its own pinned NixBSD and Nixpkgs inputs too.
+  # Keep the checkout and all its locked inputs available for offline evaluation after GC.
   inputSources =
     input: [ input.outPath ] ++ lib.concatMap inputSources (builtins.attrValues (input.inputs or { }));
 in
 {
   inherit nativeTargets;
-  vmPaths = {
-    sources = [
-      flake.outPath
-      nixbsd.outPath
-    ];
-    system = nativeTargets.base.outPath;
-    sqliteUtils = flake.packages.x86_64-openbsd.sqlite-utils.outPath;
-  };
-  offlineRoots = lib.unique (inputSources flake);
+  vmPaths =
+    let
+      mode = options.vm or "vm";
+      published = mode == "public";
+      workflow = published || mode == "workflow";
+    in
+    {
+      system = flake.packages.${system}.native-system.outPath;
+      ref = if published then flakeRef else "path:${flake.outPath}";
+      sources =
+        if mode == "workflow" then
+          lib.unique (inputSources flake)
+        else
+          lib.optionals (!published) [
+            flake.outPath
+            nixbsd.outPath
+          ];
+      personalSystem =
+        if mode == "workflow" then
+          (import ./vm/images.nix { inherit flake system; }).personalSystem.outPath
+        else
+          "";
+      sqliteUtils = if mode == "vm" then pkgs.sqlite-utils.outPath else "";
+      files = [
+        "boot.sh"
+        "client.sh"
+      ]
+      ++ lib.optionals workflow [
+        "test-user.nix"
+        "native-build.nix"
+      ];
+      phases =
+        if workflow then
+          [
+            "fresh"
+            "personal"
+            "switched"
+            "rollback"
+          ]
+        else
+          [
+            "fresh"
+            "restart"
+          ];
+    };
   nativePaths = lib.genAttrs fixtures (name: nativeTargets.${name}.outPath);
   # Evaluate the requested fixtures together. Refuse host/guest drift before building.
   nativeInputs = lib.mapAttrsToList (

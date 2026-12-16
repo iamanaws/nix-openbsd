@@ -40,9 +40,11 @@ let
       {
         security.wxneeded.enable = true;
         nix.settings.build-dir = "/var/build/nix";
-        fileSystems."/nix".device = "/dev/sd1a";
-        fileSystems."/var".device = "/dev/sd2a";
-        fileSystems."/var/build".device = "/dev/sd3a";
+        fileSystems = {
+          "/nix".device = "/dev/sd1a";
+          "/var".device = "/dev/sd2a";
+          "/var/build".device = "/dev/sd3a";
+        };
       }
     ];
   };

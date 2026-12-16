@@ -85,7 +85,7 @@ let
       })
     ];
   };
-  pkgs = system.pkgs;
+  inherit (system) pkgs;
   locales = host.callPackage ../../pkgs/openbsd/locales.nix {
     inherit (pkgs.openbsd) source version;
   };

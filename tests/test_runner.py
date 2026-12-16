@@ -16,6 +16,7 @@ from xml.etree import ElementTree as ET
 import guest
 import prepare
 import run as runner
+from generations import run as generations
 
 
 class SelectionTests(unittest.TestCase):
@@ -83,7 +84,7 @@ class SelectionTests(unittest.TestCase):
                 self.assertEqual(guest[guest.index("--selection") + 1], selection)
                 if args.workflows_only:
                     self.assertIn("--workflows-only", rest[0])
-                    self.assertEqual(rest[0][2].name, "run.py")
+                    self.assertEqual(rest[0][2].name, "runtime.py")
                 else:
                     self.assertEqual(rest[0], ["nix-store", "--check-validity", *outputs])
 
@@ -117,21 +118,50 @@ class SelectionTests(unittest.TestCase):
             runner.main(["--suite", "dhcp", "--host-system", "x86_64-linux"])
 
     def test_focused_runtime_forwards_live_only_and_timeout(self):
-        for name in ['dns', 'logging', 'doas', 'mail', 'maintenance']:
+        for name, suite in guest.load_suites("generation").items():
             with self.subTest(suite=name), tempfile.TemporaryDirectory() as directory:
                 work = Path(directory)
-                args = runner.arguments(['--suite', name, '--live-only', '--timeout', '1200'])
+                args = runner.arguments(["--suite", name, "--live-only", "--timeout", "1200"])
                 runtime = runner.Runtime(args, [name], work)
-                runtime.prepared_launcher = Path("/launcher")
-                runtime.prepared = {"base": "/base", name: "/" + name}
-                with patch.object(runtime, "command") as command:
+                runtime.prepared = {"base": directory, name: directory}
+                for path in ["a", "b"]:
+                    (work / path).mkdir(parents=True)
+                with (
+                    patch.object(runtime, "prepare"),
+                    patch.object(runtime, "build", return_value=work) as build,
+                    patch.object(runtime, "command") as command,
+                ):
                     for step in runtime.steps():
-                        if step != "prepare":
-                            runtime.run_suite(step, work / (step + ".log"))
+                        runtime.run_suite(step, work / f"{step}.log")
                 argv = command.call_args.args[0]
-                self.assertIn('--live-only', argv)
-                self.assertEqual(argv[argv.index('--timeout') + 1], '1200')
-                self.assertEqual(argv[argv.index('--' + name + '-fixtures') + 1], Path('/' + name))
+                options = list(map(str, argv[3:]))
+                build.assert_called_once_with("native-vm", [runtime.ref + "#native-vm"])
+                selected = generations.arguments(options)
+                self.assertEqual(selected.launcher, work)
+                self.assertEqual((selected.suite, selected.fixtures, selected.timeout), (name, work, 1200))
+                self.assertEqual(generations.phases(selected), ["install", "a"])
+                self.assertEqual((selected.system_a, selected.system_b), (work / "a", work / "b"))
+                payload = work / "public"
+                payload.mkdir()
+                if name == "doas":
+                    (work / "coreutils").mkdir()
+                with patch.object(generations, "closure", return_value=set()):
+                    generations.prepare(selected, payload)
+                self.assertEqual(
+                    {p.name for p in payload.iterdir()},
+                    {"phase.sh", *(Path(s).name for s in suite["scripts"])},
+                )
+                options.remove("--live-only")
+                expected = ["install", "a", "b"]
+                if name != "cron-fallback":
+                    expected.extend(["rollback", "recovery"])
+                self.assertEqual(generations.phases(generations.arguments(options)), expected)
+                recovery = [*options, "--recovery-state", directory]
+                if name == "cron-fallback":
+                    with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                        generations.arguments(recovery)
+                else:
+                    self.assertEqual(generations.phases(generations.arguments(recovery)), ["recovery"])
 
 
 class ReportTests(unittest.TestCase):
@@ -171,27 +201,115 @@ class ReportTests(unittest.TestCase):
 
 
 class GuestTests(unittest.TestCase):
+    def test_negative_checks_reject_broken_queries(self):
+        library = Path(__file__).with_name("assertions.sh")
+        for command, expected in [
+            ("excludes temporary printf permanent", True),
+            ("excludes temporary printf temporary", False),
+            ("excludes temporary false", False),
+            ("excludes temporary missing-query", False),
+            ("expect_failure false", True),
+            ("expect_failure true", False),
+            ("expect_failure missing-query", False),
+            ("expect_failure bash -c 'exit 2'", False),
+        ]:
+            with self.subTest(command=command):
+                result = subprocess.run(
+                    ["bash", "-euo", "pipefail", "-c", 'source "$0"; ' + command, library],
+                    check=False,
+                    capture_output=True,
+                )
+                self.assertEqual(result.returncode == 0, expected, result.stderr)
+
+    def test_results_require_a_complete_marker_and_one_success_record(self):
+        with tempfile.TemporaryDirectory() as directory:
+            log = Path(directory) / "console.log"
+            passed = 'CHECK_RESULT {"result":"passed"}\n'
+            log.write_text(passed + "CHECK_PASS\n")
+            self.assertEqual(guest.read_result(log, "CHECK", "CHECK_PASS"), {"result": "passed"})
+            for text in [
+                "CHECK_RESULT {}\nCHECK_PASS",
+                passed + "CHECK_PASS_EXTRA",
+                passed * 2 + "CHECK_PASS",
+                'CHECK_RESULT {"result":"failed"}\nCHECK_PASS',
+            ]:
+                log.write_text(text)
+                with self.subTest(text=text), self.assertRaises(AssertionError):
+                    guest.read_result(log, "CHECK", "CHECK_PASS")
+
+    def test_private_disks_retain_failures_and_keep_requests(self):
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            patch.object(guest, "clone_state", side_effect=lambda _, p: p.mkdir()),
+        ):
+            work = Path(directory)
+            for keep in (True, False):
+                with guest.private_disk(work, work / str(keep), keep) as state:
+                    self.assertTrue(state.is_dir())
+                self.assertEqual(state.exists(), keep)
+            with self.assertRaises(TimeoutError), guest.private_disk(work, work / "failed", False):
+                raise TimeoutError
+            self.assertTrue((work / "failed").is_dir())
+
+    def test_fresh_vms_share_a_launcher_and_keep_separate_state(self):
+        with tempfile.TemporaryDirectory() as directory, contextlib.redirect_stdout(io.StringIO()):
+            root = Path(directory)
+            runtime = runner.Runtime(runner.arguments([]), ["vm", "workflow"], root)
+            with (
+                patch.object(runtime, "build", return_value=root) as build,
+                patch.object(runtime, "command") as command,
+            ):
+                for name in runtime.steps():
+                    if name != "prepare":
+                        runtime.run_suite(name, root / f"{name}.log")
+                        argv = command.call_args.args[0]
+                        self.assertEqual(argv[argv.index("--launcher") + 1], root)
+                        self.assertEqual(runtime.env["TMPDIR"], str(root / name))
+                build.assert_called_once_with("native-vm", [runtime.ref + "#native-vm"])
+
+            with patch.object(tempfile, "tempdir", directory):
+                with guest.vm_workspace("vm", keep=True) as first:
+                    (first / "state").mkdir()
+                with guest.vm_workspace("generations", keep=False) as second:
+                    (second / "state").mkdir()
+                    (second / "console.log").touch()
+                self.assertTrue((first / "state").exists())
+                self.assertEqual(list(second.iterdir()), [second / "console.log"])
+
+    def test_console_retries_only_the_missing_character(self):
+        console = Mock()
+        console.expect.side_effect = chain([None, None, TimeoutError()], repeat(None))
+        generations.recover(console, "/system")
+        sent = b"".join(call.args[0] for call in console.process.stdin.write.call_args_list)
+        self.assertEqual(sent, b"seet init /system/bin/activate-init-nativeboot /system/kernel")
+        console.expect.side_effect = [None, TimeoutError(), TimeoutError(), TimeoutError()]
+        with self.assertRaises(TimeoutError):
+            generations.recover(console, "/system")
+
     def test_peer_boots_start_before_login_and_stop_on_timeout(self):
         with tempfile.TemporaryDirectory() as directory:
             work = Path(directory)
-            states = {role: work / role for role in ('server', 'client')}
+            states = {role: work / role for role in ("server", "client")}
             processes = []
             popen = subprocess.Popen
 
             def start(*args, **kwargs):
-                process = popen(['sleep', '60'], **kwargs)
+                process = popen(["sleep", "60"], **kwargs)
                 processes.append(process)
                 return process
 
             def timeout(_):
                 self.assertEqual(len(processes), 2)
                 self.assertTrue(all(process.poll() is None for process in processes))
-                raise TimeoutError('guest login timed out')
+                raise TimeoutError("guest login timed out")
 
-            with patch.object(guest, 'clone_state'), patch.object(guest.subprocess, 'Popen', side_effect=start), \
-                 patch.object(guest.Guest, 'login', timeout), self.assertRaisesRegex(TimeoutError, 'guest login'):
-                with guest.install_guests(work, work, states, work):
-                    self.fail('guests became ready')
+            with (
+                patch.object(guest.subprocess, "Popen", side_effect=start),
+                patch.object(guest.Guest, "login", timeout),
+                self.assertRaisesRegex(TimeoutError, "guest login"),
+                guest.install_guests(work, states, work),
+            ):
+                self.fail("guests became ready")
             for process in processes:
                 self.assertIsNotNone(process.poll())
                 self.assertTrue(process.stdin.closed)

@@ -1,10 +1,10 @@
 """Serve the VM's test cache and Git repositories over HTTPS on the host."""
 
 import functools
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
 import ssl
 import sys
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 
 fixtures = Path(sys.argv[1])
 ready = Path(sys.argv[2])

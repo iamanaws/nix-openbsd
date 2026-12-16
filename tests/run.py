@@ -265,8 +265,6 @@ class Runtime:
             sys.executable,
             "-B",
             SOURCE / "tests/prepare.py",
-            "--source",
-            SOURCE,
             "--launcher",
             starter,
             "--work-dir",
@@ -335,41 +333,35 @@ class Runtime:
                 if imported != requested:
                     raise RuntimeError(f"Requested package checks {requested}, imported {imported}")
             self.command(["nix-store", "--check-validity", *(path.resolve(strict=True) for path in outputs)])
-        elif runner in ('guest', 'network'):
-            inputs = self.prepared
-            command = [sys.executable, '-B', SOURCE / ('tests/' + name + '/run.py'),
-                       '--source', SOURCE, '--launcher', self.prepared_launcher,
-                       '--fixtures', inputs[name], '--timeout', str(self.timeout),
-                       '--vm-state', self.work / 'native-preparation/state']
-            if self.args.keep:
-                command.append('--keep')
-            if name == 'sandbox-packages' and self.args.workflows_only:
-                command.append('--workflows-only')
-            self.command(command)
-        elif runner == 'vm':
-            command = [sys.executable, '-B', SOURCE / 'tests/vm/run.py', SOURCE,
-                       '--timeout', str(self.timeout), '--builders', '']
-            if name == 'workflow':
-                command.append('--system-workflow')
-            if self.args.keep:
-                command.append('--keep')
-            self.command(command)
         else:
-            inputs = self.prepared
-            fixtures = Path(inputs[name])
-            suite = 'live' if name in ('generations', 'cron-fallback') else name
-            command = [sys.executable, '-B', SOURCE / 'tests/generations/run.py',
-                       '--source', SOURCE, '--launcher', self.prepared_launcher,
-                       '--base-system', inputs['base'], '--system-a', fixtures / 'a',
-                       '--system-b', fixtures / 'b',
-                       f'--{suite}-fixtures', fixtures,
-                       '--timeout', str(self.timeout),
-                       '--vm-state', self.work / 'native-preparation/state']
-            if self.args.live_only:
-                command.append('--live-only')
-            if self.args.keep:
-                command.append('--keep')
-            self.command(command)
+            self.run_vm(name, suite)
+
+    def run_vm(self, name, suite):
+        runner = suite["runner"]
+        script = {
+            "vm": "vm/run.py",
+            "generation": "generations/run.py",
+            "network": "network/run.py",
+            "guest": "runtime.py",
+        }
+        command = [sys.executable, "-B", SOURCE / "tests" / script[runner]]
+        if runner == "vm":
+            command.extend(["--launcher", self.fresh_launcher, *suite.get("flags", [])])
+        else:
+            command.extend([name, "--fixtures", self.prepared[name]])
+            if runner == "generation":
+                command.extend(["--launcher", self.fresh_launcher, "--base-system", self.prepared["base"]])
+            else:
+                command.extend(
+                    ["--launcher", self.prepared_launcher, "--vm-state", self.work / "native-preparation/state"]
+                )
+        if self.args.live_only:
+            command.append("--live-only")
+        if self.args.workflows_only:
+            command.append("--workflows-only")
+        if self.args.keep:
+            command.append("--keep")
+        self.command([*command, "--timeout", str(self.timeout)])
 
     def cleanup(self, success):
         if success and not self.args.keep and self.prepared:

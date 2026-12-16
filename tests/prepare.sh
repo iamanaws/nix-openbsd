@@ -1,13 +1,20 @@
 # prepare.py supplies the source, expected output paths and guest settings.
 set -euo pipefail
+readonly url source expected selection cores allow_toolchain need_hosts base tmux
 export NIX_REMOTE=daemon PYTHONDONTWRITEBYTECODE=1
 work=$(mktemp -d /var/tmp/openbsd-test-build.XXXXXXXX)
-trap 'rm -rf "$work"' EXIT
+installed_hosts=0
+cleanup() {
+    if (( installed_hosts )); then rm -f /etc/hosts; fi
+    rm -rf "$work"
+}
+trap cleanup EXIT
 curl --noproxy '*' -fsS "$url/source.nar" | nix-store --import
 
 # Go's libc resolver tests require localhost forward and reverse lookups.
-if (( need_hosts )) && [[ ! -e /etc/hosts ]]; then
+if (( need_hosts )) && [[ ! -e /etc/hosts && ! -L /etc/hosts ]]; then
     install -m 644 "$source/tests/go/hosts" /etc/hosts
+    installed_hosts=1
 fi
 build=(nix --log-format raw build --accept-flake-config --impure
     --file "$source/tests/targets.nix" --argstr flakeRef "$source"

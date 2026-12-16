@@ -32,14 +32,16 @@ let
           (flake.outPath + "/modules/services/isakmpd.nix")
         ];
         nixpkgs.overlays = [ (import ../../overlays/openbsd.nix) ];
-        services.syslogd = {
-          enable = true;
-          config = "*.notice /var/log/messages";
-        };
-        services.pflogd.enable = true;
-        services.isakmpd = {
-          enable = true;
-          config = "";
+        services = {
+          syslogd = {
+            enable = true;
+            config = "*.notice /var/log/messages";
+          };
+          pflogd.enable = true;
+          isakmpd = {
+            enable = true;
+            config = "";
+          };
         };
         networking.interfaces.vio0 = {
           mtu = 1400;
@@ -148,53 +150,17 @@ assert lib.hasInfix "change -inet6 default 2001:db8::1 -ifp vio0 -priority 10" s
   passed = true;
   # Check boot configuration, then exercise the service's repeat-start path.
   probe = ''
-    if bash -eu <<'OPENBSD_NETWORK_PROBE'
-      check_network() {
-        ${lib.getExe' network.pkgs.openbsd.ifconfig "ifconfig"} vio0 | grep 'mtu 1400'
-        ${lib.getExe' network.pkgs.openbsd.ifconfig "ifconfig"} vio0 | grep 'inet6 2001:db8::2 '
-        ${lib.getExe' network.pkgs.openbsd.route "route"} -n get -inet6 default | grep 'gateway: 2001:db8::1'
-      }
-      check_network
-      /etc/rc.d/network_interfaces start
-      check_network
-      ${lib.getExe' network.pkgs.openbsd.ifconfig "ifconfig"} pflog0 create 2>/dev/null ||
-        ${lib.getExe' network.pkgs.openbsd.ifconfig "ifconfig"} pflog0
-      ${lib.getExe' network.pkgs.openbsd.ifconfig "ifconfig"} pflog0 up
-      ${lib.concatMapStringsSep "\n"
-        (name: ''
-          service=/etc/rc.d/${name}
-          pattern=${lib.escapeShellArg network.config.openbsd.rc.services.${name}.shellVariables.pexp}
-          "$service" stop
-          # This base test keeps PF disabled, which also disables pflogd in rc.conf.
-          "$service" -f start
-          "$service" check
-          ${lib.getExe' network.pkgs.openbsd.pkill "pgrep"} -xf "$pattern"
-          "$service" stop
-          if "$service" check || ${lib.getExe' network.pkgs.openbsd.pkill "pgrep"} -xf "$pattern"; then
-            echo '${name} survived stop' >&2
-            exit 1
-          fi
-          "$service" -f start
-          "$service" check
-        '')
-        [
-          "syslogd"
-          "pflogd"
-          "isakmpd"
-        ]
-      }
-      work=$(mktemp -d)
-      trap 'rm -rf "$work"' EXIT
-      # Run the generated hook in its own shell, as rc.subr requires.
-      sed '/^rc_cmd /d' /etc/rc.d/network_interfaces > "$work/network_hook"
-      cat >> "$work/network_hook" <<'CHECK_NETWORK_FAILURE'
-    rc_exec() { return 29; }
-    status=0
-    rc_start || status=$?
-    test "$status" -eq 29
-    CHECK_NETWORK_FAILURE
-      chmod +x "$work/network_hook"
-      "$work/network_hook"
+    if bash -euo pipefail <<'OPENBSD_NETWORK_PROBE'
+      ${builtins.readFile ../assertions.sh}
+      ${lib.toShellVars {
+        ifconfig = lib.getExe' network.pkgs.openbsd.ifconfig "ifconfig";
+        route = lib.getExe' network.pkgs.openbsd.route "route";
+        pgrep = lib.getExe' network.pkgs.openbsd.pkill "pgrep";
+        patterns = lib.genAttrs [ "syslogd" "pflogd" "isakmpd" ] (
+          name: network.config.openbsd.rc.services.${name}.shellVariables.pexp
+        );
+      }}
+      ${builtins.readFile ./probe.sh}
     OPENBSD_NETWORK_PROBE
     then
       printf '\nOPENBSD_NETWORK_%s\n' PASS

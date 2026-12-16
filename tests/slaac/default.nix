@@ -5,7 +5,7 @@
 let
   inherit (flake.inputs.nixbsd.inputs.nixpkgs) lib;
   base = flake.nixosConfigurations.openbsd-native;
-  pkgs = base.pkgs;
+  inherit (base) pkgs;
   advertisements = prefix: dns: ''
     interface vio1 {
       no auto prefix
@@ -25,19 +25,10 @@ let
       prefix 2001:db8:300::/64
     }
   '';
-  common = { lib, pkgs, ... }: {
-    networking.useDHCP = false;
-    networking.interfaces.vio0 = {
-      useDHCP = true;
-      useSLAAC = false;
-    };
-    services.resolvd.config = lib.mkForce "";
-    services.ntpd.config = lib.mkForce "server 127.0.0.2\n";
-    environment.systemPackages = [
-      pkgs.python3
-      pkgs.openbsd.route
-      pkgs.openbsd.pkill
-    ];
+  common = {
+    imports = [ ../network/autoconf.nix ];
+    networking.interfaces.vio0.useSLAAC = false;
+    environment.systemPackages = [ pkgs.openbsd.route ];
   };
   client = base.extendModules {
     modules = [
@@ -154,7 +145,5 @@ assert lib.any (
     changed = pkgs.writeText "rad-changed.conf" (advertisements "2001:db8:200" "54");
     no-temporary = noTemporary.config.system.build.toplevel;
     explicit-static = staticOverride.config.system.build.toplevel;
-    daemon-source = pkgs.openbsd.slaacd.src;
-    control-source = pkgs.openbsd.slaacctl.src;
   };
 }

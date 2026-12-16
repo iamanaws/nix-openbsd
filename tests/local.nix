@@ -2,6 +2,7 @@
 let
   inherit (pkgs) lib;
   catalogue = import ./suites.nix;
+  generationScripts = lib.unique (lib.concatMap (suite: suite.scripts or [ ]) catalogue.manifest);
 
   # Include new top-level unittest modules without pulling in the VM suites.
   pythonFiles =
@@ -47,11 +48,10 @@ pkgs.linkFarm "openbsd-local-tests" (
       files = [
         (pythonFiles ./.)
         (pythonFiles ../vm)
-        ./export.sh
-        ./prepare.sh
+        ./generations/run.py
+        (lib.fileset.unions (map (name: ./generations + "/${name}") generationScripts))
+        (lib.fileset.fileFilter (file: file.hasExt "sh") ./.)
         ./native/run.py
-        ./native/test.sh
-        ./native/nix-checks.sh
         ./native/test-runner.py
         ../tools/errata/update.py
         ../pkgs/openbsd/releases.json
@@ -60,7 +60,8 @@ pkgs.linkFarm "openbsd-local-tests" (
       tools = lib.optional (lib.meta.availableOn pkgs.stdenv.hostPlatform pkgs.signify) pkgs.signify;
       script = ''
         export OPENBSD_TEST_SUITES=${catalogue.manifestFile pkgs}
-        for script in tests/*.sh tests/native/*.sh; do bash -n "$script"; done
+        shopt -s globstar dotglob
+        for script in tests/**/*.sh; do bash -n "$script"; done
         python3 -m unittest discover -s tests -p 'test_*.py'
         python3 -m unittest discover -s vm -p 'test_*.py'
         python3 tests/native/test-runner.py
@@ -68,12 +69,12 @@ pkgs.linkFarm "openbsd-local-tests" (
     };
     generations = {
       files = [
-        (lib.fileset.fileFilter (file: lib.hasPrefix "test_" file.name || file.hasExt "sh") ./generations)
+        ./generations/rebuild.py
+        (lib.fileset.fileFilter (file: lib.hasPrefix "test_" file.name) ./generations)
         (lib.fileset.fileFilter (file: file.hasExt "sh") ../pkgs/openbsd/nixos-rebuild)
       ];
       tools = [ pkgs.jq ];
       script = ''
-        for script in tests/generations/*.sh; do bash -n "$script"; done
         python3 -m unittest discover -s tests/generations -p 'test_*.py'
       '';
     };

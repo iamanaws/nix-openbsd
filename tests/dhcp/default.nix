@@ -5,7 +5,7 @@
 let
   inherit (flake.inputs.nixbsd.inputs.nixpkgs) lib;
   base = flake.nixosConfigurations.openbsd-native;
-  pkgs = base.pkgs;
+  inherit (base) pkgs;
   dhcpConfig = dns: ''
     authoritative;
     default-lease-time 30;
@@ -16,19 +16,9 @@ let
       option domain-name-servers ${dns};
     }
   '';
-  common = { lib, pkgs, ... }: {
-    networking.useDHCP = false;
-    networking.interfaces.vio0.useDHCP = true;
-    services.resolvd.config = lib.mkForce "";
-    services.ntpd.config = lib.mkForce "server 127.0.0.2\n";
-    environment.systemPackages = [
-      pkgs.python3
-      pkgs.openbsd.pkill
-    ];
-  };
   client = base.extendModules {
     modules = [
-      common
+      ../network/autoconf.nix
       {
         networking.interfaces.vio1.useDHCP = true;
         networking.dhcpleased.config = ''
@@ -40,7 +30,7 @@ let
   };
   server = base.extendModules {
     modules = [
-      common
+      ../network/autoconf.nix
       {
         networking.interfaces.vio1 = {
           useDHCP = false;
@@ -111,8 +101,5 @@ assert lib.any (
     client = client.config.system.build.toplevel;
     server = server.config.system.build.toplevel;
     renewal = pkgs.writeText "dhcpd-renewal.conf" (dhcpConfig "192.0.2.254");
-    invalid = pkgs.writeText "dhcpleased-invalid.conf" "invalid dhcpleased configuration\n";
-    daemon-source = pkgs.openbsd.dhcpleased.src;
-    control-source = pkgs.openbsd.dhcpleasectl.src;
   };
 }

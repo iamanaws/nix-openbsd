@@ -1,51 +1,35 @@
-{ flake }:
+{ config, lib, ... }:
 let
-  base = flake.nixosConfigurations.openbsd-native.extendModules {
-    modules = [ ({ pkgs, ... }: { environment.systemPackages = [ pkgs.python3 ]; }) ];
-  };
-  pkgs = base.pkgs;
-  settings = name: count: { lib, ... }: {
+  settings = name: count: {
     services.syslogd.config = lib.mkAfter ''
       local0.notice /var/log/logging-${name}
     '';
     services.newsyslog = {
       config = lib.mkForce "/var/log/logging-${name} root:wheel 640 ${toString count} 1 *\n";
-      createLogFiles = base.config.services.newsyslog.createLogFiles ++ [ "/var/log/logging-${name}" ];
+      createLogFiles = config.services.newsyslog.createLogFiles ++ [ "/var/log/logging-${name}" ];
     };
   };
-  system = modules: (base.extendModules { inherit modules; }).config.system.build.toplevel;
   a = settings "a" 1;
   b = settings "b" 2;
-  systems = {
-    a = system [ a ];
-    b = system [ b ];
-    rotation = system [
+in
+{
+  inherit a b;
+  variants = {
+    rotation = [
       (settings "a" 2)
       { services.newsyslog.createLogFiles = [ "/var/log/logging-new" ]; }
     ];
-    without-rotation = system [
+    without-rotation = [
       a
-      ({ lib, ... }: { services.newsyslog.enable = lib.mkForce false; })
+      { services.newsyslog.enable = lib.mkForce false; }
     ];
-    invalid = system [
+    invalid = [
       b
-      ({ lib, ... }: {
-        services.newsyslog.config = lib.mkForce "this is not a newsyslog configuration\n";
-      })
+      { services.newsyslog.config = lib.mkForce "this is not a newsyslog configuration\n"; }
     ];
-    failed-start = system [
+    failed-start = [
       b
-      ({ lib, ... }: {
-        init.services.syslogd.preStart = lib.mkAfter "false";
-      })
-    ];
-    failed-activation = system [
-      b
-      { system.activationScripts.loggingFailure.text = "false"; }
+      { init.services.syslogd.preStart = lib.mkAfter "false"; }
     ];
   };
-in
-systems
-// {
-  all = pkgs.linkFarm "openbsd-logging-generation-tests" systems;
 }

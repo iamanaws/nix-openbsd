@@ -3,10 +3,17 @@
   flake ? builtins.getFlake flakeRef,
 }:
 let
-  inherit (flake.inputs.nixbsd.inputs.nixpkgs) lib;
   base = flake.nixosConfigurations.openbsd-native;
-  pkgs = base.pkgs;
+  inherit (base) pkgs;
   lan4 = number: if number == 1 then "198.51.100" else "203.0.113";
+  endpoint =
+    number:
+    let
+      peer = 3 - number;
+    in
+    pkgs.writeText "network-endpoint-${toString number}" ''
+      ${toString number} ${lan4 number} ${toString peer} ${lan4 peer}
+    '';
   rules = protected: ''
     set skip on lo
     block drop
@@ -29,6 +36,20 @@ let
     }
     pass on enc0 no state
   '';
+  dualStack = ipv4: ipv6: {
+    ipv4.addresses = [
+      {
+        address = ipv4;
+        prefixLength = 24;
+      }
+    ];
+    ipv6.addresses = [
+      {
+        address = ipv6;
+        prefixLength = 64;
+      }
+    ];
+  };
   makePeer =
     number:
     let
@@ -38,88 +59,56 @@ let
     base.extendModules {
       modules = [
         ({ lib, pkgs, ... }: {
-          networking.hostName = lib.mkOverride 40 "network-${local}";
-          networking.domain = "test";
-          networking.useDHCP = false;
-          networking.useSLAAC = false;
-          networking.interfaces = {
-            vio0.ipv4.addresses = [
-              {
-                address = "10.0.2.15";
-                prefixLength = 24;
-              }
-            ];
-            vio1 = {
-              ipv4.addresses = [
+          networking = {
+            hostName = lib.mkOverride 40 "network-${local}";
+            domain = "test";
+            useDHCP = false;
+            useSLAAC = false;
+            interfaces = {
+              vio0.ipv4.addresses = [
                 {
-                  address = "192.0.2.${local}";
+                  address = "10.0.2.15";
                   prefixLength = 24;
                 }
               ];
-              ipv6.addresses = [
-                {
-                  address = "2001:db8:0::${local}";
-                  prefixLength = 64;
-                }
-              ];
+              vio1 = dualStack "192.0.2.${local}" "2001:db8:0::${local}";
+              pair0 = dualStack "${lan4 number}.1" "2001:db8:${local}::1";
+              pair1 = dualStack "${lan4 number}.2" "2001:db8:${local}::2";
             };
-            pair0 = {
-              ipv4.addresses = [
+            # PF blocks this NAT fallback during the runtime tests.
+            defaultGateway =
+              if number == 1 then
                 {
-                  address = "${lan4 number}.1";
-                  prefixLength = 24;
+                  address = "10.0.2.2";
+                  interface = "vio0";
+                  metric = 42;
                 }
-              ];
-              ipv6.addresses = [
-                {
-                  address = "2001:db8:${local}::1";
-                  prefixLength = 64;
-                }
-              ];
-            };
-            pair1 = {
-              ipv4.addresses = [
-                {
-                  address = "${lan4 number}.2";
-                  prefixLength = 24;
-                }
-              ];
-              ipv6.addresses = [
-                {
-                  address = "2001:db8:${local}::2";
-                  prefixLength = 64;
-                }
-              ];
-            };
+              else
+                "10.0.2.2";
           };
-          # PF blocks this NAT fallback during the runtime tests.
-          networking.defaultGateway =
-            if number == 1 then
-              {
-                address = "10.0.2.2";
-                interface = "vio0";
-                metric = 42;
-              }
-            else
-              "10.0.2.2";
           boot.kernel.sysctl = {
             "net.inet.ip.forwarding" = 1;
             "net.inet6.ip6.forwarding" = 1;
           };
-          init.services.network_interfaces = {
-            preStart = ''
-              ${lib.getExe' pkgs.openbsd.ifconfig "ifconfig"} pair0 >/dev/null 2>&1 || ${lib.getExe' pkgs.openbsd.ifconfig "ifconfig"} pair0 create
-              ${lib.getExe' pkgs.openbsd.ifconfig "ifconfig"} pair1 >/dev/null 2>&1 || ${lib.getExe' pkgs.openbsd.ifconfig "ifconfig"} pair1 create
-              ${lib.getExe' pkgs.openbsd.ifconfig "ifconfig"} pair1 rdomain 1
-              ${lib.getExe' pkgs.openbsd.ifconfig "ifconfig"} pair0 patch pair1
-            '';
-            postStart = ''
-              ${lib.getExe' pkgs.openbsd.route "route"} -T 1 -n add -inet default ${lan4 number}.1 ||
-                ${lib.getExe' pkgs.openbsd.route "route"} -T 1 -n change -inet default ${lan4 number}.1
-              ${lib.getExe' pkgs.openbsd.route "route"} -T 1 -n add -inet6 default 2001:db8:${local}::1 ||
-                ${lib.getExe' pkgs.openbsd.route "route"} -T 1 -n change -inet6 default 2001:db8:${local}::1
-            '';
-          };
+          init.services.network_interfaces =
+            let
+              ifconfig = lib.getExe' pkgs.openbsd.ifconfig "ifconfig";
+              route = lib.getExe' pkgs.openbsd.route "route";
+            in
+            {
+              preStart = ''
+                ${ifconfig} pair0 >/dev/null 2>&1 || ${ifconfig} pair0 create
+                ${ifconfig} pair1 >/dev/null 2>&1 || ${ifconfig} pair1 create
+                ${ifconfig} pair1 rdomain 1
+                ${ifconfig} pair0 patch pair1
+              '';
+              postStart = ''
+                ${route} -T 1 -n add -inet default ${lan4 number}.1 ||
+                  ${route} -T 1 -n change -inet default ${lan4 number}.1
+                ${route} -T 1 -n add -inet6 default 2001:db8:${local}::1 ||
+                  ${route} -T 1 -n change -inet6 default 2001:db8:${local}::1
+              '';
+            };
           environment.systemPackages = [
             pkgs.python3
           ]
@@ -224,30 +213,12 @@ assert right.config.system.build.toplevel.outPath != "";
 {
   passed = true;
   inherit left right;
-  all = pkgs.linkFarm "openbsd-network-tests" (
-    {
-      left = left.config.system.build.toplevel;
-      right = right.config.system.build.toplevel;
-      routed-pf = pkgs.writeText "network-routed-pf.conf" (rules false);
-      protected-pf = pkgs.writeText "network-protected-pf.conf" (rules true);
-    }
-    //
-      lib.concatMapAttrs
-        (name: package: {
-          ${name} = package;
-          "${name}-source" = package.src;
-        })
-        {
-          inherit (pkgs.openbsd)
-            bgpd
-            bgpctl
-            iked
-            ikectl
-            pfctl
-            ipsecctl
-            ping
-            tcpdump
-            ;
-        }
-  );
+  all = pkgs.linkFarm "openbsd-network-tests" {
+    "left.lan" = endpoint 1;
+    "right.lan" = endpoint 2;
+    left = left.config.system.build.toplevel;
+    right = right.config.system.build.toplevel;
+    routed-pf = pkgs.writeText "network-routed-pf.conf" (rules false);
+    protected-pf = pkgs.writeText "network-protected-pf.conf" (rules true);
+  };
 }

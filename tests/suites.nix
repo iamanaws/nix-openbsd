@@ -33,7 +33,7 @@ let
       "service_checks.py"
       "${name}-check.py"
     ];
-    target = { flake, ... }: (import ./generations/${name}-fixtures.nix { inherit flake; }).all;
+    target = { flake, ... }: import ./generations { inherit flake name; };
   };
   native = name: description: flags: {
     inherit name description flags;

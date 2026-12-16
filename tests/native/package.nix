@@ -220,7 +220,7 @@ let
       preConfigure = ''
         makeFlagsArray+=("MANDIR=$out/share/man/man")
       '';
-      preInstall = env.preInstall;
+      inherit (env) preInstall;
       postFixup = ''
         test -s "$out/include/agentx.h"
         test -s "$out/lib/libagentx.a"

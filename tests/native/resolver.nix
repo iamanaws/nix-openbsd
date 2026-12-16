@@ -69,7 +69,7 @@ pkgs.buildPackages.runCommand "openbsd-resolver-linkage"
   ''
     set -o pipefail
     for exe in ${
-      lib.escapeShellArgs (map (name: "${pkgs.openbsd.${name}}/bin/${name}") dynamic)
+      lib.escapeShellArgs (map (name: lib.getExe' pkgs.openbsd.${name} name) dynamic)
     } ${lookup}/dynamic; do
       llvm-readelf -lW "$exe" > interp
       grep -Fq '${libc}/libexec/ld.so]' interp

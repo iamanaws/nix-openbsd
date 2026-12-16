@@ -48,8 +48,9 @@ and exports only the paths the host is missing.
 | `go` | Short standard-library tests, pure Go, SQLite cgo, shfmt and regular-user builds. |
 | `dhcp`, `slaac` | Boot, leases/lifetimes, DNS, static exclusions, carrier recovery and reboot. |
 | `vm` | Fresh image, package commands, cache downloads and restart. |
-| `workflow` | Personal configuration template, native builds, live switching and rollback. |
-| `generations`, `dns`, `logging`, `doas`, `mail`, `maintenance`, `cron-fallback` | [Generation checks](../tests/generations/README.md), including failure recovery, rollback, GC and boot recovery. |
+| `workflow` | Personal configuration, native builds, offline evaluation after GC, login defaults, live switching and rollback. |
+| `generations`, `dns`, `logging`, `doas`, `mail`, `maintenance` | [Generation checks](../tests/generations/README.md), including failure recovery, rollback, GC and boot recovery. |
+| `cron-fallback` | Automatic cron reload on switch and rollback without `cronctl`, then a reboot. |
 | `network` | [Two-router transit, BGP, PF and IPsec](../tests/network/README.md). |
 | `isolation` | [Nix sandbox](build-isolation.md): filesystem/network isolation, compiler consumers, daemon policy, helper policies, exec-policy compatibility, resource limits, shared kernel state and lifecycle cleanup. |
 | `sandbox-packages` | Fresh native packages and build-tool workflow projects through a sandboxed daemon, with parallel builds and regular-user consumers. |
@@ -134,9 +135,12 @@ To reuse inputs, supply a stopped VM directory containing `disk.qcow2` and
 nix run .#test -- --suite dns --vm-state ./openbsd-native-vm
 ```
 
-Tests use private copies. Generation tests import a store archive only if the
-guest lacks a required store path. Focused runs stop if they would rebuild
-LLVM or the C++ runtimes. Prepare those with native suites or an existing VM.
+The builder uses a private copy. Network tests boot separate copies of the
+prepared disk. Each generation suite starts with a fresh native VM and
+imports its own fixtures to keep unrelated builds out of garbage collection.
+
+Focused runs stop if they would rebuild LLVM or the C++ runtimes. Prepare
+those with native suites or an existing VM.
 
 Isolation checks enable the OpenBSD sandbox in a temporary daemon inside one
 disposable VM. They cover regular-user builds, concurrent domains, cancellation,

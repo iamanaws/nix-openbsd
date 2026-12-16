@@ -1,11 +1,11 @@
 """Exercise recipe transfer and output import with a simulated console guest."""
 
 import os
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 
 
 class RunnerTests(unittest.TestCase):
@@ -17,7 +17,9 @@ class RunnerTests(unittest.TestCase):
         self.bin.mkdir()
         self.state = self.work / "state"
         self.state.mkdir()
-        self.write_executable("nix-store", '''
+        self.write_executable(
+            "nix-store",
+            """
 import os, pathlib, sys
 args = sys.argv[1:]
 if '--query' in args:
@@ -41,8 +43,11 @@ elif '--add-root' in args:
     pathlib.Path(args[args.index('--add-root')+1]).symlink_to(root)
 else:
     raise AssertionError(args)
-''')
-        self.launcher = self.write_executable("guest", '''
+""",
+        )
+        self.launcher = self.write_executable(
+            "guest",
+            """
 import os, re, sys, urllib.request
 print('login:', flush=True)
 assert input() == 'root'
@@ -73,7 +78,8 @@ if '--all;' in command:
         assert urllib.request.urlopen(request).status == 200
 done(command)
 assert input() == 'shutdown -p now'
-''')
+""",
+        )
 
     def write_executable(self, name, text):
         path = self.bin / name
@@ -83,44 +89,55 @@ assert input() == 'shutdown -p now'
 
     def run_runner(self, *flags, skip_export=False, cached=False):
         env = os.environ | {
-            'PATH': str(self.bin) + os.pathsep + os.environ['PATH'],
-            'OPENBSD_VM_TIMEOUT': '10',
+            "PATH": str(self.bin) + os.pathsep + os.environ["PATH"],
+            "OPENBSD_VM_TIMEOUT": "10",
         }
         if skip_export:
-            env['SKIP_EXPORT'] = '1'
+            env["SKIP_EXPORT"] = "1"
         if cached:
-            env['CACHED'] = '1'
-        return subprocess.run([
-            sys.executable, str(Path(__file__).with_name('run.py')),
-            str(self.launcher), '/nix/store/11111111111111111111111111111111-recipes',
-            '--state-dir', str(self.state), *flags,
-        ], env=env, text=True, capture_output=True, timeout=20)
+            env["CACHED"] = "1"
+        return subprocess.run(
+            [
+                sys.executable,
+                str(Path(__file__).with_name("run.py")),
+                str(self.launcher),
+                "/nix/store/11111111111111111111111111111111-recipes",
+                "--state-dir",
+                str(self.state),
+                *flags,
+            ],
+            env=env,
+            text=True,
+            capture_output=True,
+            timeout=20,
+            check=False,
+        )
 
     def test_all_imports_and_roots_outputs(self):
-        result = self.run_runner('--all')
+        result = self.run_runner("--all")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        root = self.state / 'outputs/.gc-root'
-        self.assertEqual(os.readlink(root), '/nix/store/22222222222222222222222222222222-native')
-        self.assertFalse(list(self.state.glob('*.nar')))
+        root = self.state / "outputs/.gc-root"
+        self.assertEqual(os.readlink(root), "/nix/store/22222222222222222222222222222222-native")
+        self.assertFalse(list(self.state.glob("*.nar")))
 
     def test_cached_outputs_are_still_rooted(self):
-        result = self.run_runner('--all', cached=True)
+        result = self.run_runner("--all", cached=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertEqual((self.state / 'imported-paths').read_text(), '')
-        self.assertTrue((self.state / 'outputs/.gc-root').is_symlink())
+        self.assertEqual((self.state / "imported-paths").read_text(), "")
+        self.assertTrue((self.state / "outputs/.gc-root").is_symlink())
 
     def test_existing_mode_needs_no_export(self):
-        result = self.run_runner('--nix')
+        result = self.run_runner("--nix")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertFalse((self.state / 'outputs').exists())
+        self.assertFalse((self.state / "outputs").exists())
 
     def test_stale_export_cannot_pass_a_new_run(self):
-        (self.state / 'outputs.nar').write_bytes(b'outputs')
-        result = self.run_runner('--all', skip_export=True)
+        (self.state / "outputs.nar").write_bytes(b"outputs")
+        result = self.run_runner("--all", skip_export=True)
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn('Guest did not export native outputs', result.stderr)
+        self.assertIn("Guest did not export native outputs", result.stderr)
         self.assertTrue(self.state.exists())
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()
