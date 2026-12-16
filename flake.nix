@@ -34,7 +34,7 @@
       releases = import ./pkgs/openbsd/release.nix;
       stable = {
         release = releases.default;
-        errata = (releases.get releases.default).errata;
+        inherit (releases.get releases.default) errata;
       };
       packageSources = {
         nixpkgs = nixbsd.inputs.nixpkgs.outPath;
@@ -61,28 +61,33 @@
         } { };
       nativeSystemPackages = mkNativePackages stable;
       nativeNix = nativeSystemPackages.nix;
+      # Keep documentation and test changes out of installed nixos-rebuild.
+      project = lib.fileset.toSource {
+        root = ./.;
+        fileset = lib.fileset.unions [
+          ./compat.nix
+          ./default.nix
+          ./flake.lock
+          ./flake.nix
+          ./installer
+          ./modules
+          ./overlays
+          ./pkgs
+          (lib.fileset.fileFilter (file: !lib.hasPrefix "test_" file.name) ./vm)
+          ./www
+        ];
+      };
       nixpkgsModule =
         {
           referenceUsers ? false,
         }:
         import ./modules/system/nixpkgs.nix {
-          inherit nixbsd referenceUsers publishedBootstrap;
-          # Keep documentation and test changes out of installed nixos-rebuild.
-          project = lib.fileset.toSource {
-            root = ./.;
-            fileset = lib.fileset.unions [
-              ./compat.nix
-              ./default.nix
-              ./flake.lock
-              ./flake.nix
-              ./installer
-              ./modules
-              ./overlays
-              ./pkgs
-              ./vm
-              ./www
-            ];
-          };
+          inherit
+            nixbsd
+            referenceUsers
+            publishedBootstrap
+            project
+            ;
         };
       switchModule = nixbsd.outPath + "/modules/system/activation/switchable-system.nix";
       nativeModule = { config, pkgs, ... }: {
@@ -107,13 +112,15 @@
           ./modules/system/locale.nix
         ];
         documentation = {
-          man.cache.enable = lib.mkDefault config.documentation.man.mandoc.enable;
-          man.man-db.enable = lib.mkDefault false;
-          man.mandoc.enable = lib.mkDefault (
-            config.documentation.enable
-            && config.documentation.man.enable
-            && !config.documentation.man.man-db.enable
-          );
+          man = {
+            cache.enable = lib.mkDefault config.documentation.man.mandoc.enable;
+            man-db.enable = lib.mkDefault false;
+            mandoc.enable = lib.mkDefault (
+              config.documentation.enable
+              && config.documentation.man.enable
+              && !config.documentation.man.man-db.enable
+            );
+          };
           doc.enable = lib.mkDefault false;
           info.enable = lib.mkDefault false;
           nixos.enable = lib.mkDefault false;
@@ -121,13 +128,15 @@
         nix.package = lib.mkDefault pkgs.nix;
         security.doas.enable = lib.mkDefault true;
         services.smtpd.enable = lib.mkDefault true;
-        nixpkgs.pkgs =
-          if config.openbsd.release == stable.release && config.openbsd.errata == stable.errata then
-            nativeSystemPackages
-          else
-            mkNativePackages { inherit (config.openbsd) release errata; };
-        nixpkgs.overlays = lib.mkForce [ ];
-        nixpkgs.buildPlatform = lib.mkForce "x86_64-openbsd";
+        nixpkgs = {
+          pkgs =
+            if config.openbsd.release == stable.release && config.openbsd.errata == stable.errata then
+              nativeSystemPackages
+            else
+              mkNativePackages { inherit (config.openbsd) release errata; };
+          overlays = lib.mkForce [ ];
+          buildPlatform = lib.mkForce "x86_64-openbsd";
+        };
         boot.kernel.package = lib.mkForce (pkgs.openbsd.sys.override { baseConfig = "GENERIC.MP"; });
         nix.settings = {
           cores = 0; # Use the CPUs available inside the guest.
@@ -151,6 +160,8 @@
         else
           nixbsd.inputs.nixpkgs.legacyPackages.${hostSystem}
       );
+      # macOS uses its matching Linux builder for image assembly.
+      imageSystemFor = host: if host == "aarch64-darwin" then "aarch64-linux" else host;
       imageArgs = imageSystem: {
         cross = openbsdWebserver.pkgs;
         hostPkgs = hostPackages.${imageSystem};
@@ -165,8 +176,7 @@
           rootSize ? "4g",
         }:
         let
-          # macOS uses its matching Linux builder for image assembly.
-          imageSystem = if system == "aarch64-darwin" then "aarch64-linux" else system;
+          imageSystem = imageSystemFor system;
           settings = { inherit (configuration.config.openbsd) release errata; };
           rootDevice = configuration.config.fileSystems."/".device;
           efiDevice = configuration.config.fileSystems."/boot/efi".device;
@@ -181,7 +191,7 @@
                 cross = if settings == stable then openbsdWebserver.pkgs else crossPackagesFor settings;
                 inherit buildNativeSystem;
                 nativeSystem = configuration.config.system.build.toplevel;
-                console = configuration.config.boot.loader.stand-openbsd.console;
+                inherit (configuration.config.boot.loader.stand-openbsd) console;
                 inherit rootSize diskId;
               }
             );
@@ -215,7 +225,7 @@
               release = releases.get settings.release;
               inherit rootDevice efiDevice;
               inherit (configuration.config.boot.loader.stand-openbsd) console;
-              installSet = (imagesFor true).installSet;
+              inherit (imagesFor true) installSet;
             };
         };
       nativeImages = lib.genAttrs [ system "aarch64-linux" ] (
@@ -228,9 +238,11 @@
       nativeVMs = forAllHosts (
         hostSystem:
         let
-          # macOS uses its matching Linux builder for image assembly.
-          imageSystem = if hostSystem == "aarch64-darwin" then "aarch64-linux" else hostSystem;
+          imageSystem = imageSystemFor hostSystem;
           inherit (nativeImages.${imageSystem}) image rawImage;
+          builderImages = import ./vm/native.nix (
+            imageArgs imageSystem // { nativeSystem = builderBase.packages.${system}.native-system; }
+          );
           # Firmware executes in the amd64 guest, regardless of the launcher's host.
           firmwarePath = builtins.unsafeDiscardStringContext openbsdWebserver.pkgs.buildPackages.OVMF.fd.outPath;
           firmware = builtins.appendContext firmwarePath { "${firmwarePath}".path = true; };
@@ -241,13 +253,7 @@
             pkgs = hostPackages.${hostSystem};
             inherit firmware;
             builder = true;
-            image =
-              (import ./vm/native.nix (
-                imageArgs imageSystem
-                // {
-                  nativeSystem = builderBase.packages.${system}.native-system;
-                }
-              )).image;
+            inherit (builderImages) image;
           };
           launcher = import ./vm/launcher.nix {
             pkgs = hostPackages.${hostSystem};
@@ -270,7 +276,7 @@
         import ./pkgs/openbsd/binary-tarball.nix {
           pkgs = hostPackages.${hostSystem};
           nix = nativeNix;
-          cacert = nativeSystemPackages.cacert;
+          inherit (nativeSystemPackages) cacert;
         }
       );
 
@@ -293,93 +299,93 @@
             networking.hostName = lib.mkForce "openbsd-webserver";
             system.stateVersion = "25.05";
 
-            services.cron.enable = true;
+            services = {
+              cron.enable = true;
 
-            services.newsyslog = {
-              enable = true;
-              config = ''
-                /var/cron/log		root:wheel	600  3     10   *     Z
-                /var/log/authlog	root:wheel	640  7     *    168   Z
-                /var/log/daemon			640  5     300  *     Z
-                /var/log/messages			644  5     300  *     Z
-                /var/log/maillog	root:wheel	640  7     *    24    Z
-                /var/log/secure			600  7     *    168   Z
-              '';
-            };
+              newsyslog = {
+                enable = true;
+                config = ''
+                  /var/cron/log		root:wheel	600  3     10   *     Z
+                  /var/log/authlog	root:wheel	640  7     *    168   Z
+                  /var/log/daemon			640  5     300  *     Z
+                  /var/log/messages			644  5     300  *     Z
+                  /var/log/maillog	root:wheel	640  7     *    24    Z
+                  /var/log/secure			600  7     *    168   Z
+                '';
+              };
 
-            services.syslogd = {
-              enable = true;
-              config = ''
-                *.notice;auth,authpriv,cron,ftp,kern,lpr,mail,user.none	/var/log/messages
-                kern.debug;syslog,user.info				/var/log/messages
-                auth.info						/var/log/authlog
-                authpriv.debug					/var/log/secure
-                cron.info						/var/cron/log
-                daemon.info						/var/log/daemon
-                mail.info						/var/log/maillog
-              '';
-            };
+              syslogd = {
+                enable = true;
+                config = ''
+                  *.notice;auth,authpriv,cron,ftp,kern,lpr,mail,user.none	/var/log/messages
+                  kern.debug;syslog,user.info				/var/log/messages
+                  auth.info						/var/log/authlog
+                  authpriv.debug					/var/log/secure
+                  cron.info						/var/cron/log
+                  daemon.info						/var/log/daemon
+                  mail.info						/var/log/maillog
+                '';
+              };
 
-            services.sensorsd.enable = true;
+              sensorsd.enable = true;
 
-            services.snmpd = {
-              enable = true;
-              config = ''
-                # Localhost-only SNMPv2c demonstration.
-                listen on 127.0.0.1 snmpv2c
-                read-only community public
-                system contact "nixbsd-demo"
-                system location "qemu"
-              '';
-            };
+              snmpd = {
+                enable = true;
+                config = ''
+                  # Localhost-only SNMPv2c demonstration.
+                  listen on 127.0.0.1 snmpv2c
+                  read-only community public
+                  system contact "nixbsd-demo"
+                  system location "qemu"
+                '';
+              };
 
-            services.ntpd = {
-              enable = true;
-              config = ''
-                servers pool.ntp.org
-              '';
-            };
+              ntpd = {
+                enable = true;
+                config = ''
+                  servers pool.ntp.org
+                '';
+              };
 
-            services.resolvd = {
-              enable = true;
-            };
+              resolvd.enable = true;
 
-            services.pf = {
-              enable = true;
-              config = ''
-                set skip on lo
-                block return
-                pass
-              '';
-            };
+              pf = {
+                enable = true;
+                config = ''
+                  set skip on lo
+                  block return
+                  pass
+                '';
+              };
 
-            services.httpd = {
-              enable = true;
-              documentRoot = ./www;
-              config = ''
-                server "default" {
-                  listen on 127.0.0.1 port 8080
-                  root "/htdocs"
-                  log style combined
-                }
-              '';
-            };
+              httpd = {
+                enable = true;
+                documentRoot = ./www;
+                config = ''
+                  server "default" {
+                    listen on 127.0.0.1 port 8080
+                    root "/htdocs"
+                    log style combined
+                  }
+                '';
+              };
 
-            services.relayd = {
-              enable = true;
-              config = ''
-                table <webserver> { 127.0.0.1 }
+              relayd = {
+                enable = true;
+                config = ''
+                  table <webserver> { 127.0.0.1 }
 
-                http protocol "http" {
-                  match request header append "X-Forwarded-For" value "$REMOTE_ADDR"
-                }
+                  http protocol "http" {
+                    match request header append "X-Forwarded-For" value "$REMOTE_ADDR"
+                  }
 
-                relay "www" {
-                  listen on 0.0.0.0 port 80
-                  protocol "http"
-                  forward to <webserver> port 8080 check http "/" code 200
-                }
-              '';
+                  relay "www" {
+                    listen on 0.0.0.0 port 80
+                    protocol "http"
+                    forward to <webserver> port 8080 check http "/" code 200
+                  }
+                '';
+              };
             };
 
             virtualisation.vmVariant = {
@@ -408,6 +414,67 @@
             };
           })
         ];
+      };
+      crossPackages = {
+        inherit (hostPackages.${system}.callPackage ./vm/stock-7.9.nix { })
+          openbsd79-install-iso
+          openbsd79-kernel
+          ;
+        inherit (openbsdWebserver.pkgs.openbsd)
+          acme-client
+          arp
+          bgpctl
+          bgpd
+          cron
+          crontab
+          dhcpd
+          dhcpleased
+          dhcpleasectl
+          doas
+          httpd
+          ikectl
+          iked
+          ipsecctl
+          isakmpd
+          libagentx
+          libedit
+          libkeynote
+          libpcap
+          libradius
+          netstat
+          newsyslog
+          ntpctl
+          ntpd
+          ospfctl
+          ospfd
+          pfctl
+          pflogd
+          ping
+          rad
+          relayctl
+          relayd
+          resolvd
+          ripctl
+          ripd
+          sensorsd
+          slaacd
+          slaacctl
+          smtpd
+          snmp
+          snmp_mibs
+          snmpd
+          snmpd_metrics
+          syslogc
+          syslogd
+          tcpdump
+          traceroute
+          unwind
+          w
+          ;
+        cross-vm = openbsdWebserver.config.system.build.vm;
+        cross-vm-minimal = openbsdBase.config.system.build.vm;
+        system-image = openbsdWebserver.config.system.build.systemImage;
+        toplevel = openbsdWebserver.config.system.build.toplevel;
       };
     in
     {
@@ -440,11 +507,13 @@
         description = "A native OpenBSD configuration with raw and QCOW2 image exports";
       };
 
-      nixosConfigurations.openbsd-base = openbsdBase;
-      nixosConfigurations.openbsd-webserver = openbsdWebserver;
-      nixosConfigurations.openbsd-native = openbsdNative;
-      nixosConfigurations.openbsd-current = openbsdNative.extendModules {
-        modules = [ { openbsd.release = "current"; } ];
+      nixosConfigurations = {
+        openbsd-base = openbsdBase;
+        openbsd-webserver = openbsdWebserver;
+        openbsd-native = openbsdNative;
+        openbsd-current = openbsdNative.extendModules {
+          modules = [ { openbsd.release = "current"; } ];
+        };
       };
 
       legacyPackages.x86_64-openbsd = nativeSystemPackages;
@@ -456,85 +525,47 @@
         hostSystem:
         let
           pkgs = hostPackages.${hostSystem};
+          app = package: {
+            type = "app";
+            program = lib.getExe package;
+          };
+          testArgs = {
+            inherit pkgs;
+            source = self.outPath;
+          };
         in
         {
           default = self.apps.${hostSystem}.native-vm;
-          nixos-rebuild = {
-            type = "app";
-            program = lib.getExe (
-              pkgs.callPackage ./pkgs/openbsd/nixos-rebuild/package.nix {
-                project = self.outPath;
-              }
-            );
-          };
-          with-builder = {
-            type = "app";
-            program = "${
-              import ./vm/with-builder.nix {
-                inherit pkgs;
-                project = self.outPath;
-              }
-            }/bin/with-builder";
-          };
-          build-image = {
-            type = "app";
-            program = "${
-              import ./installer/command.nix {
-                inherit pkgs;
-                project = self.outPath;
-              }
-            }/bin/build-image";
-          };
-          test = {
-            type = "app";
-            program = "${
-              import ./tests {
-                inherit pkgs;
-                source = self.outPath;
-              }
-            }/bin/test-openbsd";
-          };
-          native-vm = {
-            type = "app";
-            program = lib.getExe nativeVMs.${hostSystem}.launcher;
-          };
-          test-native-vm = {
-            type = "app";
-            program = "${
-              import ./tests/vm/default.nix {
-                inherit pkgs;
-                source = self.outPath;
-              }
-            }/bin/test-openbsd-native-vm";
-          };
+          native-vm = app nativeVMs.${hostSystem}.launcher;
+          nixos-rebuild = app (
+            pkgs.callPackage ./pkgs/openbsd/nixos-rebuild/package.nix { inherit project; }
+          );
+          with-builder = app (import ./vm/with-builder.nix { inherit pkgs project; });
+          build-image = app (import ./installer/command.nix { inherit pkgs project; });
+          test = app (import ./tests testArgs);
+          test-native-vm = app (import ./tests/vm/default.nix testArgs);
         }
         // lib.optionalAttrs (hostSystem == system) {
-          prepare-release = {
-            type = "app";
-            program = lib.getExe (
-              pkgs.writeShellApplication {
-                name = "prepare-release";
-                runtimeInputs = with pkgs; [
-                  cachix
-                  coreutils
-                  diffutils
-                  gnugrep
-                  jq
-                  nix
-                  python3
-                  socat
-                ];
-                runtimeEnv.project = self.outPath;
-                text = builtins.readFile ./tools/prepare-release.sh;
-              }
-            );
-          };
+          prepare-release = app (
+            pkgs.writeShellApplication {
+              name = "prepare-release";
+              runtimeInputs = with pkgs; [
+                cachix
+                coreutils
+                diffutils
+                gnugrep
+                jq
+                nix
+                python3
+                socat
+              ];
+              runtimeEnv.project = self.outPath;
+              text = builtins.readFile ./tools/prepare-release.sh;
+            }
+          );
         }
         // lib.optionalAttrs (lib.meta.availableOn pkgs.stdenv.hostPlatform pkgs.signify) {
-          update-errata = {
-            type = "app";
-            program = lib.getExe (pkgs.callPackage ./tools/errata { });
-          };
+          update-errata = app (pkgs.callPackage ./tools/errata { });
         }
       );
 
@@ -565,97 +596,37 @@
           };
         };
 
-      packages = forAllHosts vmPackages // {
-        x86_64-openbsd = {
-          update-errata = nativeSystemPackages.callPackage ./tools/errata {
-            inherit (nativeSystemPackages.openbsd) signify;
+      packages =
+        forAllHosts (host: vmPackages host // lib.optionalAttrs (host == system) crossPackages)
+        // {
+          x86_64-openbsd = {
+            update-errata = nativeSystemPackages.callPackage ./tools/errata {
+              inherit (nativeSystemPackages.openbsd) signify;
+            };
+            native-nix = nativeNix;
+            native-system = openbsdNative.config.system.build.toplevel;
+            inherit (nativeSystemPackages)
+              doas
+              hello
+              jq
+              curl
+              sqlite
+              sqlite-utils
+              tmux
+              libevent
+              fmt
+              go
+              shfmt
+              python3
+              ;
+            git = nativeSystemPackages.gitMinimal;
+            inherit (nativeSystemPackages.openbsd) slaacd slaacctl smtpd;
+            python-cffi = nativeSystemPackages.python3.withPackages (ps: [
+              ps.cffi
+              ps.setuptools
+            ]);
           };
-          native-nix = nativeNix;
-          native-system = openbsdNative.config.system.build.toplevel;
-          inherit (nativeSystemPackages)
-            doas
-            hello
-            jq
-            curl
-            sqlite
-            sqlite-utils
-            tmux
-            libevent
-            fmt
-            go
-            shfmt
-            python3
-            ;
-          git = nativeSystemPackages.gitMinimal;
-          inherit (nativeSystemPackages.openbsd) slaacd slaacctl;
-          smtpd = nativeSystemPackages.openbsd.smtpd;
-          python-cffi = nativeSystemPackages.python3.withPackages (ps: [
-            ps.cffi
-            ps.setuptools
-          ]);
-        };
 
-        ${system} = vmPackages system // {
-          inherit (hostPackages.${system}.callPackage ./vm/stock-7.9.nix { })
-            openbsd79-install-iso
-            openbsd79-kernel
-            ;
-          inherit (openbsdWebserver.pkgs.openbsd)
-            acme-client
-            arp
-            bgpctl
-            bgpd
-            cron
-            crontab
-            dhcpd
-            dhcpleased
-            dhcpleasectl
-            doas
-            httpd
-            ikectl
-            iked
-            ipsecctl
-            isakmpd
-            libagentx
-            libedit
-            libkeynote
-            libpcap
-            libradius
-            netstat
-            newsyslog
-            ntpctl
-            ntpd
-            ospfctl
-            ospfd
-            pfctl
-            pflogd
-            ping
-            rad
-            relayctl
-            relayd
-            resolvd
-            ripctl
-            ripd
-            sensorsd
-            slaacd
-            slaacctl
-            smtpd
-            snmp
-            snmp_mibs
-            snmpd
-            snmpd_metrics
-            syslogc
-            syslogd
-            tcpdump
-            traceroute
-            unwind
-            w
-            ;
-          cross-vm = openbsdWebserver.config.system.build.vm;
-          cross-vm-minimal = openbsdBase.config.system.build.vm;
-          system-image = openbsdWebserver.config.system.build.systemImage;
-          toplevel = openbsdWebserver.config.system.build.toplevel;
         };
-      };
     };
 }
