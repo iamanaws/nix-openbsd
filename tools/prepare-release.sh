@@ -37,9 +37,10 @@ release=$(realpath "$work/release")
 python3 "$project/tests/cache/check.py" "$ref" --release-bundle "$release" --local
 
 cache="file://$work/cache"
+compressionLevel=12
 nix key generate-secret --key-name release-test-1 > "$work/key"
 key=$(nix key convert-secret-to-public < "$work/key")
-nix copy --to "$cache?compression=zstd&secret-key=$work/key" "$release"
+nix copy --to "$cache?compression=zstd&compression-level=$compressionLevel&secret-key=$work/key" "$release"
 nix-store -qR "$release" | sort > "$work/expected"
 nix path-info --store "$cache" --recursive "$release" | sort | diff "$work/expected" -
 nix store verify --store "$cache" --recursive --trusted-public-keys "$key" --sigs-needed 1 "$release"
@@ -48,7 +49,7 @@ baseline=$(nix flake metadata --accept-flake-config --json --inputs-from "$ref" 
 python3 "$project/tests/cache/upgrade.py" "$baseline" "$ref" --cache "$work/cache" --public-key "$key"
 nix build -o "$out" "$release"
 if "$upload"; then
-    cachix push nix-openbsd "$release"
+    cachix push --compression-method zstd --compression-level "$compressionLevel" nix-openbsd "$release"
     python3 "$project/tests/cache/check.py" "$url" --release-bundle "$release"
 fi
 printf 'Release bundle: %s\nPackage bundle: %s/packages\n' "$out" "$out"

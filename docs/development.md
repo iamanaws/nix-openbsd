@@ -95,6 +95,7 @@ The command builds both bundles, starting a temporary OpenBSD builder if needed.
 It checks their contents and rebuilds a custom SSH configuration and the
 release system on the previous image. The VM can reach only the signed test
 cache. It then boots the release and checks SSH and the Nix daemon.
+The test cache and Cachix uploads use Zstd level 12.
 On success, `result-release` contains the system, builder base, installer and
 package bundle. `result-release/packages` retains
 the [package inventory](../tools/cache-roots.nix) and the
