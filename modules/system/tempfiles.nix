@@ -72,10 +72,11 @@ in
         "groups"
         "etc"
       ];
+      # mtree needs the parent of the daemon socket before the first Nix database import.
       # rc.subr requires the service name from its rc.d symlink.
       text = ''
         # su unveils /var/run/dev.db before mtree creates /var/run.
-        mkdir -p /var/run
+        mkdir -p /var/run${lib.optionalString config.nix.enable " /nix/var/nix"}
         /etc/rc.d/tempfiles -f start
       '';
     };

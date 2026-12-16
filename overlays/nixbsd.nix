@@ -1,5 +1,6 @@
 final: prev:
 let
+  inherit (prev) lib;
   openbsdVersion = final.openbsd.version;
 in
 {
@@ -24,7 +25,23 @@ in
     else
       prev.llvmPackages_21;
   openbsd = prev.openbsd.overrideScope (
-    openbsdFinal: openbsdPrev: {
+    openbsdFinal: openbsdPrev:
+    let
+      networkTool =
+        name:
+        openbsdPrev.${name}.overrideAttrs (old: {
+          meta = old.meta // {
+            mainProgram = name;
+          };
+        });
+      # OpenBSD 8.0 re-executes these daemons through libutil's getexecpath.
+      networkDaemon =
+        name:
+        (networkTool name).overrideAttrs (old: {
+          buildInputs = old.buildInputs ++ [ openbsdFinal.libutil ];
+        });
+    in
+    {
       wrapperDir = openbsdPrev.wrapperDir or (import ../pkgs/openbsd/runtime-paths.nix).wrapperDir;
       vi = openbsdFinal.callPackage ../pkgs/openbsd/vi.nix { };
       kbd = openbsdFinal.callPackage ../pkgs/openbsd/kbd.nix { };
@@ -33,29 +50,10 @@ in
       rcctl = openbsdFinal.callPackage ../pkgs/openbsd/rcctl.nix { };
       resolvd = openbsdFinal.callPackage ../pkgs/openbsd/resolvd.nix { };
       inherit (final.callPackage ../pkgs/openbsd/source.nix { }) source version;
-      dhcpleased = openbsdPrev.dhcpleased.overrideAttrs (old: {
-        # OpenBSD 8.0 re-executes the daemon through libutil's getexecpath.
-        buildInputs = old.buildInputs ++ [ openbsdFinal.libutil ];
-        meta = old.meta // {
-          mainProgram = "dhcpleased";
-        };
-      });
-      dhcpleasectl = openbsdPrev.dhcpleasectl.overrideAttrs (old: {
-        meta = old.meta // {
-          mainProgram = "dhcpleasectl";
-        };
-      });
-      slaacd = openbsdPrev.slaacd.overrideAttrs (old: {
-        buildInputs = old.buildInputs ++ [ openbsdFinal.libutil ];
-        meta = old.meta // {
-          mainProgram = "slaacd";
-        };
-      });
-      slaacctl = openbsdPrev.slaacctl.overrideAttrs (old: {
-        meta = old.meta // {
-          mainProgram = "slaacctl";
-        };
-      });
+      dhcpleased = networkDaemon "dhcpleased";
+      dhcpleasectl = networkTool "dhcpleasectl";
+      slaacd = networkDaemon "slaacd";
+      slaacctl = networkTool "slaacctl";
       libcurses = openbsdPrev.libcurses.overrideAttrs (
         old:
         {
@@ -65,14 +63,14 @@ in
               -exec "''${STRIP:-strip}" --strip-debug {} +
           '';
         }
-        // prev.lib.optionalAttrs (prev.stdenv.buildPlatform.isLinux) {
+        // lib.optionalAttrs prev.stdenv.buildPlatform.isLinux {
           disallowedReferences = (old.disallowedReferences or [ ]) ++ [ prev.stdenv.cc ];
         }
       );
       libcMinimal = openbsdPrev.libcMinimal.overrideAttrs (old: {
         patches = map (
           patch:
-          if prev.lib.hasSuffix "-skip-tags.patch" (toString patch) then
+          if lib.hasSuffix "-skip-tags.patch" (toString patch) then
             ../pkgs/openbsd/libc-no-tags.patch
           else
             patch
@@ -87,7 +85,7 @@ in
           substituteInPlace "$stand/boot/Makefile" "$stand/efiboot/Makefile.common" \
             --replace-fail 'SOFTRAID:L' 'SOFTRAID:tl'
           substituteInPlace "$stand/boot/Makefile" \
-            --replace-fail '-Ttext $(LINKADDR) --image-base=0${prev.lib.optionalString (prev.lib.versionAtLeast openbsdVersion "8.0") " --image-base=$(LINKADDR)"}' \
+            --replace-fail '-Ttext $(LINKADDR) --image-base=0${lib.optionalString (lib.versionAtLeast openbsdVersion "8.0") " --image-base=$(LINKADDR)"}' \
               '-Ttext $(LINKADDR) --image-base=$(LOADADDR) --no-dynamic-linker -T ${../pkgs/openbsd/boot.ld} --defsym=_boot_base=$(LOADADDR)'
         '';
       });
@@ -105,7 +103,7 @@ in
         ) old.patches;
         postPatch =
           old.postPatch
-          + prev.lib.optionalString (prev.lib.versionAtLeast openbsdVersion "8.0") ''
+          + lib.optionalString (lib.versionAtLeast openbsdVersion "8.0") ''
             # Migrate host keys only when OpenSSH supports their replacement.
             substituteInPlace "$BSDSRCDIR/etc/rc" \
               --replace-fail ' ''${_ssh_mldsa}.pub; then' \

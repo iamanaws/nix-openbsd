@@ -46,25 +46,31 @@ in
   };
 
   config = lib.mkIf cfg.enable {
-    openbsd.system.services.pf = {
-      files = lib.mkDefault [
-        "pf.conf"
-        "pf.os"
-      ];
-      check = lib.mkDefault (checkConfig {
-        command = config.init.services.pf.startCommand;
-        file = "pf.conf";
-      });
+    openbsd = {
+      system.services.pf = {
+        files = lib.mkDefault [
+          "pf.conf"
+          "pf.os"
+        ];
+        check = lib.mkDefault (checkConfig {
+          command = config.init.services.pf.startCommand;
+          file = "pf.conf";
+        });
+      };
+      rc = {
+        conf.pf = cfg.enableFilter;
+        services.pf.hooks.rc_configtest = ''
+          rc_exec "''${daemon} -n ''${daemon_flags}"
+        '';
+        # pfctl loads kernel rules and exits; there is no daemon to signal.
+        services.pf.shellVariables.rc_reload = false;
+      };
     };
-    openbsd.rc.conf.pf = cfg.enableFilter;
-    environment.etc."pf.conf".text = cfg.config;
-    environment.etc."pf.os".text = cfg.fingerprints;
-    environment.systemPackages = [ cfg.package ];
-    openbsd.rc.services.pf.hooks.rc_configtest = ''
-      rc_exec "''${daemon} -n ''${daemon_flags}"
-    '';
-    # pfctl loads kernel rules and exits; there is no daemon to signal.
-    openbsd.rc.services.pf.shellVariables.rc_reload = false;
+    environment = {
+      etc."pf.conf".text = cfg.config;
+      etc."pf.os".text = cfg.fingerprints;
+      systemPackages = [ cfg.package ];
+    };
 
     init.services.pf = {
       description = "Load OpenBSD packet filter rules";

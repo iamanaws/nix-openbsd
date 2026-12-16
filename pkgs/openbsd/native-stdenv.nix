@@ -13,7 +13,7 @@ let
     buildPlatform = platform;
     hostPlatform = platform;
     targetPlatform = platform;
-    shell = "${bootstrap.bashNonInteractive}/bin/bash";
+    shell = lib.getExe' bootstrap.bashNonInteractive "bash";
     initialPath = import (nixpkgs + "/pkgs/stdenv/generic/common-path.nix") { pkgs = bootstrap; };
     extraNativeBuildInputs = [
       bootstrap.patchelf
@@ -53,14 +53,14 @@ let
     propagateDoc = false;
   };
   bintools = lib.makeOverridable (import (nixpkgs + "/pkgs/build-support/bintools-wrapper")) (
-    wrapperArgs // { bintools = bootstrap.bintools; }
+    wrapperArgs // { inherit (bootstrap) bintools; }
   );
   wrappedCC = lib.makeOverridable (import (nixpkgs + "/pkgs/build-support/cc-wrapper")) (
     wrapperArgs
     // {
       inherit bintools;
       cc = bootstrap.clang;
-      libcxx = bootstrap.libcxx;
+      inherit (bootstrap) libcxx;
       isClang = true;
       extraPackages = [
         bootstrap.compiler-rt

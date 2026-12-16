@@ -1,9 +1,11 @@
 { lib, pkgs, ... }:
 {
-  environment.systemPackages = [ pkgs.openbsd.localeData ];
-  environment.pathsToLink = [ "/share/locale" ];
-  environment.variables.LC_CTYPE = lib.mkDefault "en_US.UTF-8";
-  environment.etc.zoneinfo.source = "${pkgs.tzdata}/share/zoneinfo";
+  environment = {
+    systemPackages = [ pkgs.openbsd.localeData ];
+    pathsToLink = [ "/share/locale" ];
+    variables.LC_CTYPE = lib.mkDefault "en_US.UTF-8";
+    etc.zoneinfo.source = "${pkgs.tzdata}/share/zoneinfo";
+  };
 
   # OpenBSD libc looks up locale and time zone data under /usr/share.
   system.activationScripts.openbsdLocale.text = ''

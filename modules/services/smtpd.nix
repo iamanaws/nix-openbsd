@@ -50,30 +50,36 @@ in
       ];
       check = lib.mkDefault ''${smtpd} -n -f "$target/etc/mail/smtpd.conf"'';
     };
-    environment.etc."mail/smtpd.conf".text = cfg.config;
-    environment.etc."mail/aliases".source = aliases;
-    # Without mailname, smtpd looks up the local hostname in DNS at startup.
-    environment.etc."mail/mailname" = lib.mkIf (config.networking.hostName != "") {
-      text = lib.mkDefault (config.networking.fqdnOrHostName + "\n");
+    environment = {
+      etc = {
+        "mail/smtpd.conf".text = cfg.config;
+        "mail/aliases".source = aliases;
+        # Without mailname, smtpd looks up the local hostname in DNS at startup.
+        "mail/mailname" = lib.mkIf (config.networking.hostName != "") {
+          text = lib.mkDefault (config.networking.fqdnOrHostName + "\n");
+        };
+      };
+      systemPackages = [ cfg.package ];
     };
-    environment.systemPackages = [ cfg.package ];
 
-    users.users._smtpd = {
-      uid = 95;
-      isSystemUser = true;
-      group = "_smtpd";
-      home = "/var/empty";
-      description = "OpenBSD SMTP daemon";
+    users = {
+      users._smtpd = {
+        uid = 95;
+        isSystemUser = true;
+        group = "_smtpd";
+        home = "/var/empty";
+        description = "OpenBSD SMTP daemon";
+      };
+      groups._smtpd.gid = 95;
+      users._smtpq = {
+        uid = 103;
+        isSystemUser = true;
+        group = "_smtpq";
+        home = "/var/empty";
+        description = "OpenBSD SMTP queue";
+      };
+      groups._smtpq.gid = 103;
     };
-    users.groups._smtpd.gid = 95;
-    users.users._smtpq = {
-      uid = 103;
-      isSystemUser = true;
-      group = "_smtpq";
-      home = "/var/empty";
-      description = "OpenBSD SMTP queue";
-    };
-    users.groups._smtpq.gid = 103;
 
     # smtpctl uses its invocation name to provide sendmail compatibility.
     security.wrappers.sendmail = {

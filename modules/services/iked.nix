@@ -37,11 +37,18 @@ in
   };
 
   config = lib.mkIf cfg.enable {
-    openbsd.system.services.iked.check = lib.mkDefault (checkConfig {
-      command = config.init.services.iked.startCommand;
-      file = "iked.conf";
-      private = true;
-    });
+    openbsd = {
+      system.services.iked.check = lib.mkDefault (checkConfig {
+        command = config.init.services.iked.startCommand;
+        file = "iked.conf";
+        private = true;
+      });
+      # iked replaces its command line with a process title after starting.
+      rc.services.iked.shellVariables.pexp = "iked: parent.*";
+      rc.services.iked.hooks.rc_configtest = ''
+        rc_exec "''${daemon} -n ''${daemon_flags}"
+      '';
+    };
     environment.etc."iked.conf" = {
       text = cfg.config;
       # iked refuses configuration files readable by other users.
@@ -73,12 +80,6 @@ in
       "/etc/iked/private".mode = "0700";
       "/etc/iked/pubkeys" = { };
     };
-
-    # iked replaces its command line with a process title after starting.
-    openbsd.rc.services.iked.shellVariables.pexp = "iked: parent.*";
-    openbsd.rc.services.iked.hooks.rc_configtest = ''
-      rc_exec "''${daemon} -n ''${daemon_flags}"
-    '';
 
     init.services.iked = {
       description = "OpenBSD IKEv2 daemon";

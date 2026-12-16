@@ -69,28 +69,34 @@ in
       file = "snmpd.conf";
       private = true;
     });
-    environment.etc."snmpd.conf" = {
-      text = cfg.config;
-      mode = "0600";
+    environment = {
+      etc = {
+        "snmpd.conf" = {
+          text = cfg.config;
+          mode = "0600";
+        };
+        "protocols".source = "${pkgs.iana-etc}/etc/protocols";
+        "services".source = "${pkgs.iana-etc}/etc/services";
+      };
+      systemPackages = [
+        cfg.package
+        cfg.controlPackage
+        cfg.metricsPackage
+        cfg.mibsPackage
+      ];
     };
-    environment.etc."protocols".source = "${pkgs.iana-etc}/etc/protocols";
-    environment.etc."services".source = "${pkgs.iana-etc}/etc/services";
-    environment.systemPackages = [
-      cfg.package
-      cfg.controlPackage
-      cfg.metricsPackage
-      cfg.mibsPackage
-    ];
 
-    users.users._snmpd = {
-      uid = 91;
-      isSystemUser = true;
-      group = "_snmpd";
-      home = "/var/empty";
-      description = "OpenBSD SNMP daemon";
+    users = {
+      users._snmpd = {
+        uid = 91;
+        isSystemUser = true;
+        group = "_snmpd";
+        home = "/var/empty";
+        description = "OpenBSD SNMP daemon";
+      };
+      groups._snmpd.gid = 91;
+      groups._agentx.gid = 92;
     };
-    users.groups._snmpd.gid = 91;
-    users.groups._agentx.gid = 92;
 
     services.tempfiles.directories = {
       "/var/empty".mode = "0555";

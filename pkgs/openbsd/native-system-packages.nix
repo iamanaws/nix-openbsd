@@ -93,7 +93,7 @@ import base.path {
                 postPatch = old.postPatch + enableCabalRPaths "libraries/Cabal/Cabal";
                 # ld -r merges objects. The linker wrapper adds -liconv, which requires a static archive.
                 postInstall = old.postInstall + ''
-                  ghc-settings-edit "$settingsFile" "Merge objects command" "${final.stdenv.cc.bintools.bintools}/bin/ld"
+                  ghc-settings-edit "$settingsFile" "Merge objects command" "${lib.getExe' final.stdenv.cc.bintools.bintools "ld"}"
                 '';
               });
             in
@@ -249,7 +249,7 @@ import base.path {
               mklocale = openbsdFinal.callPackage ./mklocale.nix { };
               localeData = openbsdFinal.callPackage ./locale-data.nix { };
               # Updating runtime Python must not invalidate the BSD source trees through rsync.
-              mkDerivation = openbsdPrev.mkDerivation.override { rsync = base.rsync; };
+              mkDerivation = openbsdPrev.mkDerivation.override { inherit (base) rsync; };
               boot-config = (openbsdPrev.boot-config.override { compatHook = null; }).overrideAttrs (old: {
                 # Native OpenBSD supplies the libc interfaces emulated by the Linux hook.
                 meta = old.meta // {
@@ -259,14 +259,14 @@ import base.path {
               sys = openbsdPrev.sys.overrideAttrs (old: {
                 # The kernel needs OpenBSD's linker features, provided by our native LLD.
                 preBuild = old.preBuild + ''
-                  ln -sf ${prev.lib.getExe' final.stdenv.cc.bintools.bintools "ld.lld"} "$TMP/bin/ld"
+                  ln -sf ${lib.getExe' final.stdenv.cc.bintools.bintools "ld.lld"} "$TMP/bin/ld"
                 '';
               });
             }
           );
           netbsd = prev.netbsd.overrideScope (
             _: netbsdPrev: {
-              mkDerivation = netbsdPrev.mkDerivation.override { rsync = base.rsync; };
+              mkDerivation = netbsdPrev.mkDerivation.override { inherit (base) rsync; };
             }
           );
           nix = nativeNix;

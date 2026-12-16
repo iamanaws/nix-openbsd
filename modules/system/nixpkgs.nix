@@ -123,7 +123,7 @@ in
   ];
   options.openbsd.release = lib.mkOption {
     type = lib.types.enum releases.names;
-    default = releases.default;
+    inherit (releases) default;
     description = "OpenBSD source release or pinned development snapshot.";
   };
   options.openbsd.errata = lib.mkOption {

@@ -54,14 +54,16 @@ in
       pkgs.gzip
     ];
 
-    services.cron.enable = lib.mkDefault true;
-    services.cron.systemCronJobs = [
-      "${cfg.schedule} root ${newsyslog} -f ${configPath}"
-    ];
+    services = {
+      cron.enable = lib.mkDefault true;
+      cron.systemCronJobs = [
+        "${cfg.schedule} root ${newsyslog} -f ${configPath}"
+      ];
 
-    services.tempfiles.directories = {
-      "/var/log" = { };
-      "/var/cron".mode = "0555";
+      tempfiles.directories = {
+        "/var/log" = { };
+        "/var/cron".mode = "0555";
+      };
     };
 
     # The check service is a oneshot; live activation must also prepare new log files.

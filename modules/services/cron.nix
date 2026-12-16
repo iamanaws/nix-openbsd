@@ -75,20 +75,22 @@ in
       );
       reload = lib.mkDefault true;
     };
-    # Cron rejects symlinks and compares mtimes, which are fixed in the store.
-    environment.etc."crontab".mode = "0600";
-    environment.etc."crontab".text = ''
-      SHELL=/bin/sh
-      PATH=/run/current-system/sw/bin:/bin:/usr/bin
+    environment = {
+      # Cron rejects symlinks and compares mtimes, which are fixed in the store.
+      etc."crontab".mode = "0600";
+      etc."crontab".text = ''
+        SHELL=/bin/sh
+        PATH=/run/current-system/sw/bin:/bin:/usr/bin
 
-      ${lib.concatStringsSep "\n" cfg.systemCronJobs}
-    '';
+        ${lib.concatStringsSep "\n" cfg.systemCronJobs}
+      '';
 
-    environment.systemPackages = [
-      cfg.package
-      cfg.crontabPackage
-    ]
-    ++ lib.optional (cfg.controlPackage != null) cfg.controlPackage;
+      systemPackages = [
+        cfg.package
+        cfg.crontabPackage
+      ]
+      ++ lib.optional (cfg.controlPackage != null) cfg.controlPackage;
+    };
 
     users.groups.crontab.gid = 66;
 

@@ -75,8 +75,22 @@ in
     }
   );
   config = lib.mkIf cfg.enable {
-    services.cron.enable = lib.mkDefault true;
-    services.smtpd.enable = lib.mkDefault true;
+    services = {
+      cron.enable = lib.mkDefault true;
+      cron.systemCronJobs = map (
+        period:
+        "${cfg.${period}.schedule} root cd /var/log && HOME=/var/log ${lib.getExe pkgs.oksh} /etc/${period}"
+      ) (builtins.filter (period: cfg.${period}.enable) periods);
+      smtpd.enable = lib.mkDefault true;
+      tempfiles.directories = {
+        "/var/log" = { };
+        "/var/backups" = {
+          mode = "0700";
+          group = "root";
+        };
+        "/var/db/pkg" = { };
+      };
+    };
     assertions = [
       {
         assertion = config.services.cron.enable;
@@ -87,10 +101,6 @@ in
         message = "services.maintenance requires local mail for OpenBSD's reports.";
       }
     ];
-    services.cron.systemCronJobs = map (
-      period:
-      "${cfg.${period}.schedule} root cd /var/log && HOME=/var/log ${lib.getExe pkgs.oksh} /etc/${period}"
-    ) (builtins.filter (period: cfg.${period}.enable) periods);
     environment.etc = lib.mkMerge (
       [
         {
@@ -109,13 +119,5 @@ in
         };
       }) periods
     );
-    services.tempfiles.directories = {
-      "/var/log" = { };
-      "/var/backups" = {
-        mode = "0700";
-        group = "root";
-      };
-      "/var/db/pkg" = { };
-    };
   };
 }

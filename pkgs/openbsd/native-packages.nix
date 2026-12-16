@@ -115,7 +115,7 @@ import nixpkgs {
             rebuildShell prev
             // {
               # Rebuild diff before XZ: xzdiff's tests compare anonymous pipes.
-              diffutils = prev.diffutils.override { xz = bootstrap.xz; };
+              diffutils = prev.diffutils.override { inherit (bootstrap) xz; };
               xz = prev.xz.overrideAttrs (old: {
                 nativeCheckInputs = (old.nativeCheckInputs or [ ]) ++ [ final.diffutils ];
               });

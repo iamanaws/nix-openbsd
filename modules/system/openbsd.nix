@@ -93,9 +93,6 @@ in
     );
   };
   config = lib.mkIf pkgs.stdenv.hostPlatform.isOpenBSD {
-    environment.etc."ksh.kshrc".source = pkgs.runCommandLocal "ksh.kshrc" { } ''
-      cp ${pkgs.openbsd.source}/etc/ksh.kshrc "$out"
-    '';
     programs.ksh.enable = lib.mkDefault true;
     # Prefer ksh to the Bash module's default login shell.
     users.defaultUserShell = lib.mkIf config.programs.ksh.enable (
@@ -105,87 +102,97 @@ in
       cur = "0B";
       max = "infinity";
     };
-    environment.systemPackages = [
-      pkgs.openbsd.nologin
-      pkgs.openbsd.rcctl
-    ];
-    # rc handles editor recovery at boot. Prepare its directory on first activation too.
-    system.activationScripts.vi-recovery = {
-      deps = [ "tempfiles" ];
-      text = ''
-        if [ ! -d /tmp/vi.recover ] || [ ! -O /tmp/vi.recover ] || [ -L /tmp/vi.recover ]; then
-          ${pkgs.openbsd.vi.recover}/libexec/vi.recover
+    environment = {
+      systemPackages = [
+        pkgs.openbsd.nologin
+        pkgs.openbsd.rcctl
+      ];
+      etc = {
+        "ksh.kshrc".source = pkgs.runCommandLocal "ksh.kshrc" { } ''
+          cp ${pkgs.openbsd.source}/etc/ksh.kshrc "$out"
+        '';
+        # The base configuration forces serial-only logins. Restore the standard
+        # amd64 terminals when the boot console is the keyboard and display.
+        ttys.text = lib.mkIf (config.boot.loader.stand-openbsd.console == "pc0") (
+          lib.mkOverride 40 (
+            lib.optionalString config.services.getty.enabled (
+              let
+                getty = lib.getExe config.services.getty.package;
+              in
+              ''
+                # name  getty                         type    status
+                console "${getty} std.9600" vt220   off secure
+                ttyC0   "${getty} std.9600" vt220   on  secure
+                ttyC1   "${getty} std.9600" vt220   on  secure
+                ttyC2   "${getty} std.9600" vt220   on  secure
+                ttyC3   "${getty} std.9600" vt220   on  secure
+                ttyC4   "${getty} std.9600" vt220   off secure
+                ttyC5   "${getty} std.9600" vt220   on  secure
+                ttyC6   "${getty} std.9600" vt220   off secure
+                ttyC7   "${getty} std.9600" vt220   off secure
+                ttyC8   "${getty} std.9600" vt220   off secure
+                ttyC9   "${getty} std.9600" vt220   off secure
+                ttyCa   "${getty} std.9600" vt220   off secure
+                ttyCb   "${getty} std.9600" vt220   off secure
+                tty00   "${getty} std.9600" unknown off
+                tty01   "${getty} std.9600" unknown off
+                tty02   "${getty} std.9600" unknown off
+                tty03   "${getty} std.9600" unknown off
+                tty04   "${getty} std.9600" unknown off
+                tty05   "${getty} std.9600" unknown off
+                tty06   "${getty} std.9600" unknown off
+                tty07   "${getty} std.9600" unknown off
+              ''
+            )
+          )
+        );
+        # mount finds filesystem helpers through PATH before the login environment exists.
+        "rc".text = lib.mkBefore ''
+          export PATH="${lib.makeBinPath config.system.fsPackages}:$PATH"
+          # Record boot defaults before rc loads sysctl.conf or sets interface MTUs.
+          ${lib.getExe' pkgs.coreutils "rm"} -rf /run/.openbsd-sysctl /run/.openbsd-mtu
+          if [ -r /etc/sysctl.conf ]; then
+            ${lib.getExe' pkgs.coreutils "install"} -d -m 0700 /run/.openbsd-sysctl
+            while IFS='=' read -r key value; do
+              case "$key" in ""|*[!a-zA-Z0-9_.-]*) continue ;; esac
+              if initial=$(${lib.getExe pkgs.openbsd.sysctl} -n "$key"); then
+                printf '%s\n' "$initial" > "/run/.openbsd-sysctl/$key"
+              fi
+            done < /etc/sysctl.conf
+          fi
+        '';
+        # dev_mkdb creates dev.db as a file. Only its parent directory is needed here.
+        "rc".source = lib.mkForce (
+          pkgs.writeText "rc" (
+            lib.replaceStrings [ "mkdir -p /var/run/dev.db   # make su work" ] [ "mkdir -p /var/run" ]
+              config.environment.etc."rc".text
+          )
+        );
+      };
+    };
+    system = {
+      # rc handles editor recovery at boot. Prepare its directory on first activation too.
+      activationScripts.vi-recovery = {
+        deps = [ "tempfiles" ];
+        text = ''
+          if [ ! -d /tmp/vi.recover ] || [ ! -O /tmp/vi.recover ] || [ -L /tmp/vi.recover ]; then
+            ${pkgs.openbsd.vi.recover}/libexec/vi.recover
+          fi
+        '';
+      };
+      # pwd_mkdb validates root's shell before the rest of /etc is activated.
+      activationScripts.users.text = lib.mkBefore ''
+        if [ "''${NIXOS_ACTION:-}" != dry-activate ]; then
+          ln -sfn ${config.environment.etc."shells".source} /etc/shells
         fi
       '';
+      build.openbsdNetworkOptions = networkOptions;
     };
-    # pwd_mkdb validates root's shell before the rest of /etc is activated.
-    system.activationScripts.users.text = lib.mkBefore ''
-      if [ "''${NIXOS_ACTION:-}" != dry-activate ]; then
-        ln -sfn ${config.environment.etc."shells".source} /etc/shells
-      fi
-    '';
     # Activation checks root before mounting it writable. rc must not fsck it again.
     fileSystems."/".noCheck = true;
     virtualisation.vmVariant.virtualisation.fileSystems."/".noCheck = true;
     # Without a ruleset, rc leaves its temporary outbound block rules active.
     openbsd.rc.conf.pf = lib.mkDefault false;
-    # The base configuration forces serial-only logins. Restore the standard
-    # amd64 terminals when the boot console is the keyboard and display.
-    environment.etc.ttys.text = lib.mkIf (config.boot.loader.stand-openbsd.console == "pc0") (
-      lib.mkOverride 40 (
-        lib.optionalString config.services.getty.enabled (
-          let
-            getty = lib.getExe config.services.getty.package;
-          in
-          ''
-            # name  getty                         type    status
-            console "${getty} std.9600" vt220   off secure
-            ttyC0   "${getty} std.9600" vt220   on  secure
-            ttyC1   "${getty} std.9600" vt220   on  secure
-            ttyC2   "${getty} std.9600" vt220   on  secure
-            ttyC3   "${getty} std.9600" vt220   on  secure
-            ttyC4   "${getty} std.9600" vt220   off secure
-            ttyC5   "${getty} std.9600" vt220   on  secure
-            ttyC6   "${getty} std.9600" vt220   off secure
-            ttyC7   "${getty} std.9600" vt220   off secure
-            ttyC8   "${getty} std.9600" vt220   off secure
-            ttyC9   "${getty} std.9600" vt220   off secure
-            ttyCa   "${getty} std.9600" vt220   off secure
-            ttyCb   "${getty} std.9600" vt220   off secure
-            tty00   "${getty} std.9600" unknown off
-            tty01   "${getty} std.9600" unknown off
-            tty02   "${getty} std.9600" unknown off
-            tty03   "${getty} std.9600" unknown off
-            tty04   "${getty} std.9600" unknown off
-            tty05   "${getty} std.9600" unknown off
-            tty06   "${getty} std.9600" unknown off
-            tty07   "${getty} std.9600" unknown off
-          ''
-        )
-      )
-    );
-    # mount finds filesystem helpers through PATH before the login environment exists.
-    environment.etc."rc".text = lib.mkBefore ''
-      export PATH="${lib.makeBinPath config.system.fsPackages}:$PATH"
-      # Record boot defaults before rc loads sysctl.conf or sets interface MTUs.
-      ${lib.getExe' pkgs.coreutils "rm"} -rf /run/.openbsd-sysctl /run/.openbsd-mtu
-      if [ -r /etc/sysctl.conf ]; then
-        ${lib.getExe' pkgs.coreutils "install"} -d -m 0700 /run/.openbsd-sysctl
-        while IFS='=' read -r key value; do
-          case "$key" in ""|*[!a-zA-Z0-9_.-]*) continue ;; esac
-          if initial=$(${lib.getExe pkgs.openbsd.sysctl} -n "$key"); then
-            printf '%s\n' "$initial" > "/run/.openbsd-sysctl/$key"
-          fi
-        done < /etc/sysctl.conf
-      fi
-    '';
-    # dev_mkdb creates dev.db as a file. Only its parent directory is needed here.
-    environment.etc."rc".source = lib.mkForce (
-      pkgs.writeText "rc" (
-        lib.replaceStrings [ "mkdir -p /var/run/dev.db   # make su work" ] [ "mkdir -p /var/run" ]
-          config.environment.etc."rc".text
-      )
-    );
     openbsd.rc.services = lib.mkMerge [
       {
         # Publish the wrapper directory only after all permissions have been set.
@@ -212,7 +219,6 @@ in
         '';
       })
     ];
-    system.build.openbsdNetworkOptions = networkOptions;
     # NixBSD configures the addresses; apply the missing options afterward.
     init.services = lib.mkMerge [
       (lib.mkIf (config.console.keyMap != null) {

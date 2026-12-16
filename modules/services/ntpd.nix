@@ -30,10 +30,14 @@ in
 
   config = lib.mkIf cfg.enable {
     openbsd.system.services.ntpd.check = lib.mkDefault ''${ntpd} -n -f "$target${configPath}"'';
-    environment.etc."ntpd.conf".text = cfg.config;
-    environment.etc."protocols".source = "${pkgs.iana-etc}/etc/protocols";
-    environment.etc."services".source = "${pkgs.iana-etc}/etc/services";
-    environment.systemPackages = [ cfg.package ];
+    environment = {
+      etc = {
+        "ntpd.conf".text = cfg.config;
+        "protocols".source = "${pkgs.iana-etc}/etc/protocols";
+        "services".source = "${pkgs.iana-etc}/etc/services";
+      };
+      systemPackages = [ cfg.package ];
+    };
 
     users.users._ntp = {
       uid = 83;
