@@ -4,7 +4,7 @@
 }:
 let
   base = flake.nixosConfigurations.openbsd-native;
-  pkgs = base.pkgs;
+  inherit (base) pkgs;
   buildUsers = map (nr: "nixbld${toString nr}") (pkgs.lib.range 1 base.config.nix.nrBuildUsers);
   managed = import ./managed-systems.nix { inherit base; };
   probe =
@@ -23,10 +23,13 @@ let
         file:
         file.name == "build.nix"
         || file.hasExt "sh"
-        ||
-          (file.hasExt "cc" || file.hasExt "py")
-          && file.name != "run.py"
-          && !(pkgs.lib.hasPrefix "snapshot-copy." file.name)
+        || (
+          file.hasExt "py"
+          && !(builtins.elem file.name [
+            "snapshot-copy.py"
+            "prepare-helpers.py"
+          ])
+        )
       ) ./.;
     };
     inherit (pkgs)
@@ -59,28 +62,8 @@ assert builtins.all (
       managedSystems = managed.all;
       cc = pkgs.stdenv.cc;
       libcxx = pkgs.lib.getLib pkgs.stdenv.cc.libcxx;
-      sandboxPatch = ../../pkgs/openbsd/nix/sandbox/nix-openbsd-sandbox.patch;
-      builderSource = pkgs.runCommand "nix-builder-source" { nativeBuildInputs = [ pkgs.patch ]; } ''
-        mkdir -p unix/build
-        cp ${pkgs.nix.src}/src/libstore/unix/build/unix-derivation-builder{.cc,-impl.hh} unix/build/
-        patch -p1 --fuzz=0 < ${../../pkgs/openbsd/nix/port/nix-openbsd-builder-pty.patch}
-        patch -p1 --fuzz=0 < ${../../pkgs/openbsd/nix/hardening/nix-openbsd-builder-helpers.patch}
-        cp unix/build/unix-derivation-builder.cc "$out"
-      '';
-      processSource = pkgs.runCommand "nix-process-source" { nativeBuildInputs = [ pkgs.patch ]; } ''
-        mkdir -p unix
-        cp ${pkgs.nix.src}/src/libutil/unix/processes.cc unix/processes.cc
-        patch -p1 --fuzz=0 < ${../../pkgs/openbsd/nix/hardening/nix-openbsd-kill-user.patch}
-        cp unix/processes.cc "$out"
-      '';
-      descriptorSource =
-        pkgs.runCommand "nix-descriptor-source" { nativeBuildInputs = [ pkgs.patch ]; }
-          ''
-            mkdir -p unix
-            cp ${pkgs.nix.src}/src/libutil/unix/file-descriptor.cc unix/file-descriptor.cc
-            patch -p1 --fuzz=0 < ${../../pkgs/openbsd/nix/port/nix-openbsd-closefrom.patch}
-            cp unix/file-descriptor.cc "$out"
-          '';
+      cases = pkgs.writeText "openbsd-isolation-cases.json" (builtins.toJSON (import ./cases.nix));
+      helpers = import ./helpers.nix { inherit pkgs; };
       inherit (pkgs.openbsd)
         ifconfig
         route

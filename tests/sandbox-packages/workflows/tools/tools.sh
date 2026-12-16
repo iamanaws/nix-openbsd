@@ -1,7 +1,7 @@
 set -euo pipefail
 test "$EUID" -ne 0
 case ":$PATH:" in *:/bin:*|*:/usr/bin:*|*:/usr/local/bin:*) exit 1;; esac
-test "$(diff <(printf 'same\n') <(printf 'same\n'); printf done)" = done
+diff <(printf 'same\n') <(printf 'same\n')
 printf 'pipe\n' | (read -r value; test "$value" = pipe)
 test "$(printf 'answer\0' | xargs -0 printf '%s')" = answer
 printf 'before\n' > edit.txt
@@ -53,7 +53,8 @@ Description: native archive consumer
 Version: 1
 Libs: -L\${libdir} -lanswer
 EOF
-PKG_CONFIG_PATH="$PWD" "$CC" main.c $(PKG_CONFIG_PATH="$PWD" pkg-config --libs answer) -o pkgconfig-answer
+PKG_CONFIG_PATH="$PWD" pkg-config --libs answer > libs.rsp
+"$CC" main.c @libs.rsp -o pkgconfig-answer
 test "$(./pkgconfig-answer)" = 42
 file answer | grep ELF
 patchelf --print-rpath answer > rpath

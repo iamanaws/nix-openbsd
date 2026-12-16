@@ -4,7 +4,7 @@
 }:
 let
   pkgs = flake.legacyPackages.x86_64-openbsd;
-  inputs = (import ./packages.nix { inherit flake pkgs; }).inputs;
+  inherit (import ./packages.nix { inherit flake pkgs; }) inputs;
   nativeTests = import ../native {
     nixbsd = flake.inputs.nixbsd;
     scriptPkgs = pkgs;

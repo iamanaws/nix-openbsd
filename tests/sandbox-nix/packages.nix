@@ -13,35 +13,15 @@ let
       nixbsdSource = flake.inputs.nixbsd;
     }
   );
-  scope = baseline.overrideAllMesonComponents (
-    final: old: {
-      allowSubstitutes = false;
-      preferLocalBuild = true;
-      preUnpack = ''
-        ${pkgs.lib.getExe' pkgs.python3 "python3"} -B ${../sandbox-packages/guard.py} ${
-          pkgs.lib.escapeShellArgs [
-            final.pname
-            nonce
-            outside
-            ports
-            "START"
-          ]
-        }
-      ''
-      + (old.preUnpack or "");
-      postFixup = (old.postFixup or "") + ''
-        ${pkgs.lib.getExe' pkgs.python3 "python3"} -B ${../sandbox-packages/guard.py} ${
-          pkgs.lib.escapeShellArgs [
-            final.pname
-            nonce
-            outside
-            ports
-            "END"
-          ]
-        }
-      '';
-    }
-  );
+  guard = import ../sandbox-packages/recipe.nix {
+    inherit
+      pkgs
+      nonce
+      outside
+      ports
+      ;
+  };
+  scope = baseline.overrideAllMesonComponents (final: guard.instrument final.pname);
   components = set: set.libs // { nix = set.nix-cli; };
   packages = components scope;
 in
@@ -51,11 +31,5 @@ in
   # Retain the existing component inputs. Using the fresh scope here would
   # build internal libraries during preparation, outside the test daemon.
   inputs = builtins.mapAttrs (_: package: package.inputDerivation) (components baseline);
-  metadata = builtins.mapAttrs (_: package: {
-    inherit (package) drvPath version;
-    buildSystem = "Meson";
-    outputs = pkgs.lib.genAttrs package.outputs (output: (pkgs.lib.getOutput output package).outPath);
-    checks = package.doCheck or false;
-    installChecks = package.doInstallCheck or false;
-  }) packages;
+  metadata = builtins.mapAttrs (_: guard.metadata "Meson") packages;
 }

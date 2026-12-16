@@ -5,8 +5,8 @@
 }:
 let
   base = flake.nixosConfigurations.openbsd-native;
-  pkgs = base.pkgs;
-  packages = (import ./packages.nix { inherit pkgs workflowsOnly; }).packages;
+  inherit (base) pkgs;
+  inherit (import ./packages.nix { inherit pkgs workflowsOnly; }) packages;
   inputs = builtins.mapAttrs (_: package: package.inputDerivation) packages;
 in
 assert pkgs.stdenv.buildPlatform.isOpenBSD;

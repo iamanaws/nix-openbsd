@@ -1,6 +1,6 @@
 { base }:
 let
-  pkgs = base.pkgs;
+  inherit (base) pkgs;
   common = { lib, ... }: {
     nix.settings = {
       sandbox = lib.mkForce true;
