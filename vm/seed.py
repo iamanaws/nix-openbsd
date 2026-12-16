@@ -4,7 +4,6 @@ import mmap
 import sys
 from pathlib import Path
 
-
 SIZE = 512
 MARKER = (b"nix-openbsd: per-instance random seed placeholder\n" * 16)[:SIZE]
 
@@ -21,7 +20,7 @@ def locate(path):
         offset = disk.find(MARKER)
         if offset < 0 or offset % SIZE or disk.find(MARKER, offset + 1) != -1:
             raise ValueError("cannot uniquely locate the random seed sector")
-        disk[offset:offset + SIZE] = bytes(SIZE)
+        disk[offset : offset + SIZE] = bytes(SIZE)
         return offset
 
 

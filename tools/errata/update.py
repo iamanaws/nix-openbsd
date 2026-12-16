@@ -1,17 +1,17 @@
 """Update an OpenBSD release’s source errata registry."""
+
 import argparse
 import base64
 import fcntl
 import hashlib
 import json
 import os
-from pathlib import Path
 import re
 import subprocess
 import sys
 import tarfile
 import tempfile
-
+from pathlib import Path
 
 OPENBSD = Path(__file__).resolve().parents[2] / "pkgs/openbsd"
 REGISTRIES = OPENBSD / "errata"
@@ -23,14 +23,19 @@ def assignments(message, targets):
     _, apply, rebuild = instructions.partition("(cd /usr/src && patch -p0)")
     if not apply or not diff:
         return {}
-    paths = set(re.findall(r"^Index: (.+)$", "Index: " + diff, re.M))
+    paths = set(re.findall(r"^Index: (.+)$", "Index: " + diff, re.MULTILINE))
     if not paths or any(not re.fullmatch(r"[\w.+/-]+", p) or ".." in p.split("/") for p in paths):
         return {}
     directories = set()
     for line in rebuild.splitlines():
         command = line.strip()
-        if not command or command in {"make", "make obj", "make config", "make install",
-                                      "KK=`sysctl -n kern.osversion | cut -d# -f1`"}:
+        if not command or command in {
+            "make",
+            "make obj",
+            "make config",
+            "make install",
+            "KK=`sysctl -n kern.osversion | cut -d# -f1`",
+        }:
             continue
         match = re.fullmatch(r"cd /usr/src/(\S+)", command)
         if match:
@@ -77,9 +82,11 @@ def collect(archive, work, targets, release, key):
         verified = subprocess.check_output(["signify", "-Vep", key, "-x", file, "-m", "-"])
         message = verified.decode("utf-8", errors="surrogateescape")
         number = name.split("_", 1)[0]
-        if (not re.search(rf"^OpenBSD {re.escape(release)} errata {number}\b", message, re.M)
-                or not re.search(rf"-x\s+{re.escape(file.name)}\s", message)
-                or (arch, number) in numbers):
+        if (
+            not re.search(rf"^OpenBSD {re.escape(release)} errata {number}\b", message, re.MULTILINE)
+            or not re.search(rf"-x\s+{re.escape(file.name)}\s", message)
+            or (arch, number) in numbers
+        ):
             raise ValueError(f"unexpected or duplicate erratum: {entry.name}")
         numbers.add((arch, number))
         digest = "sha256-" + base64.b64encode(hashlib.sha256(signed).digest()).decode()
@@ -95,9 +102,11 @@ def collect(archive, work, targets, release, key):
 
 
 def hashes(registry):
-    return {key: value["hash"] if isinstance(value, dict) else value
-            for group in [registry["unassigned"], *registry["packages"].values()]
-            for key, value in group.items()}
+    return {
+        key: value["hash"] if isinstance(value, dict) else value
+        for group in [registry["unassigned"], *registry["packages"].values()]
+        for key, value in group.items()
+    }
 
 
 def update(archive, work, output, baseline, key):
@@ -115,8 +124,7 @@ def update(archive, work, output, baseline, key):
         # source directory map cannot infer. The signed hashes match above.
         for path in list(result["unassigned"]):
             for previous in (baseline, old):
-                owners = {name: entries[path] for name, entries in previous["packages"].items()
-                          if path in entries}
+                owners = {name: entries[path] for name, entries in previous["packages"].items() if path in entries}
                 if owners:
                     for name, entry in owners.items():
                         result["packages"].setdefault(name, {})[path] = entry
@@ -146,8 +154,23 @@ def refresh(source, output):
     with tempfile.TemporaryDirectory() as directory:
         work = Path(directory)
         archive = work / "patches.tar.gz"
-        subprocess.run(["curl", "--fail", "--silent", "--show-error", "--location", "--retry", "3",
-                        "--max-time", "120", "--output", archive, url], check=True)
+        subprocess.run(
+            [
+                "curl",
+                "--fail",
+                "--silent",
+                "--show-error",
+                "--location",
+                "--retry",
+                "3",
+                "--max-time",
+                "120",
+                "--output",
+                archive,
+                url,
+            ],
+            check=True,
+        )
         result = update(archive, work, output, baseline, key)
     for name, patches in sorted(result["packages"].items()):
         print(f"{release} {name}: {len(patches)}")

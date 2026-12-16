@@ -25,7 +25,7 @@ if "$upload" && [[ $url == path:* || $url == git+file:* ]]; then
     exit 2
 fi
 
-bundle=(--impure --accept-flake-config -f "$project/tools/cache-bundle.nix")
+bundle=(--impure --accept-flake-config -f "${project:?}/tools/cache-bundle.nix")
 ref=$(nix eval "${bundle[@]}" --argstr flakeRef "$url" --raw reference)
 nix derivation show --accept-flake-config --recursive "$ref#packages.x86_64-openbsd.native-system" > "$work/graph"
 build=(nix build "${bundle[@]}" --argstr flakeRef "$ref" --argstr graphFile "$work/graph" release -o "$work/release")

@@ -137,9 +137,9 @@ apply_kernel_settings() {
 }
 
 withdraw_network() {
-    local from=$1 to=$2 iface family address prefix line interfaces info ethernet mtu
+    local from=$1 to=$2 iface family address line interfaces info ethernet mtu
     local -a args
-    while IFS=$'\t' read -r iface family address prefix; do
+    while IFS=$'\t' read -r iface family address _; do
         if ! info=$(ifconfig "$iface" "$family" "$address" -alias 2>&1); then
             [[ "$info" == *"Can't assign requested address"* ]] || { echo "$info" >&2; return 1; }
         fi
@@ -198,8 +198,8 @@ ipsec_command() {
 }
 
 obsolete_flows() {
-    local source=$1 destination=$2 line selector pass field
-    local -A retained=()
+    local line selector pass field
+    local -A flows=([source]="$1" [destination]="$2") retained=()
     for pass in destination source; do
         while IFS= read -r line; do
             test -n "$line" || continue
@@ -213,6 +213,6 @@ obsolete_flows() {
             elif [[ ! -v retained["$selector"] ]]; then
                 printf '%s\n' "$line"
             fi
-        done <<< "${!pass}"
+        done <<< "${flows[$pass]}"
     done
 }

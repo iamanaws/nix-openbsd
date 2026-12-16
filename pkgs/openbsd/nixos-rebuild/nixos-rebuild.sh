@@ -107,10 +107,11 @@ case "$action" in
         test -z "$target_host" || usage
         if test -z "$variant"; then echo raw-installer; exit 0; fi
         attribute=images.$variant
-        case @hostSystem@ in
+        host_system=@hostSystem@
+        case "$host_system" in
             aarch64-linux|aarch64-darwin)
                 system_expression=@installerExpression@
-                args=(--argstr system @hostSystem@)
+                args=(--argstr system "$host_system")
                 ;;
             *) args=(--argstr imageVariant "$variant") ;;
         esac
@@ -134,7 +135,7 @@ if test "$mode" = --rollback; then
     generations=$(nix-env --profile "$profile" --list-generations)
     previous=
     selected=
-    while read -r number date time selected; do
+    while read -r number _ _ selected; do
         if [[ "$selected" == "(current)" ]]; then break; fi
         previous=$number
     done <<< "$generations"

@@ -30,6 +30,8 @@
         "aarch64-darwin"
       ];
       forAllHosts = lib.genAttrs hostSystems;
+      pythonVersion = nixbsd.inputs.nixpkgs.legacyPackages.${system}.python3.pythonVersion;
+      pythonTarget = "py${builtins.replaceStrings [ "." ] [ "" ] pythonVersion}";
 
       releases = import ./pkgs/openbsd/release.nix;
       stable = {
@@ -479,7 +481,11 @@
     in
     {
       formatter = lib.genAttrs lib.systems.flakeExposed (
-        system: nixbsd.inputs.nixpkgs.legacyPackages.${system}.nixfmt-tree
+        host:
+        import ./tools/formatter.nix {
+          pkgs = nixbsd.inputs.nixpkgs.legacyPackages.${host};
+          inherit pythonTarget;
+        }
       );
 
       lib.mkNativeSystem =
@@ -517,9 +523,20 @@
       };
 
       legacyPackages.x86_64-openbsd = nativeSystemPackages;
-      devShells.x86_64-openbsd.default = nativeSystemPackages.mkShell {
-        name = "openbsd-development";
-      };
+      devShells =
+        forAllHosts (host: {
+          default = hostPackages.${host}.mkShell {
+            inputsFrom = [
+              self.checks.${host}.format
+              self.checks.${host}.lint
+            ];
+          };
+        })
+        // {
+          x86_64-openbsd.default = nativeSystemPackages.mkShell {
+            name = "openbsd-development";
+          };
+        };
 
       apps = forAllHosts (
         hostSystem:
@@ -572,11 +589,11 @@
       checks =
         forAllHosts (
           hostSystem:
-          {
-            local = import ./tests/local.nix {
-              pkgs = hostPackages.${hostSystem};
-              flake = self;
-            };
+          import ./tests/checks.nix {
+            pkgs = hostPackages.${hostSystem};
+            flake = self;
+            formatter = self.formatter.${hostSystem};
+            inherit pythonTarget;
           }
           // lib.optionalAttrs (hostSystem == system) {
             resolver = import ./tests/native/resolver.nix {

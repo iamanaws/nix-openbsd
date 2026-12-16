@@ -1,9 +1,9 @@
 """Check OpenBSD library lookup without running target binaries."""
 
 import argparse
-from pathlib import Path
 import subprocess
 import tempfile
+from pathlib import Path
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--clang", required=True)
@@ -15,7 +15,7 @@ args = parser.parse_args()
 
 
 def run(*command, success=True):
-    result = subprocess.run(command, text=True, capture_output=True)
+    result = subprocess.run(command, text=True, capture_output=True, check=False)
     if (result.returncode == 0) != success:
         raise RuntimeError(f"{command!r}:\n{result.stdout}{result.stderr}")
     return result.stdout + result.stderr
@@ -38,7 +38,17 @@ with tempfile.TemporaryDirectory(prefix="lld-openbsd-") as temporary:
 
     def link(*options, expected=None, success=True):
         output = work / "linked.so"
-        result = run(args.lld, "-shared", "-m", "elf_x86_64_obsd", str(obj), *map(str, options), "-o", str(output), success=success)
+        result = run(
+            args.lld,
+            "-shared",
+            "-m",
+            "elf_x86_64_obsd",
+            str(obj),
+            *map(str, options),
+            "-o",
+            str(output),
+            success=success,
+        )
         if success:
             dynamic = run(args.readelf, "-d", str(output))
             if expected is None:
@@ -66,7 +76,19 @@ with tempfile.TemporaryDirectory(prefix="lld-openbsd-") as temporary:
     link("-L", first, "-l:libanswer.so", success=False)
     # Other target emulations must retain their original library lookup.
     for emulation in ("elf_x86_64", "elf_x86_64_fbsd"):
-        run(args.lld, "-shared", "-m", emulation, str(obj), "-L", str(first), "-lanswer", "-o", str(work / "other.so"), success=False)
+        run(
+            args.lld,
+            "-shared",
+            "-m",
+            emulation,
+            str(obj),
+            "-L",
+            str(first),
+            "-lanswer",
+            "-o",
+            str(work / "other.so"),
+            success=False,
+        )
     archive = first / "libanswer.a"
     run(args.ar, "rcs", str(archive), str(obj))
     link("-Bstatic", "-L", first, "-lanswer")
@@ -81,14 +103,41 @@ with tempfile.TemporaryDirectory(prefix="lld-openbsd-") as temporary:
     library(sysroot / "lib", ".3.0")
     link("--sysroot", sysroot, "-L=/lib", "-lanswer", expected="libanswer.so.3.0")
     # Clang must opt into the emulation only for LLD on OpenBSD.
-    for target in (() if args.skip_driver else ("x86_64-unknown-openbsd", "i686-unknown-openbsd")):
-        command = run(args.clang, "--target=" + target, "-fuse-ld=lld", "--ld-path=" + args.lld, "-nostdlib", "-shared", str(obj), "-###")
+    for target in () if args.skip_driver else ("x86_64-unknown-openbsd", "i686-unknown-openbsd"):
+        command = run(
+            args.clang,
+            "--target=" + target,
+            "-fuse-ld=lld",
+            "--ld-path=" + args.lld,
+            "-nostdlib",
+            "-shared",
+            str(obj),
+            "-###",
+        )
         expected = "elf_x86_64_obsd" if target.startswith("x86_64") else "elf_i386_obsd"
         assert expected in command, command
     if not args.skip_driver:
-        command = run(args.clang, "--target=x86_64-unknown-openbsd", "-fuse-ld=bfd", "--ld-path=" + args.lld, "-nostdlib", "-shared", str(obj), "-###")
+        command = run(
+            args.clang,
+            "--target=x86_64-unknown-openbsd",
+            "-fuse-ld=bfd",
+            "--ld-path=" + args.lld,
+            "-nostdlib",
+            "-shared",
+            str(obj),
+            "-###",
+        )
         assert "_obsd" not in command, command
-        command = run(args.clang, "--target=x86_64-unknown-linux-gnu", "-fuse-ld=lld", "--ld-path=" + args.lld, "-nostdlib", "-shared", str(obj), "-###")
+        command = run(
+            args.clang,
+            "--target=x86_64-unknown-linux-gnu",
+            "-fuse-ld=lld",
+            "--ld-path=" + args.lld,
+            "-nostdlib",
+            "-shared",
+            str(obj),
+            "-###",
+        )
         assert "_obsd" not in command, command
 
 print("OpenBSD LLD lookup checks passed" + ("" if args.skip_driver else "; Clang driver checks passed"))

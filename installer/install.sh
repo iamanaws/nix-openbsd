@@ -18,8 +18,9 @@ set_id() {
 
 mounts=$(mount)
 source=$(echo "$mounts" | sed -n 's,^/dev/\([a-z]*[0-9]*\)a on /mnt .*,\1,p')
-[ -n "$source" ] && disklabel "$source" | grep -q "^duid: $media_id$" ||
+if [ -z "$source" ] || ! disklabel "$source" | grep -q "^duid: $media_id$"; then
     fail "Mount the installer partition at /mnt first."
+fi
 case "$mounts" in *" on $target "*) fail "$target is in use." ;; esac
 echo "Checking system.tgz..."
 expected=$(cat "$media/system.sha256")

@@ -1,20 +1,19 @@
 """Check the proposed NixBSD patches against the project's pinned inputs."""
+
 import json
 import os
-from pathlib import Path
 import re
 import shutil
 import subprocess
 import tempfile
+from pathlib import Path
 
 root = Path(__file__).resolve().parents[2]
-flake = f'builtins.getFlake {json.dumps("path:" + str(root))}'
+flake = f"builtins.getFlake {json.dumps('path:' + str(root))}"
 
 
 def evaluate(expression):
-    return json.loads(subprocess.check_output(
-        ["nix", "eval", "--impure", "--json", "--expr", expression], text=True
-    ))
+    return json.loads(subprocess.check_output(["nix", "eval", "--impure", "--json", "--expr", expression], text=True))
 
 
 source = Path(evaluate(f"({flake}).inputs.nixbsd.outPath"))
@@ -23,12 +22,12 @@ patches = root / "upstream/nixbsd"
 
 
 def inspect(patched):
-    return evaluate(f'''
+    return evaluate(f"""
       let
         pkgs = ({flake}).inputs.nixbsd.inputs.nixpkgs.legacyPackages.x86_64-linux;
         probe = nixbsdSource: import {fixture} {{ inherit nixbsdSource pkgs; }};
       in [ (probe {json.dumps(str(source))}) (probe {json.dumps(str(patched))}) ]
-    ''')
+    """)
 
 
 def check_versions(data, work):
@@ -43,27 +42,28 @@ def check_versions(data, work):
             target = work / f"{platform}-{case}.sh"
             target.write_text(script)
             result = subprocess.run(
-                ["bash", str(target), "--configuration-revision"],
-                capture_output=True, text=True,
+                ["bash", str(target), "--configuration-revision"], capture_output=True, text=True, check=False
             )
             if case == "known":
                 assert result.returncode == 0 and result.stdout == "abc123\n"
             else:
                 assert result.returncode == 1 and "revision is unknown" in result.stderr
-            metadata = json.loads(subprocess.check_output(
-                ["bash", str(target), "--json"], text=True
-            ))
+            metadata = json.loads(subprocess.check_output(["bash", str(target), "--json"], text=True))
             assert metadata.get("configurationRevision") == replacements["configurationRevision"]
 
 
 def check_start(data, work):
     assert data["hooks"]["plain"] is None
-    script = '''
+    script = (
+        """
 daemon=/test/daemon
 daemon_flags=
 rc_exec() { printf 'exec\n' >> "$TRACE"; return "$START_STATUS"; }
 rc_start() {
-''' + data["hooks"]["post"] + "\n}\nrc_start\n"
+"""
+        + data["hooks"]["post"]
+        + "\n}\nrc_start\n"
+    )
     for start, post, expected, trace in [
         (42, 0, 42, "exec\n"),
         (0, 0, 0, "exec\npost\n"),
@@ -71,16 +71,25 @@ rc_start() {
     ]:
         output = work / "trace"
         output.write_text("")
-        result = subprocess.run(["bash", "-c", script], env=os.environ | {
-            "TRACE": str(output), "START_STATUS": str(start), "POST_STATUS": str(post),
-        })
+        result = subprocess.run(
+            ["bash", "-c", script],
+            env=os.environ
+            | {
+                "TRACE": str(output),
+                "START_STATUS": str(start),
+                "POST_STATUS": str(post),
+            },
+            check=False,
+        )
         assert result.returncode == expected, (start, post, result.returncode)
         assert output.read_text() == trace
 
 
 def check_directory(path, work):
     text = (path / "modules/system/boot/init/openbsd-rc.nix").read_text()
-    command = re.search(r"^\s*(mkdir -p /var/run[^\n]*)$", text, re.MULTILINE).group(1)
+    match = re.search(r"^\s*(mkdir -p /var/run[^\n]*)$", text, re.MULTILINE)
+    assert match is not None, "Missing /var/run setup"
+    command = match.group(1)
     run = work / "run"
     command = command.replace("/var/run", str(run))
     subprocess.run(["bash", "-c", command], check=True)

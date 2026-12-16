@@ -33,9 +33,11 @@ let
       (nixbsdSource + "/modules/system/boot/init/portable/openbsd.nix")
       {
         config._module.args.pkgs = { };
-        options.init.backend = lib.mkOption { type = lib.types.str; };
-        options.init.services = lib.mkOption { type = lib.types.attrs; };
-        options.openbsd.rc.services = lib.mkOption { type = lib.types.attrs; };
+        options = {
+          init.backend = lib.mkOption { type = lib.types.str; };
+          init.services = lib.mkOption { type = lib.types.attrs; };
+          openbsd.rc.services = lib.mkOption { type = lib.types.attrs; };
+        };
         config.init = {
           backend = "openbsd";
           services = {

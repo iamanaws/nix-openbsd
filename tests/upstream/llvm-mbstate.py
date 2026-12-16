@@ -1,9 +1,10 @@
 """Check libc++'s mbstate_t headers and Clang modules, including frozen C++03 headers."""
+
 import argparse
-from pathlib import Path
 import re
 import subprocess
 import tempfile
+from pathlib import Path
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("headers", type=Path, help="Configured libc++ include directory")
@@ -11,9 +12,13 @@ parser.add_argument("--cxx", default="clang++", help="Native compiler or cross-c
 args = parser.parse_args()
 headers = args.headers.resolve(strict=True)
 cxx03_map = headers / "__cxx03/module.modulemap"
-cxx03_module = re.search(
-    r"^module (cxx03_std_private_(?:fwd_)?mbstate_t)\s", cxx03_map.read_text(), re.M,
-).group(1)
+match = re.search(
+    r"^module (cxx03_std_private_(?:fwd_)?mbstate_t)\s",
+    cxx03_map.read_text(),
+    re.MULTILINE,
+)
+assert match is not None, cxx03_map
+cxx03_module = match.group(1)
 failed = False
 
 with tempfile.TemporaryDirectory(prefix="libcxx-mbstate-") as directory:
@@ -44,11 +49,17 @@ int main() {
             if standard == "c++03":
                 command += ["-D_LIBCPP_USE_FROZEN_CXX03_HEADERS"]
             if modules:
-                command += ["-fmodules", "-fcxx-modules", "-fimplicit-module-maps",
-                            f"-fmodules-cache-path={work / standard}"]
+                command += [
+                    "-fmodules",
+                    "-fcxx-modules",
+                    "-fimplicit-module-maps",
+                    f"-fmodules-cache-path={work / standard}",
+                ]
                 if standard == "c++03":
                     command += [f"-fmodule-map-file={cxx03_map}"]
-            result = subprocess.run(command + ["-fsyntax-only", str(source)], capture_output=True, text=True)
+            result = subprocess.run(
+                command + ["-fsyntax-only", str(source)], capture_output=True, text=True, check=False
+            )
             label = f"{standard} {'modules' if modules else 'plain'}"
             print(f"{'PASS' if result.returncode == 0 else 'FAIL'} {label}", flush=True)
             if result.returncode:
