@@ -1,14 +1,12 @@
+[Support] Avoid process-wide alarms for timed waits on OpenBSD
+
+SIGALRM can interrupt a different thread and leave wait4 blocked.
+Poll the requested child against a monotonic deadline. After a timeout,
+reap that child by PID so a concurrent wait cannot lose its exit status.
+
 --- a/lib/Support/Unix/Program.inc
 +++ b/lib/Support/Unix/Program.inc
-@@ -28,6 +28,7 @@
- #include "llvm/Support/StringSaver.h"
- #include "llvm/Support/SystemZ/zOSSupport.h"
- #include "llvm/Support/raw_ostream.h"
-+#include <chrono>
- #include <sys/stat.h>
- #include <sys/resource.h>
- #include <signal.h>
-@@ -135,7 +136,9 @@
+@@ -135,7 +135,9 @@
  }
  #endif
  
@@ -18,7 +16,7 @@
  
  static void SetMemoryLimits(unsigned size) {
    struct rlimit r;
-@@ -383,7 +386,9 @@
+@@ -383,7 +385,9 @@
                              std::string *ErrMsg,
                              std::optional<ProcessStatistics> *ProcStat,
                              bool Polling) {
@@ -28,7 +26,7 @@
    assert(PI.Pid && "invalid pid to wait on, process not started?");
  
    int WaitPidOptions = 0;
-@@ -395,6 +400,7 @@
+@@ -395,6 +399,7 @@
      if (*SecondsToWait == 0)
        WaitPidOptions = WNOHANG;
  
@@ -36,7 +34,7 @@
      // Install a timeout handler.  The handler itself does nothing, but the
      // simple fact of having a handler at all causes the wait below to return
      // with EINTR, unlike if we used SIG_IGN.
-@@ -404,6 +410,7 @@
+@@ -404,6 +409,7 @@
      sigaction(SIGALRM, &Act, &Old);
      // FIXME The alarm signal may be delivered to another thread.
      alarm(*SecondsToWait);
@@ -44,7 +42,7 @@
    }
  
    // Parent process: Wait for the child process to terminate.
-@@ -414,6 +421,26 @@
+@@ -414,6 +420,26 @@
    if (ProcStat)
      ProcStat->reset();
  
@@ -71,7 +69,7 @@
    do {
      WaitResult.Pid = sys::wait4(ChildPid, &status, WaitPidOptions, &Info);
    } while (WaitUntilTerminates && WaitResult.Pid == -1 && errno == EINTR);
-@@ -429,13 +456,24 @@
+@@ -429,13 +455,24 @@
          kill(PI.Pid, SIGKILL);
  
          // Turn off the alarm and restore the signal handler
@@ -96,7 +94,7 @@
            MakeErrMsg(ErrMsg, "Child timed out but wouldn't die");
          else
            MakeErrMsg(ErrMsg, "Child timed out", 0);
-@@ -450,11 +488,13 @@
+@@ -450,11 +487,13 @@
      }
    }
  

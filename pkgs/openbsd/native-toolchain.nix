@@ -46,7 +46,7 @@ let
             # Local ORC fix. The JITLink jump stub follows LLD's IntelIBT::writePlt:
             # https://github.com/llvm/llvm-project/blob/llvmorg-21.1.8/lld/ELF/Arch/X86_64.cpp#L1256-L1266
             ./llvm-openbsd-orc-ibt.patch
-            (if isLLVM22 then ./llvm-openbsd-wait-timeout-22.patch else ./llvm-openbsd-wait-timeout.patch)
+            ./llvm-openbsd-wait-timeout.patch
           ]
           ++ lib.optionals isLLVM22 llvm22Patches;
         # Use the tested interpreter with psutil for LLVM's test runner.

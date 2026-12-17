@@ -1,18 +1,10 @@
-Check for RLIMIT_AS before using it in lit tests; OpenBSD does not provide it.
-Keep the generic file-size and descriptor checks enabled.
-OpenBSD ports skips both test files: https://github.com/openbsd/ports/commit/7bffb684f2858b536e4fe0c3e2f16b3bc51308de
+[lit] Require RLIMIT_AS only for ulimit -v
 
---- a/utils/lit/tests/Inputs/shtest-ulimit/print_limits.py
-+++ b/utils/lit/tests/Inputs/shtest-ulimit/print_limits.py
-@@ -1,6 +1,7 @@
- import resource
- 
--print("RLIMIT_AS=" + str(resource.getrlimit(resource.RLIMIT_AS)[0]))
-+if hasattr(resource, "RLIMIT_AS"):
-+    print("RLIMIT_AS=" + str(resource.getrlimit(resource.RLIMIT_AS)[0]))
- print("RLIMIT_NOFILE=" + str(resource.getrlimit(resource.RLIMIT_NOFILE)[0]))
- print("RLIMIT_STACK=" + str(resource.getrlimit(resource.RLIMIT_STACK)[0]))
- print("RLIMIT_FSIZE=" + str(resource.getrlimit(resource.RLIMIT_FSIZE)[0]))
+OpenBSD supports the stack, file size and descriptor limits tested here,
+but the Python resource module has no RLIMIT_AS. Test address space
+separately so the remaining checks still run. Compare unlimited file
+sizes with RLIM_INFINITY since its value varies by platform.
+
 --- a/utils/lit/tests/lit.cfg
 +++ b/utils/lit/tests/lit.cfg
 @@ -140,3 +140,12 @@
@@ -28,14 +20,58 @@ OpenBSD ports skips both test files: https://github.com/openbsd/ports/commit/7bf
 +else:
 +    if hasattr(resource, "RLIMIT_AS"):
 +        config.available_features.add("rlimit-as")
+--- a/utils/lit/tests/Inputs/shtest-ulimit/print_limits.py
++++ b/utils/lit/tests/Inputs/shtest-ulimit/print_limits.py
+@@ -1,6 +1,8 @@
+ import resource
+ 
+-print("RLIMIT_AS=" + str(resource.getrlimit(resource.RLIMIT_AS)[0]))
++if hasattr(resource, "RLIMIT_AS"):
++    print("RLIMIT_AS=" + str(resource.getrlimit(resource.RLIMIT_AS)[0]))
+ print("RLIMIT_NOFILE=" + str(resource.getrlimit(resource.RLIMIT_NOFILE)[0]))
+ print("RLIMIT_STACK=" + str(resource.getrlimit(resource.RLIMIT_STACK)[0]))
+-print("RLIMIT_FSIZE=" + str(resource.getrlimit(resource.RLIMIT_FSIZE)[0]))
++fsize = resource.getrlimit(resource.RLIMIT_FSIZE)[0]
++print("RLIMIT_FSIZE=" + ("unlimited" if fsize == resource.RLIM_INFINITY else str(fsize)))
+--- a/utils/lit/tests/Inputs/shtest-ulimit-nondarwin/ulimit_okay.txt
++++ b/utils/lit/tests/Inputs/shtest-ulimit-nondarwin/ulimit_okay.txt
+@@ -1,4 +1,3 @@
+-# RUN: ulimit -v 1048576
+ # RUN: ulimit -s 256
+ # RUN: %{python} %S/../shtest-ulimit/print_limits.py
+ # Fail the test so that we can assert on the output.
+--- /dev/null
++++ b/utils/lit/tests/Inputs/shtest-ulimit-nondarwin/ulimit_as.txt
+@@ -0,0 +1,4 @@
++# RUN: ulimit -v 1048576
++# RUN: %{python} %S/../shtest-ulimit/print_limits.py
++# Fail the test so that we can assert on the output.
++# RUN: not echo return
 --- a/utils/lit/tests/shtest-ulimit-nondarwin.py
 +++ b/utils/lit/tests/shtest-ulimit-nondarwin.py
-@@ -3,6 +3,8 @@
- # ulimit does not work on non-POSIX platforms.
+@@ -4,18 +4,21 @@
  # These tests are specific to options that Darwin does not support.
  # UNSUPPORTED: system-windows, system-cygwin, system-darwin, system-aix, system-solaris, system-freebsd
+ 
+-# RUN: not %{lit} -v %{inputs}/shtest-ulimit-nondarwin | FileCheck %s
++# DEFINE: %{suite} = %{inputs}/shtest-ulimit-nondarwin
++# RUN: not %{lit} -v %{suite}/ulimit_okay.txt %{suite}/ulimit_unlimited.txt | FileCheck %s
++# RUN: %if rlimit-as %{ not %{lit} -v %{suite}/ulimit_as.txt | FileCheck %s --check-prefix=AS %}
+ 
+ # CHECK: -- Testing: 2 tests{{.*}}
+ 
+ # CHECK-LABEL: FAIL: shtest-ulimit :: ulimit_okay.txt ({{[^)]*}})
+-# CHECK: ulimit -v 1048576
+ # CHECK: ulimit -s 256
+-# CHECK: RLIMIT_AS=1073741824
+ # CHECK: RLIMIT_STACK=262144
+ 
+ # CHECK-LABEL: FAIL: shtest-ulimit :: ulimit_unlimited.txt ({{[^)]*}})
+ # CHECK: ulimit -f 5
+ # CHECK: RLIMIT_FSIZE=5
+ # CHECK: ulimit -f unlimited
+-# CHECK: RLIMIT_FSIZE=-1
++# CHECK: RLIMIT_FSIZE=unlimited
 +
-+# REQUIRES: rlimit-as
- 
- # RUN: not %{lit} -v %{inputs}/shtest-ulimit-nondarwin | FileCheck %s
- 
++# AS: ulimit -v 1048576
++# AS: RLIMIT_AS=1073741824

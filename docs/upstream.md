@@ -71,17 +71,15 @@ libraries built successfully even when consumers could not link them.
 
 ## LLVM
 
-The [native toolchain](../pkgs/openbsd/native-toolchain.nix) uses LLVM 21.1.8
-for userland and 22.1.8 for the kernel. The 2026-10-17 review compared
-LLVM main `4bd435d59f89`, 23.1.3 and [#200940](https://github.com/llvm/llvm-project/pull/200940)
-at `e518ff874288`. Installed LLVM 21 headers passed 42 compile and run probes.
+Check the [native toolchain](../pkgs/openbsd/native-toolchain.nix) patches
+against both the userland and kernel compilers.
 
 ### Runtime libraries
 
 | Patch | Next step |
 | --- | --- |
 | `libcxxabi-openbsd-futex.patch` | Submit the OpenBSD futex constants (1/2 instead of 0/1). The guard probe fails before the patch and passes after it. The default mutex implementation masks the bug. |
-| `libcxx-openbsd-mbstate.patch` | Test #200940 for C++17/20 with the [frozen C++03 follow-up](../upstream/llvm/libcxx-mbstate-cxx03.patch). Run the [module probe](../tests/upstream/llvm-mbstate.py) and full suites before replacing the patch. |
+| `libcxx-openbsd-mbstate.patch` | The [C++03 follow-up](../upstream/llvm/libcxx-mbstate-cxx03.patch) fixes a repeated directory in the module map in [#200940](https://github.com/llvm/llvm-project/pull/200940). Run the [module probe](../tests/upstream/llvm-mbstate.py) and full suites before replacing the local patch. |
 | `libcxx-openbsd-locale-headers.patch` | Minimize the declarations needed with `_XOPEN_SOURCE=500`. LLVM 23.1.3 still failed this case. [#228306](https://github.com/llvm/llvm-project/pull/228306) addresses locale encoding separately. |
 | [libc++ test features](../tests/native/libcxx-openbsd-test-features.patch) | Split locale, `quick_exit` and thread limits into separate changes. Keep C and UTF-8 coverage and require `quick_exit` where promised. |
 | `libunwind-openbsd-cet.patch`, `libunwind-resume-test.patch` | Review IBT landing pads in assembly separately from the `unw_resume` test's indirect return. |
@@ -102,12 +100,12 @@ at `e518ff874288`. Installed LLVM 21 headers passed 42 compile and run probes.
 
 | Patch | Next step |
 | --- | --- |
-| `llvm-openbsd-wait-timeout.patch`, `llvm-openbsd-wait-timeout-22.patch` | Submit child-specific reaping first. Review timeouts separately. Process-wide alarms conflict with concurrent waits, and 10 ms polling adds overhead. See [#19243](https://github.com/llvm/llvm-project/issues/19243). |
+| [Timed waits](../pkgs/openbsd/llvm-openbsd-wait-timeout.patch) | Submit child-specific reaping first. Review timeouts separately. Process-wide alarms conflict with concurrent waits, and 10 ms polling adds overhead. See [#19243](https://github.com/llvm/llvm-project/issues/19243). |
 | `llvm-interpreter-roundeven.patch` | Propose interpreter lowering without libm `roundeven`. The [probe](../tests/native/llvm-roundeven.cc) passes all four rounding modes. [#188898](https://github.com/llvm/llvm-project/pull/188898) covers library availability. |
 | `llvm-openbsd-orc-ibt.patch` | Propose IBT landing pads for ORC stubs and trampolines. OpenBSD redirection and lazy-call tests pass. See the [Linux report](https://github.com/llvm/llvm-project/issues/44358#issuecomment-981024821). |
 | `llvm-orc-example-jit-model.patch` | Select the [IBT-enabled JIT model](https://github.com/llvm/llvm-project/commit/01a32f2bd3fad4331cebe9f4faa270d7c082d281) in the [object-file example](https://github.com/llvm/llvm-project/blob/39b92a463a62c9bd6c9bf1cca0b49cebdfd5a715/llvm/examples/OrcV2Examples/OrcV2CBindingsAddObjectFile/OrcV2CBindingsAddObjectFile.c#L103-L105). The example passed in the LLVM 22.1.8 suite with IBT. |
 | `llvm-openbsd-cas-sync.patch` | [Sync the mapping](https://github.com/llvm/llvm-project/pull/153632) before releasing the [CAS lock](https://github.com/llvm/llvm-project/blob/39b92a463a62c9bd6c9bf1cca0b49cebdfd5a715/llvm/lib/CAS/MappedFileRegionArena.cpp#L284-L292). All 36 LLVM 22 CAS tests passed. Reproduce on LLVM main and include the revision and minimal `mmap`/`pread` probe. |
-| `llvm-lit-resource-limits.patch` | Split the [lit test](https://github.com/llvm/llvm-project/pull/173155) so only `ulimit -v` requires `RLIMIT_AS`. Run the stack and file-size checks on OpenBSD and Linux. [Ports skips these tests](https://github.com/openbsd/ports/commit/7bffb684f2858b536e4fe0c3e2f16b3bc51308de). |
+| [lit resource limits](../pkgs/openbsd/llvm-lit-resource-limits.patch) | Propose splitting `ulimit -v` from the [other limit tests](https://github.com/llvm/llvm-project/pull/173155). OpenBSD lacks `RLIMIT_AS` but supports stack, file size and descriptor limits. |
 
 ## Language toolchains
 
