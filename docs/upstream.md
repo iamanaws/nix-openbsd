@@ -126,13 +126,17 @@ at `e518ff874288`. Installed LLVM 21 headers passed 42 compile and run probes.
   [store library paths](../pkgs/openbsd/native-go.nix) to Nixpkgs. Review
   Go's direct linker flag separately. LLD expects `-no-pie` for OpenBSD.
 - Propose [native libc discovery](../pkgs/openbsd/zig-native-libc.patch) to
-  Zig. The compiler honored an explicit loader and found Nix libc. In stock
-  OpenBSD 8.0 userland, the LLVM-enabled 0.17.1 compiler found `/usr/lib`
-  and ran a test with `/usr/libexec/ld.so`. See the [Guix loader proposal](https://codeberg.org/ziglang/zig/pulls/35847).
+  Zig. The compiler found Nix libc, honored an explicit loader and used
+  `/usr/lib` and `/usr/libexec/ld.so` on stock OpenBSD. See the
+  [Guix loader proposal](https://codeberg.org/ziglang/zig/pulls/35847).
 - Propose [amd64 branch protection](../pkgs/openbsd/zig-openbsd-ibt.patch)
-  for Zig's LLVM backend. It matches OpenBSD Clang and passed the compiler
-  and ncdu checks with IBT enabled. Test the self-hosted backend separately
-  before reconsidering the [ports linker change](https://github.com/openbsd/ports/blob/ba22f7e5a03d563702d86889986d67210563523a/lang/zig/patches/patch-src_link_Lld_zig).
+  for both Zig backends. Without `ENDBR64` at function entry, an indirect
+  call from C into self-hosted Zig code triggers `ILL_BTCFI` on OpenBSD.
+- Investigate Zig's self-hosted ELF linker separately. With `-fno-llvm -lc`,
+  the test executable lacked the OpenBSD `PT_NOTE` and a shared libc
+  dependency. The kernel returned `ENOEXEC`. The
+  [ports linker change](https://github.com/openbsd/ports/blob/ba22f7e5a03d563702d86889986d67210563523a/lang/zig/patches/patch-src_link_Lld_zig)
+  applies to LLD, which Zig rejects with `-fno-llvm`.
 
 ### Node.js and libuv
 

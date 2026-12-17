@@ -37,6 +37,29 @@ runCommandCC "openbsd-zig-ncdu"
     EOF
     zig test -lc libc.zig -femit-bin=libc-test
 
+    ${lib.optionalString (stdenv.hostPlatform.isOpenBSD && stdenv.hostPlatform.isx86_64) ''
+      # Exercise indirect calls independently of Zig's self-hosted ELF linker.
+      cat > callback.zig <<'EOF'
+      extern "c" fn getpid() c_int;
+      export fn callback() c_int {
+          return getpid();
+      }
+      EOF
+      cat > caller.c <<'EOF'
+      #include <unistd.h>
+      extern int callback(void);
+      int main(void) {
+          int (*volatile call)(void) = callback;
+          return call() != getpid();
+      }
+      EOF
+      for backend in -fllvm -fno-llvm; do
+        zig build-obj "$backend" -lc -fPIC -OReleaseFast callback.zig -femit-bin=callback.o
+        "$CC" caller.c callback.o -o caller
+        ./caller
+      done
+    ''}
+
     ${lib.optionalString stdenv.hostPlatform.isOpenBSD ''
       zig libc > libc.paths
       grep -Fx "crt_dir=$(dirname "$("$CC" -print-file-name=crt0.o)")" libc.paths

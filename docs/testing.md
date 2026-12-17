@@ -70,22 +70,20 @@ With GHC 9.12.4 and cabal-install 3.18.1.0, use `-j` for parallel builds.
 If you pass `--semaphore`, Cabal warns that the semaphore versions differ
 and falls back to ordinary parallel jobs.
 
-`checks.x86_64-openbsd.zig` compiles and runs a libc test, checks the ELF
-interpreter and library search path, and verifies that the installed ncdu
-exports the expected file size. It also links against a directory containing
-versioned shared libraries and static archives, then checks that the executable
-uses the shared libc. The Zig package runs upstream's
-`test/behavior.zig` with the installed compiler. On an amd64 VM with IBT
-enabled, Zig 0.17.1 passed 2,084 behavior tests and skipped 32. The check uses
-`zig.fetchDeps` on OpenBSD to verify ncdu's pinned dependencies.
-Set `NIX_VM_MEMORY=8192` when building Zig from source with `with-builder`.
-The default 4 GiB guest ran out of memory compiling `zig2.c`.
+`checks.x86_64-openbsd.zig` runs a libc test, checks the ELF interpreter and
+library search path, and verifies that the linker prefers a versioned shared
+libc over a static archive. It fetches ncdu's pinned dependencies on OpenBSD
+and checks the file size in an exported scan.
 
-In a separate stock OpenBSD 8.0 userland test, a copy of the LLVM-enabled
-compiler used the system loader and six private runtime libraries. Its machine
-code was unchanged. `zig libc` found `/usr/lib`, and `zig test -lc` compiled
-and ran a `getpid()` test with both the default flags and `-fllvm`.
-The test executable loaded the system's `libc.so.104.0`.
+On amd64, the check also calls Zig code through a C function pointer. It
+builds the callback with both `-fllvm` and `-fno-llvm` and uses the system
+linker to isolate code generation from [Zig's ELF linker](upstream.md#go-and-zig).
+Run this check on a CPU with indirect branch tracking (IBT) to catch missing
+branch targets.
+
+The Zig package runs upstream's `test/behavior.zig` with the installed
+compiler. Set `NIX_VM_MEMORY=8192` when building Zig from source with
+`with-builder`. The default 4 GiB guest ran out of memory compiling `zig2.c`.
 
 `checks.x86_64-openbsd.nodejs` runs the installed Node.js binary on a
 [builder with `--wxneeded`](vm.md#temporary-builder). It fetches an HTTP response
