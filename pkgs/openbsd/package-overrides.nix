@@ -133,11 +133,10 @@ final: prev: {
   diffutils = prev.diffutils.overrideAttrs (old: {
     patches = (old.patches or [ ]) ++ [ ./diffutils-openbsd-pipes.patch ];
   });
-  findutils = prev.findutils.overrideAttrs (old: {
-    patches = (old.patches or [ ]) ++ [ ./findutils-test-gnulib.patch ];
+  findutils = prev.findutils.overrideAttrs {
     # Parallel filesystem tests have hung on OpenBSD inode locks.
     enableParallelChecking = false;
-  });
+  };
   gnutar = prev.gnutar.overrideAttrs (old: {
     prePatch = (old.prePatch or "") + ''
       (cd gnu; patch -p2 < ${./gnulib-openbsd-fseeko.patch})

@@ -1,9 +1,20 @@
+whereis: search the active profile on NixBSD
+
+Use PATH to find programs in Nix profiles. Keep the standard search
+path when PATH is empty or unset.
+
 --- a/usr.bin/which/which.c
 +++ b/usr.bin/which/which.c
-@@ -72 +72,2 @@ main(int argc, char *argv[])
+@@ -69,7 +69,8 @@
+ 
+ 	if (strcmp(__progname, "whereis") == 0) {
+ 		progmode = PROG_WHEREIS;
 -		path = _PATH_STDPATH;
 +		if ((path = getenv("PATH")) == NULL || *path == '\0')
 +			path = _PATH_STDPATH;
+ 	} else {
+ 		if ((path = getenv("PATH")) == NULL || *path == '\0')
+ 			path = _PATH_DEFPATH;
 --- a/usr.bin/which/whereis.1
 +++ b/usr.bin/which/whereis.1
 @@ -43,12 +43,16 @@

@@ -15,7 +15,7 @@ Recognize OpenBSD explicitly in both the source and generated header.
  #endif // DOCTEST_PLATFORM
 --- a/doctest/doctest.h
 +++ b/doctest/doctest.h
-@@ -339,6 +339,9 @@
+@@ -315,6 +315,9 @@
  #elif defined(__wasi__)
  #define DOCTEST_PLATFORM_WASI
  
@@ -64,16 +64,16 @@ Recognize OpenBSD explicitly in both the source and generated header.
  }
 --- a/tests/doctest/test_debugger.cpp
 +++ b/tests/doctest/test_debugger.cpp
-@@ -6,7 +6,7 @@
- #include <windows.h>
- DOCTEST_CLANG_SUPPRESS_WARNING_POP
+@@ -3,7 +3,7 @@
+ #if defined(DOCTEST_PLATFORM_WINDOWS)
+ #include <doctest/parts/private/ext/windows.h>
  
 -#elif defined(DOCTEST_PLATFORM_LINUX)
 +#elif defined(DOCTEST_PLATFORM_LINUX) || defined(DOCTEST_PLATFORM_OPENBSD)
  #include <csignal>
  
  #else
-@@ -44,7 +44,7 @@
+@@ -39,7 +39,7 @@
      REQUIRE(handle == nullptr);
      handle = AddVectoredExceptionHandler(1, veh);
  
@@ -82,7 +82,7 @@ Recognize OpenBSD explicitly in both the source and generated header.
      DOCTEST_CLANG_SUPPRESS_WARNING_WITH_PUSH("-Wdisabled-macro-expansion") /* sa_handler is a self-referential macro */
      struct sigaction sa = {};
      sa.sa_handler = [](int) { signal_caught = true; };
-@@ -61,7 +61,7 @@
+@@ -56,7 +56,7 @@
          RemoveVectoredExceptionHandler(handle);
          handle = nullptr;
      }

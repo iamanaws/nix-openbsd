@@ -62,6 +62,7 @@ libraries built successfully even when consumers could not link them.
 | --- | --- |
 | `libc-no-tags.patch` | Replace the local 8.0 refresh with Nixpkgs' patch when it applies cleanly. |
 | `fdisk-readonly.patch` | Propose loading the boot-code template only for write and interactive operations. The native security report exercises read-only access. |
+| [whereis](../pkgs/openbsd/whereis-path.patch) | Keep profile lookup local. Stock OpenBSD searches standard directories, while Nix profiles expose programs through `PATH`. |
 | `librthread-private-semaphores.patch` | Propose separating private futex wakeups after fork. Preserve shared and named semaphore behavior. |
 | [dhcpleased and slaacd](../overlays/nixbsd.nix) | Add libutil to both Nixpkgs recipes for OpenBSD 8.0's `getexecpath`. |
 | DHCP renewal | Ask OpenBSD about publishing updated DNS servers on renewal. `dhcpleased` records the new servers but only publishes a resolver proposal on acquisition or reacquisition. |
@@ -141,10 +142,13 @@ against both the userland and kernel compilers.
 | Patch | Next step |
 | --- | --- |
 | [execve-empty-argv](../pkgs/openbsd/nodejs/execve-empty-argv.patch) | Propose supplying an empty first argument to `process.execve()` for an empty argument list on OpenBSD. All three upstream tests pass. |
+| [Ada include order](../pkgs/openbsd/nodejs/ada-include.patch) | Include Ada before the resolver headers so OpenBSD's `QUERY` macro cannot rewrite the enum. |
 | [wildcard-listen](../pkgs/openbsd/nodejs/wildcard-listen.patch) | Send the smaller change to OpenBSD ports. Both cluster regressions pass when workers and the primary use the same IPv4 wildcard. |
 | [wasm-stacks](../pkgs/openbsd/nodejs/wasm-stacks.patch) | Track the [ports proposal](https://www.mail-archive.com/ports%40openbsd.org/msg141772.html) and retest WebAssembly promise suspension when updating V8. |
 | [test-network](../pkgs/openbsd/nodejs/test-network.patch) | Revisit the flaky classification when [Node's HTTP/2 ping test](https://github.com/nodejs/node/blob/v24.22.3/test/sequential/test-http2-ping-flood.js) changes. It passed twice and exhausted its heap twice. Nixpkgs skips tests marked flaky. |
 | [libuv-ipv6-scope](../pkgs/openbsd/nodejs/libuv-ipv6-scope.patch) | Propose extracting the interface index from OpenBSD link-local addresses. Include a scoped UDP round trip. |
+| [File watchers](../pkgs/openbsd/nodejs/test-watch.patch) | Separate the startup race from tests that require a filename. OpenBSD's kqueue omits filenames for directory events. See [#61520](https://github.com/nodejs/node/issues/61520). |
+| [Platform tests](../pkgs/openbsd/nodejs/test-platform.patch) | Review child exit status, file permissions and loader errors separately. |
 | [libuv-enodata](../pkgs/openbsd/nodejs/libuv-enodata.patch) | Preserve `UV_ENODATA = -4024` in C++ when headers define `ENODATA` as `9919`. Both Node errno tests pass. Include a C/C++ regression test for libuv. See [FreeBSD fix #3999](https://github.com/libuv/libuv/pull/3999). |
 | `libuv-openbsd-tests.patch` | Update libuv's network error and amd64 structure size expectations. |
 
@@ -152,9 +156,9 @@ against both the userland and kernel compilers.
 
 | Upstream | Patch and next step |
 | --- | --- |
+| [Boost.Context](../pkgs/openbsd/boost-context-ibt.patch) | Test both context switches with IBT enabled. The assembly jumps back into the wrapper, so the return address needs an indirect branch landing pad. |
 | gnulib | Keep `gnulib-openbsd-fseeko.patch` until tar bundles opaque `FILE` support and passes the [compile probe](../tests/upstream/gnulib-fseeko.py) and native checks. Gzip 1.15 includes the fix. |
 | gnulib | Propose `gnulib-openbsd-case-mapping.patch` for Unicode case conversion in grep and `diffutils-openbsd-pipes.patch` for distinct anonymous pipes in diffutils. |
-| findutils | Link the xargs test against gnulib with `findutils-test-gnulib.patch`. |
 | Nixpkgs | Review `gnumake-tests-shell.patch` against the packaged default shell selected through `PATH`. |
 | doctest | Identify OpenBSD in platform tests with `doctest-openbsd.patch`. |
 | toml11 | Parse hex floats with `strtof` and `strtod` in `toml11-openbsd-hexfloat.patch`. Investigate OpenBSD's `sscanf` separately. |

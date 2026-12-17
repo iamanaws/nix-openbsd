@@ -1,8 +1,25 @@
+fdisk: read the MBR template only when opening a disk for writing
+
+Printing the partition table needs no boot code. Defer loading the
+template so read-only inspection also works without /usr/mdec/mbr.
+
 --- a/sbin/fdisk/fdisk.c
 +++ b/sbin/fdisk/fdisk.c
-@@ -164,2 +163,0 @@
+@@ -161,8 +161,6 @@
+ 	if (init || e_flag)
+ 		oflags = O_RDWR;
+ 
 -	get_default_dmbr(mbrfile);
 -
-@@ -172,0 +171,2 @@
-+
+ 	DISK_open(argv[0], oflags);
+ 	if (oflags == O_RDONLY) {
+ 		if (pledge("stdio", NULL) == -1)
+@@ -171,6 +169,8 @@
+ 		goto done;
+ 	}
+ 
 +	get_default_dmbr(mbrfile);
++
+ 	/*
+ 	 * "stdio" to talk to the outside world.
+ 	 * "proc exec" for man page display.
