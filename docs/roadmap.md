@@ -2,14 +2,9 @@
 
 ## Language toolchains
 
-Test each toolchain on native OpenBSD with its upstream suite and a package
+Run the full upstream test suites for GHC, Cabal, cabal-install, Rust,
+Cargo, Ruby and PHP on native OpenBSD. Test each toolchain with a package
 that has dependencies.
-
-1. Get `zig test -fno-llvm -lc` running on stock amd64 OpenBSD. Zig's
-   [self-hosted linker](upstream.md#go-and-zig) produces an executable
-   the kernel rejects.
-2. Run the full upstream test suites for GHC, Cabal, cabal-install, Rust,
-   Cargo, Ruby and PHP.
 
 ## Release validation
 

@@ -218,6 +218,7 @@ import base.path {
             patches = old.patches ++ [
               ./zig-native-libc.patch
               ./zig-openbsd-ibt.patch
+              ./zig-openbsd-elf.patch
             ];
             # zig build --fetch compiles a native helper that locates libc through cc.
             passthru = old.passthru // {

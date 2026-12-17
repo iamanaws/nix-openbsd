@@ -129,14 +129,14 @@ at `e518ff874288`. Installed LLVM 21 headers passed 42 compile and run probes.
   Zig. The compiler found Nix libc, honored an explicit loader and used
   `/usr/lib` and `/usr/libexec/ld.so` on stock OpenBSD. See the
   [Guix loader proposal](https://codeberg.org/ziglang/zig/pulls/35847).
-- Propose [amd64 branch protection](../pkgs/openbsd/zig-openbsd-ibt.patch)
-  for both Zig backends. Without `ENDBR64` at function entry, an indirect
-  call from C into self-hosted Zig code triggers `ILL_BTCFI` on OpenBSD.
-- Investigate Zig's self-hosted ELF linker separately. With `-fno-llvm -lc`,
-  the test executable lacked the OpenBSD `PT_NOTE` and a shared libc
-  dependency. The kernel returned `ENOEXEC`. The
-  [ports linker change](https://github.com/openbsd/ports/blob/ba22f7e5a03d563702d86889986d67210563523a/lang/zig/patches/patch-src_link_Lld_zig)
-  applies to LLD, which Zig rejects with `-fno-llvm`.
+- Submit [amd64 branch protection](../pkgs/openbsd/zig-openbsd-ibt.patch)
+  separately for LLVM and Zig's x86 backend. Test indirect calls from C and
+  jump tables on an IBT CPU. Missing `ENDBR64` instructions cause `ILL_BTCFI`.
+- Split the [self-hosted ELF linker changes](../pkgs/openbsd/zig-openbsd-elf.patch)
+  into library lookup and program headers. Search for versioned shared libc
+  before falling back to `libc.a`. The kernel needs the OpenBSD note from
+  `crtbegin.o` in `PT_NOTE` to run the executable and `PT_OPENBSD_RANDOMIZE`
+  to initialize the stack guard.
 
 ### Node.js and libuv
 

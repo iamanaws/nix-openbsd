@@ -1,0 +1,229 @@
+OpenBSD: link native executables with the self-hosted ELF linker
+
+Reuse the versioned shared library search for host libc so an archive
+does not take precedence over libc.so.major.minor. Preserve the note
+from crtbegin.o in PT_NOTE or the kernel rejects the executable.
+Collect random data, including Retguard inputs, in PT_OPENBSD_RANDOMIZE
+when the program uses it.
+
+--- a/src/link.zig
++++ b/src/link.zig
+@@ -1608,7 +1608,15 @@
+                         }
+ 
+                         // Try dynamic library.
+-                        const dso_path: Path = .initCwd(std.fmt.allocPrint(
++                        const versioned = if (target.isOpenBSDLibC() and base.tag != .lld)
++                            findOpenBSDLibrary(comp.arena, io, .initCwd(crt_dir), lib_name) catch |err| switch (err) {
++                                error.OutOfMemory => return diags.setAllocFailure(),
++                                error.Canceled => return io.recancel(),
++                                else => return diags.addError("searching for lib{s} in '{s}': {t}", .{ lib_name, crt_dir, err }),
++                            }
++                        else
++                            null;
++                        const dso_path: Path = versioned orelse .initCwd(std.fmt.allocPrint(
+                             comp.arena,
+                             "{s}" ++ sep ++ "{s}{s}{s}",
+                             .{ crt_dir, target.libPrefix(), lib_name, target.dynamicLibSuffix() },
+@@ -2513,51 +2521,12 @@
+         return .ok;
+     }
+ 
+-    // In the case of OpenBSD, dynamic libraries are always versioned, without
+-    // unversioned symlinks. OpenBSD patches LLD to select the highest-versioned
+-    // shared library, and this code is intended to match that upstream behavior.
+-    if (target.isOpenBSDLibC() and link_mode == .dynamic and !name_query.name_done) versioned: {
+-        const prefix = try std.fmt.allocPrint(arena, "lib{s}.so.", .{lib_name});
+-
+-        var dir = lib_directory.handle.openDir(io, ".", .{ .iterate = true }) catch |err| switch (err) {
+-            error.NotDir, error.FileNotFound => break :versioned,
+-            else => |e| fatal("unable to search for shared library \"{f}.*\": {t}", .{
+-                std.zig.fmtString(prefix), e,
+-            }),
++    if (target.isOpenBSDLibC() and link_mode == .dynamic and !name_query.name_done) {
++        const versioned = findOpenBSDLibrary(arena, io, .{ .root_dir = lib_directory }, lib_name) catch |err| switch (err) {
++            error.OutOfMemory => return error.OutOfMemory,
++            else => fatal("searching for lib{s}.so.*: {t}", .{ lib_name, err }),
+         };
+-        defer dir.close(io);
+-
+-        var best_match_major: u32 = 0;
+-        var best_match_minor: u32 = 0;
+-        var best_match: ?[]const u8 = null;
+-
+-        var iter = dir.iterate();
+-        while (iter.next(io) catch |err| {
+-            fatal("scanning library directory: {t}", .{err});
+-        }) |entry| {
+-            if (entry.kind != .file) continue;
+-            if (!std.mem.startsWith(u8, entry.name, prefix)) continue;
+-
+-            const rest = entry.name[prefix.len..];
+-            var sit = std.mem.splitScalar(u8, rest, '.');
+-            const major_str = sit.next() orelse continue;
+-            const minor_str = sit.next() orelse continue;
+-            if (sit.next() != null) continue;
+-            const major = std.fmt.parseInt(u32, major_str, 10) catch continue;
+-            const minor = std.fmt.parseInt(u32, minor_str, 10) catch continue;
+-
+-            if (major > best_match_major or (major == best_match_major and minor >= best_match_minor)) {
+-                best_match_major = major;
+-                best_match_minor = minor;
+-                best_match = try arena.dupe(u8, entry.name);
+-            }
+-        }
+-
+-        if (best_match) |found| {
+-            const test_path: Path = .{
+-                .root_dir = lib_directory,
+-                .sub_path = found,
+-            };
++        if (versioned) |test_path| {
+             try checked_paths.print(gpa, "\n  {f}", .{test_path});
+             switch (try resolvePathInputLib(gpa, arena, io, unresolved_inputs, resolved_inputs, ld_script_bytes, archive_dedup, target, .{
+                 .path = test_path,
+@@ -2572,6 +2541,33 @@
+     return .no_match;
+ }
+ 
++/// OpenBSD ships libfoo.so.major.minor. Use the same search for -lfoo and host libc.
++fn findOpenBSDLibrary(arena: Allocator, io: Io, directory: Path, lib_name: []const u8) !?Path {
++    var dir = directory.openDir(io, ".", .{ .iterate = true }) catch |err| switch (err) {
++        error.NotDir, error.FileNotFound => return null,
++        else => return err,
++    };
++    defer dir.close(io);
++
++    const prefix = try std.fmt.allocPrint(arena, "lib{s}.so.", .{lib_name});
++    var best: ?Path = null;
++    var best_major: u32 = 0;
++    var best_minor: u32 = 0;
++    var iter = dir.iterate();
++    while (try iter.next(io)) |entry| {
++        if (entry.kind != .file and entry.kind != .sym_link) continue;
++        const version = mem.cutPrefix(u8, entry.name, prefix) orelse continue;
++        const major_str, const minor_str = mem.cutScalar(u8, version, '.') orelse continue;
++        const major = std.fmt.parseInt(u32, major_str, 10) catch continue;
++        const minor = std.fmt.parseInt(u32, minor_str, 10) catch continue;
++        if (major < best_major or (major == best_major and minor < best_minor)) continue;
++        best_major = major;
++        best_minor = minor;
++        best = try directory.join(arena, entry.name);
++    }
++    return best;
++}
++
+ fn resolveFrameworkInput(
+     gpa: Allocator,
+     arena: Allocator,
+--- a/lib/std/elf.zig
++++ b/lib/std/elf.zig
+@@ -639,6 +639,9 @@
+     /// Read-only after relocation
+     pub const GNU_RELRO: PT = @fromBackingInt(@intCast(0x6474e552));
+ 
++    /// Fill with random data at load time.
++    pub const OPENBSD_RANDOMIZE: PT = @fromBackingInt(@intCast(0x65a3dbe6));
++
+     pub const LOSUNW: PT = @fromBackingInt(@intCast(0x6ffffffa));
+     pub const HISUNW: PT = @fromBackingInt(@intCast(0x6fffffff));
+ 
+--- a/src/link/Elf/Object.zig
++++ b/src/link/Elf/Object.zig
+@@ -366,7 +366,7 @@
+ 
+             else => {
+                 const shndx: u32 = @intCast(i);
+-                if (self.skipShdr(shndx, debug_fmt_strip)) continue;
++                if (self.skipShdr(shndx, debug_fmt_strip, target)) continue;
+                 const size, const alignment = if (shdr.sh_flags & elf.SHF_COMPRESSED != 0) blk: {
+                     const data = try self.preadShdrContentsAlloc(gpa, io, handle, shndx);
+                     defer gpa.free(data);
+@@ -405,10 +405,12 @@
+     };
+ }
+ 
+-fn skipShdr(self: *Object, index: u32, debug_fmt_strip: bool) bool {
++fn skipShdr(self: *Object, index: u32, debug_fmt_strip: bool, target: *const std.Target) bool {
+     const shdr = self.shdrs.items[index];
+     const name = self.getString(shdr.sh_name);
+     const ignore = blk: {
++        if (target.os.tag == .openbsd and shdr.sh_type == elf.SHT_NOTE and
++            mem.eql(u8, name, ".note.openbsd.ident")) break :blk false;
+         if (mem.startsWith(u8, name, ".note")) break :blk true;
+         if (mem.startsWith(u8, name, ".llvm_addrsig")) break :blk true;
+         if (mem.startsWith(u8, name, ".riscv.attributes")) break :blk true; // TODO: riscv attributes
+--- a/src/link/Elf.zig
++++ b/src/link/Elf.zig
+@@ -115,6 +115,8 @@
+     got: ?u32 = null,
+     got_plt: ?u32 = null,
+     interp: ?u32 = null,
++    openbsd_ident: ?u32 = null,
++    openbsd_random: ?u32 = null,
+     plt: ?u32 = null,
+     plt_got: ?u32 = null,
+     rela_dyn: ?u32 = null,
+@@ -167,6 +169,8 @@
+     table_load: OptionalProgramHeaderIndex = .none,
+     /// PT.INTERP
+     interp: OptionalProgramHeaderIndex = .none,
++    openbsd_ident: OptionalProgramHeaderIndex = .none,
++    openbsd_random: OptionalProgramHeaderIndex = .none,
+     /// PT.DYNAMIC
+     dynamic: OptionalProgramHeaderIndex = .none,
+     /// PT.GNU_EH_FRAME
+@@ -1367,6 +1371,8 @@
+     const name = blk: {
+         if (self.base.isRelocatable()) break :blk args.name;
+         if (args.flags & elf.SHF_MERGE != 0) break :blk args.name;
++        if (self.getTarget().os.tag == .openbsd and mem.startsWith(u8, args.name, ".openbsd.randomdata."))
++            break :blk ".openbsd.randomdata";
+         const name_prefixes: []const [:0]const u8 = &.{
+             ".text",          ".data.rel.ro", ".data",        ".rodata", ".bss.rel.ro", ".bss",
+             ".preinit_array", ".init_array",  ".fini_array",  ".tbss",   ".tdata",      ".gcc_except_table",
+@@ -2082,7 +2088,25 @@
+ }
+ 
+ fn initSpecialPhdrs(self: *Elf) !void {
+-    comptime assert(max_number_of_special_phdrs == 5);
++    comptime assert(max_number_of_special_phdrs == 7);
++
++    if (self.getTarget().os.tag == .openbsd) {
++        // OpenBSD needs the identification note from crtbegin in a PT_NOTE segment.
++        self.section_indexes.openbsd_ident = self.sectionByName(".note.openbsd.ident");
++        if (self.section_indexes.openbsd_ident != null and self.phdr_indexes.openbsd_ident == .none) {
++            self.phdr_indexes.openbsd_ident = (try self.addPhdr(.{
++                .type = @backingInt(elf.PT.NOTE),
++                .flags = elf.PF_R,
++            })).toOptional();
++        }
++        self.section_indexes.openbsd_random = self.sectionByName(".openbsd.randomdata");
++        if (self.section_indexes.openbsd_random != null and self.phdr_indexes.openbsd_random == .none) {
++            self.phdr_indexes.openbsd_random = (try self.addPhdr(.{
++                .type = @backingInt(elf.PT.OPENBSD_RANDOMIZE),
++                .flags = elf.PF_R | elf.PF_W,
++            })).toOptional();
++        }
++    }
+ 
+     if (self.section_indexes.interp != null and self.phdr_indexes.interp == .none) {
+         self.phdr_indexes.interp = (try self.addPhdr(.{
+@@ -2891,6 +2915,8 @@
+ 
+     for (&[_]struct { OptionalProgramHeaderIndex, ?u32 }{
+         .{ self.phdr_indexes.interp, self.section_indexes.interp },
++        .{ self.phdr_indexes.openbsd_ident, self.section_indexes.openbsd_ident },
++        .{ self.phdr_indexes.openbsd_random, self.section_indexes.openbsd_random },
+         .{ self.phdr_indexes.dynamic, self.section_indexes.dynamic },
+         .{ self.phdr_indexes.gnu_eh_frame, self.section_indexes.eh_frame_hdr },
+     }) |pair| {
+@@ -4058,7 +4084,7 @@
+ /// Bump these numbers when adding or deleting a Zig specific pre-allocated segment, or adding
+ /// more special-purpose program headers.
+ const max_number_of_object_segments = 9;
+-const max_number_of_special_phdrs = 5;
++const max_number_of_special_phdrs = 7;
+ 
+ const default_entry_addr = 0x8000000;
+ 

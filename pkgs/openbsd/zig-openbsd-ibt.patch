@@ -1,6 +1,8 @@
-Emit ENDBR64 for indirect branch targets on OpenBSD amd64. Use LLVM's
-branch protection flag and mark function entries and jump table targets
-in the self-hosted x86_64 backend.
+OpenBSD amd64: mark indirect branch targets in both x86_64 backends
+
+An indirect call from C traps with ILL_BTCFI on CPUs that enforce IBT.
+Enable LLVM branch protection and emit ENDBR64 at function entries and
+jump table destinations in the self-hosted backend.
 
 --- a/src/codegen/llvm.zig
 +++ b/src/codegen/llvm.zig
@@ -10,7 +12,7 @@ in the self-hosted x86_64 backend.
  
 +            // OpenBSD enforces indirect branch tracking on capable amd64 CPUs.
 +            if (target.os.tag == .openbsd and target.cpu.arch == .x86_64) {
-+                try module_flags.append(try o.builder.metadataTuple(&.{
++                module_flags.appendAssumeCapacity(try o.builder.metadataTuple(&.{
 +                    behavior_min,
 +                    (try o.builder.metadataString("cf-protection-branch")).toMetadata(),
 +                    try o.builder.metadataConstant(.@"1"),
@@ -22,22 +24,37 @@ in the self-hosted x86_64 backend.
                  module_flags.appendAssumeCapacity(try o.builder.metadataTuple(&.{
 --- a/src/codegen/x86_64/CodeGen.zig
 +++ b/src/codegen/x86_64/CodeGen.zig
-@@ -1607,2 +1607,6 @@
+@@ -1604,6 +1604,10 @@
+     });
+ }
+ 
 +fn indirectBranchTarget(self: *CodeGen) !void {
 +    if (self.target.os.tag == .openbsd) try self.asmOpOnly(.{ ._64, .endbr });
 +}
 +
  fn asmPseudo(self: *CodeGen, ops: Mir.Inst.Ops) !void {
      assert(std.mem.startsWith(u8, @tagName(ops), "pseudo_") and
-@@ -2097,3 +2101,4 @@
+         std.mem.endsWith(u8, @tagName(ops), "_none"));
+@@ -2094,6 +2098,7 @@
+     const zcu = pt.zcu;
+     const fn_info = zcu.typeToFunc(self.fn_type).?;
+ 
 +    try self.indirectBranchTarget();
      for (0..self.mod.patchable_function_entry) |_| {
          try self.asmOpOnly(.{ ._, .nop });
      }
-@@ -177537,1 +177542,2 @@
+@@ -177534,6 +177539,7 @@
+                 }
+             }
+ 
 +            try cg.indirectBranchTarget();
              for (liveness.deaths[case.idx]) |operand| try cg.processDeath(operand, .{});
-@@ -177564,3 +177570,4 @@
+ 
+             try cg.genBodyBlock(case.body);
+@@ -177561,6 +177567,7 @@
+                 entry.* = @intCast(cg.mir_instructions.len);
+             };
+ 
 +            try cg.indirectBranchTarget();
              try cg.genBodyBlock(else_body);
              try cg.restoreState(state, &.{}, .{

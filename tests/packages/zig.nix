@@ -70,8 +70,20 @@ runCommandCC "openbsd-zig-ncdu"
       mkdir stock-lib
       ln -s ${stdenv.cc.libc}/lib/*.{o,a} ${stdenv.cc.libc}/lib/*.so.* stock-lib/
       sed "s|^crt_dir=.*|crt_dir=$PWD/stock-lib|" libc.paths > stock-libc.paths
-      zig test -lc libc.zig --libc stock-libc.paths -rpath "$PWD/stock-lib" -femit-bin=stock-libc-test
-      readelf -d stock-libc-test | grep -E 'NEEDED.*\[libc\.so\.[0-9]+\.[0-9]+\]'
+      # Keep crtbegin's random-data section live even with linker garbage collection.
+      cat >> libc.zig <<'EOF'
+      extern var __guard_local: usize;
+      test "OpenBSD initializes the stack guard" {
+          try std.testing.expect(__guard_local != 0);
+      }
+      EOF
+      for backend in -fllvm ${lib.optionalString stdenv.hostPlatform.isx86_64 "-fno-llvm"}; do
+        exe="stock-libc-test$backend"
+        zig test "$backend" -lc libc.zig --libc stock-libc.paths -rpath "$PWD/stock-lib" -femit-bin="$exe"
+        readelf -n "$exe" | grep -F OpenBSD
+        readelf -lW "$exe" | grep -F OPENBSD_RANDOM
+        readelf -d "$exe" | grep -E 'NEEDED.*\[libc\.so\.[0-9]+\.[0-9]+\]'
+      done
 
       # Build the probe before simulating a compiler that cannot locate crt0.o.
       cat > fallback.zig <<'EOF'

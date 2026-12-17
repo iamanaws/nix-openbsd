@@ -1,9 +1,9 @@
-Discover the native OpenBSD startup directory and ELF interpreter.
+OpenBSD: discover native libc and its dynamic linker
 
-Use the C compiler that supplies the native headers to locate crt0.o.
-Keep /usr/lib as the fallback. Reuse the native ELF interpreter probe
-without inferring a different OpenBSD ABI. Include a nonstandard native
-libc directory in dynamic links, including the compiler's build tools.
+Ask the native C compiler for crt0.o and retain /usr/lib as the fallback.
+Read the ELF interpreter without changing the ABI. Pass a relocated libc
+directory to the linker for native tools, leaving explicit sysroots and
+libc configurations alone.
 
 --- a/lib/std/zig/LibCInstallation.zig
 +++ b/lib/std/zig/LibCInstallation.zig
@@ -17,12 +17,10 @@ libc directory in dynamic links, including the compiler's build tools.
              .linux => {
                  try self.findNativeCrtDirPosix(gpa, io, args);
                  try self.findNativeGccDirPosix(gpa, io, args);
-@@ -454,6 +455,21 @@
-         return;
-     }
+@@ -456,6 +457,21 @@
      return error.LibCRuntimeNotFound;
-+}
-+
+ }
+ 
 +fn findOpenBsdCrtDir(gpa: Allocator, io: Io, args: FindNativeOptions) ![]u8 {
 +    const dir = ccPrintFileName(gpa, io, .{
 +        .environ_map = args.environ_map,
@@ -36,9 +34,11 @@ libc directory in dynamic links, including the compiler's build tools.
 +    defer gpa.free(dir);
 +    if (!fs.path.isAbsolute(dir)) return gpa.dupe(u8, "/usr/lib");
 +    return fs.path.resolve(gpa, &.{dir});
- }
- 
++}
++
  fn findNativeCrtDirPosix(self: *LibCInstallation, gpa: Allocator, io: Io, args: FindNativeOptions) FindError!void {
+     self.crt_dir = try ccPrintFileName(gpa, io, .{
+         .environ_map = args.environ_map,
 --- a/lib/std/zig/system.zig
 +++ b/lib/std/zig/system.zig
 @@ -405,9 +405,6 @@
@@ -85,34 +85,22 @@ libc directory in dynamic links, including the compiler's build tools.
          // Does the generated target triple actually have a standard dynamic linker path?
 --- a/src/Compilation.zig
 +++ b/src/Compilation.zig
-@@ -2196,6 +2196,21 @@
-             };
-         }
- 
-+        // Internal build tools also need to find a relocated native libc at run time.
-+        var rpaths = options.rpath_list;
-+        if (builtin.os.tag == .openbsd and target.os.tag == .openbsd and target.cpu.arch == builtin.cpu.arch and
-+            options.root_mod.resolved_target.is_native_abi and options.libc_installation == null and
-+            options.sysroot == null and options.config.link_mode == .dynamic)
-+        {
-+            if (libc_dirs.libc_installation) |lci| {
-+                if (lci.crt_dir) |dir| {
-+                    if (!mem.eql(u8, dir, "/usr/lib")) {
-+                        rpaths = try mem.concat(arena, []const u8, &.{ rpaths, &.{dir} });
-+                    }
-+                }
-+            }
-+        }
-+
-         const lf_open_opts: link.File.OpenOptions = .{
-             .linker_script = options.linker_script,
-             .z_nodelete = options.linker_z_nodelete,
-@@ -2208,7 +2223,7 @@
+@@ -2208,7 +2208,17 @@
              .z_common_page_size = options.linker_z_common_page_size,
              .z_max_page_size = options.linker_z_max_page_size,
              .lib_directories = options.lib_directories,
 -            .rpath_list = options.rpath_list,
-+            .rpath_list = rpaths,
++            // Internal build tools also need to find the native libc at run time.
++            .rpath_list = rpaths: {
++                const paths = options.rpath_list;
++                if (builtin.os.tag != .openbsd or target.os.tag != .openbsd or target.cpu.arch != builtin.cpu.arch or
++                    !options.root_mod.resolved_target.is_native_abi or options.libc_installation != null or
++                    options.sysroot != null or options.config.link_mode != .dynamic) break :rpaths paths;
++                const lci = libc_dirs.libc_installation orelse break :rpaths paths;
++                const dir = lci.crt_dir orelse break :rpaths paths;
++                if (mem.eql(u8, dir, "/usr/lib")) break :rpaths paths;
++                break :rpaths try mem.concat(arena, []const u8, &.{ paths, &.{dir} });
++            },
              .symbol_wrap_set = options.symbol_wrap_set,
              .repro = options.linker_repro orelse (options.root_mod.optimize_mode != .debug),
              .allow_shlib_undefined = options.linker_allow_shlib_undefined,

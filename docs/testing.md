@@ -75,15 +75,19 @@ library search path, and verifies that the linker prefers a versioned shared
 libc over a static archive. It fetches ncdu's pinned dependencies on OpenBSD
 and checks the file size in an exported scan.
 
-On amd64, the check also calls Zig code through a C function pointer. It
-builds the callback with both `-fllvm` and `-fno-llvm` and uses the system
-linker to isolate code generation from [Zig's ELF linker](upstream.md#go-and-zig).
-Run this check on a CPU with indirect branch tracking (IBT) to catch missing
-branch targets.
+On amd64, both `-fllvm` and `-fno-llvm` must link against versioned libc,
+preserve the OpenBSD ELF note and produce a nonzero stack guard at startup.
+A separate test uses the system linker and calls Zig code through a C
+function pointer. Run it on a CPU with indirect branch tracking (IBT) to
+catch missing branch targets.
 
 The Zig package runs upstream's `test/behavior.zig` with the installed
 compiler. Set `NIX_VM_MEMORY=8192` when building Zig from source with
 `with-builder`. The default 4 GiB guest ran out of memory compiling `zig2.c`.
+
+To test [Zig's self-hosted linker](upstream.md#go-and-zig) from the Zig
+source tree on amd64, run `zig test -fno-llvm -lc -fstrip -I test test/behavior.zig`.
+Stripping debug information keeps the executable within OpenBSD's text size limit.
 
 `checks.x86_64-openbsd.nodejs` runs the installed Node.js binary on a
 [builder with `--wxneeded`](vm.md#temporary-builder). It fetches an HTTP response
