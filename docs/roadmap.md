@@ -2,16 +2,10 @@
 
 ## Native bootstrap
 
-- Simplify how the [bootstrap stages](bootstrap.md) inherit tools. Check
-  that the change preserves the existing toolchain derivations.
-- Automate checks for the compiler and linker used to build each libc
-  component, the C++ runtimes, LLVM, Bash and coreutils.
-- Try rebuilding the runtimes and LLVM toolchain with native Clang. Reuse
-  the existing build tools and measure the extra build time and disk space.
-  Compare repeated builds and check that the compiler and the programs
-  it builds use the same libc.
-- Limit the final stdenv's runtime dependencies with `allowedRequisites`.
-  Test that Nix rejects an unexpected dependency.
+Try rebuilding the [runtimes and LLVM toolchain](bootstrap.md) with native
+Clang. Reuse the existing build tools and measure the extra build time and
+disk space. Compare repeated builds and check that the compiler and the
+programs it builds use the same libc.
 
 ## Language toolchains
 

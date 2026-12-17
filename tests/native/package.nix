@@ -290,6 +290,15 @@ in
     toolchain.clang
     toolchain.lld
   ];
+  # Generic stdenv permits the hook itself. Its dependency must still be rejected.
+  unexpectedRequisite =
+    let
+      unexpected = builtins.toFile "unexpected-bootstrap-input" "unused";
+      hook = builtins.toFile "bootstrap-hook.sh" "# ${unexpected}\n";
+    in
+    stdenv.override (old: {
+      extraNativeBuildInputs = old.extraNativeBuildInputs ++ [ hook ];
+    });
   nativeNix = import nixPackageSource {
     inherit pkgs;
     nixbsdSource = store nixbsdSource;

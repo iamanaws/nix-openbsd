@@ -34,8 +34,12 @@ remaining tools refer to the new shell and utilities.
 Run the [standalone seed test](../tests/native/README.md#standalone-seed-test)
 to check the cross-built tools before building LLVM on OpenBSD.
 
-Nix rejects the final `stdenv` if its runtime closure contains a seed output.
-To inspect the closure once the build is in your local store, run
+During evaluation, the bootstrap checks which compiler and linker each
+stage uses for the libraries, toolchain and final build tools.
+
+Nix rejects the final `stdenv` if its runtime closure contains a seed output
+or a dependency outside `allowedRequisites`. To inspect the closure after
+building it, run
 
 ```sh
 nix-store -qR "$(nix eval --raw .#legacyPackages.x86_64-openbsd.stdenv.outPath)"

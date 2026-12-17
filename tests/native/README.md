@@ -40,6 +40,7 @@ builds Hello, runs its tests and checks the installed executable.
 ## Package checks
 
 - Non-root builders, rebuilt tools and closures without bootstrap seed outputs.
+- Rejection of an unlisted dependency introduced by a stdenv setup hook.
 - C/C++ compilation, response files, dynamic/static PIE, builtins, TLS,
   exceptions across shared libraries and upstream libunwind tests.
 - Private/shared semaphores, timed waits and cancellation.

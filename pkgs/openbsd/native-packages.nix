@@ -11,10 +11,11 @@
 let
   toolsFor =
     stage:
-    bootstrap
+    stage.stdenv.openbsdBootstrap
     // {
       bashNonInteractive = stage.bashNative or stage.bashNonInteractive;
       coreutils = stage.coreutilsNative or stage.coreutils;
+      perl = stage.perlNative or stage.perl;
       curl = stage.curlMinimal;
       inherit (stage)
         diffutils
@@ -31,7 +32,6 @@ let
         patch
         patchelf
         expand-response-params
-        perl
         ;
     };
 in
@@ -178,7 +178,7 @@ import nixpkgs {
       (
         prevStage:
         let
-          tools = toolsFor prevStage.stdenv.__bootPackages;
+          tools = prevStage.stdenv.openbsdBootstrap;
           libraries = {
             libc = prevStage.openbsd.libc;
             compiler-rt = prevStage.compilerRtNative;
@@ -241,34 +241,119 @@ import nixpkgs {
       (
         prevStage:
         let
-          tools = toolsFor prevStage // {
-            inherit (prevStage.stdenv.openbsdBootstrap)
-              clang
-              bintools
-              libc
-              compiler-rt
-              libunwind
-              libcxx
-              ;
-            perl = prevStage.perlNative;
-          };
-        in
-        mkStage tools {
-          name = "stdenv-openbsd-native";
-          # Checking a seed path must not pull its cross-build into the final stage.
-          disallowedRequisites = lib.unique (
-            lib.concatMap (
+          tools = toolsFor prevStage;
+          # A library can occur in several stages with different inputs.
+          compiler = prevStage.stdenv.__bootPackages;
+          runtimes = compiler.stdenv.__bootPackages;
+          libraries = runtimes.stdenv.__bootPackages;
+          libcParts = with libraries.openbsd; [
+            libcMinimal
+            libm
+            librthread
+            librpcsvc
+            libutil
+            libexecinfo
+            libkvm
+            rtld
+          ];
+          builtWith =
+            expected:
+            lib.all (
               pkg:
-              map builtins.unsafeDiscardStringContext (
-                builtins.filter (v: builtins.isString v && lib.hasPrefix "${builtins.storeDir}/" v) (
-                  builtins.attrValues pkg
+              lib.assertMsg (
+                pkg.stdenv.cc.cc.outPath == expected.clang.outPath
+              ) "OpenBSD bootstrap: unexpected compiler for ${pkg.name}"
+              && lib.assertMsg (
+                pkg.stdenv.cc.bintools.bintools.outPath == expected.bintools.outPath
+              ) "OpenBSD bootstrap: unexpected binutils for ${pkg.name}"
+            );
+          stage = mkStage tools {
+            name = "stdenv-openbsd-native";
+            # Checking a seed path must not pull its cross-build into the final stage.
+            disallowedRequisites = lib.unique (
+              lib.concatMap (
+                pkg:
+                map builtins.unsafeDiscardStringContext (
+                  builtins.filter (v: builtins.isString v && lib.hasPrefix "${builtins.storeDir}/" v) (
+                    builtins.attrValues pkg
+                  )
                 )
-              )
-            ) (builtins.attrValues bootstrap)
-          );
+              ) (builtins.attrValues bootstrap)
+            );
+            overrides = _: prev: {
+              inherit (prevStage) nativeToolchain nativeTestPython;
+              # These environments drop the compiler or replace its libc and linker.
+              # Only the complete toolchain has the closure listed below.
+              stdenvNoCC = prev.stdenvNoCC.override { allowedRequisites = null; };
+              stdenvNoLibc = prev.stdenvNoLibc.override { allowedRequisites = null; };
+            };
+          };
+          inherit (stage) stdenv;
 
-          overrides = _: _: {
-            inherit (prevStage) nativeToolchain nativeTestPython;
+          # Generic stdenv adds the compiler wrapper, patchelf and setup hooks.
+          allowedRequisites =
+            stdenv.initialPath
+            ++ (with tools; [
+              bzip2.out
+              xz.out
+              expand-response-params
+              stdenv.cc.bintools
+              bintools
+              bintools.llvm
+              bintools.llvm.lib
+              bintools.lld
+              clang
+              clang.lib
+              libc
+              libc.dev
+              libraries.openbsd.libcMinimal.dev
+              libraries.openbsd.librpcsvc.dev
+              compiler-rt
+              compiler-rt.dev
+              libunwind
+              libunwind.dev
+              libcxx
+              libcxx.dev
+            ])
+            ++ libcParts
+            ++ map lib.getLib [
+              runtimes.libffi
+              runtimes.libiconv
+              runtimes.libxml2
+              runtimes.zlib
+              compiler.gmp
+              prevStage.libiconv
+              prevStage.zlib
+              tools.gnugrep.pcre2
+            ]
+            ++ [ prevStage.ed ];
+        in
+        # libc and llvm-binutils are joins. Check the packages that compile their contents.
+        assert builtWith bootstrap (
+          libcParts
+          ++ [ libraries.compilerRtBootstrap ]
+          ++ (with tools; [
+            compiler-rt
+            libunwind
+            libcxx
+            clang
+            bintools.llvm
+            bintools.lld
+          ])
+        );
+        assert builtWith tools (
+          stdenv.initialPath
+          ++ [
+            tools.curl
+            tools.perl
+            tools.patchelf
+            tools.expand-response-params
+          ]
+        );
+        stage
+        // {
+          stdenv = stdenv.override {
+            inherit allowedRequisites;
           };
         }
       )

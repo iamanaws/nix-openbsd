@@ -86,6 +86,17 @@ fi
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 nonce="$mode-$(date +%s)-$$"
+if [[ $mode == root ]]; then
+    if build_recipe unexpectedRequisite --no-keep-failed > "$work/rejected" 2>&1; then
+        echo 'stdenv accepted an unexpected transitive dependency' >&2
+        exit 1
+    fi
+    if ! grep -Fq 'is not allowed to refer to' "$work/rejected" ||
+        ! grep -Fq -- '-unexpected-bootstrap-input' "$work/rejected"; then
+        cat "$work/rejected" >&2
+        exit 1
+    fi
+fi
 drv=$(nix-instantiate "$NATIVE_RECIPE" "${recipe_args[@]}" --argstr nonce "$nonce" -A client)
 client=$(nix-store --realise "$drv" --add-root "$work/client" --indirect --keep-failed "${build_args[@]}")
 libraries=$(readlink "$client/libraries")
