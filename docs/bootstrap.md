@@ -27,7 +27,10 @@ libc for thread-local storage. The intermediate
 keeps the C++ runtimes from linking against their seed copies.
 
 Native Clang rebuilds Bash and coreutils first so scripts installed by the
-remaining tools refer to the new shell and utilities.
+remaining tools refer to the new shell and utilities. Clang and the programs
+it builds already share libc and the dynamic loader. A second build of the
+runtimes and LLVM toolchain with native Clang left the size of `stdenv`
+nearly unchanged, so the bootstrap skips it.
 
 ## Checking the bootstrap
 
