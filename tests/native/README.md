@@ -23,6 +23,20 @@ Resources, retention and reports are in the [testing guide](../../docs/testing.m
 The lower-level runner supports `--prepare-only` and
 `--all --state-dir DIR` for recipe debugging and build reuse.
 
+## Standalone seed test
+
+Test the [bootstrap seed](../../docs/bootstrap.md) from the project root
+on x86_64 Linux with KVM.
+
+```sh
+nix run .#with-builder -- nix build -L --no-link --impure -f tests/native/seed.nix
+```
+
+Linux fetches the GNU Hello source so the test can run before OpenBSD
+builds its own compiler. In the VM, an unprivileged user compiles and runs
+a C program and a C++ exception test with the seed tools. The same user
+builds Hello, runs its tests and checks the installed executable.
+
 ## Package checks
 
 - Non-root builders, rebuilt tools and closures without bootstrap seed outputs.

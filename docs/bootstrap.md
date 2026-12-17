@@ -1,0 +1,50 @@
+# Native bootstrap on amd64
+
+The [seed](../pkgs/openbsd/native-bootstrap.nix) is a set of OpenBSD tools
+and libraries cross-compiled on Linux. OpenBSD uses the seed to build its
+own standard build environment, `stdenv`. Nix can then build packages on
+OpenBSD without the seed.
+
+## Build stages
+
+The [bootstrap recipe](../pkgs/openbsd/native-packages.nix) replaces the
+seed tools in stages. Each stage runs on OpenBSD.
+
+| Build environment | Compiler | What it builds |
+| --- | --- | --- |
+| `bootstrap` | Seed Clang | Bash, coreutils, Perl and other build tools |
+| `native-tools` | Seed Clang | compiler-rt and libc |
+| `native-libraries` | Seed Clang | libunwind and libc++ |
+| `native-runtimes` | Seed Clang | LLVM, Clang and LLD linked against the rebuilt libraries |
+| `native-compiler` | Native Clang | Bash and coreutils |
+| `native-shell` | Native Clang | The remaining build tools and Perl |
+| `native` | Native Clang | Packages, Nix and the system |
+
+Libc needs builtins from [compiler-rt](../pkgs/openbsd/native-compiler-rt.nix).
+The bootstrap builds compiler-rt without libc first, then rebuilds it with
+libc for thread-local storage. The intermediate
+[`native-libraries` environment](../pkgs/openbsd/native-cxx-runtimes.nix)
+keeps the C++ runtimes from linking against their seed copies.
+
+Native Clang rebuilds Bash and coreutils first so scripts installed by the
+remaining tools refer to the new shell and utilities.
+
+## Checking the bootstrap
+
+Run the [standalone seed test](../tests/native/README.md#standalone-seed-test)
+to check the cross-built tools before building LLVM on OpenBSD.
+
+Nix rejects the final `stdenv` if its runtime closure contains a seed output.
+To inspect the closure once the build is in your local store, run
+
+```sh
+nix-store -qR "$(nix eval --raw .#legacyPackages.x86_64-openbsd.stdenv.outPath)"
+```
+
+The seed compiler builds native Clang, but native Clang can run without it.
+To see both compiler paths, inspect the build inputs.
+
+```sh
+nix eval --json .#legacyPackages.x86_64-openbsd.stdenv.cc.cc \
+  --apply 'clang: { native = clang.outPath; builtWith = clang.stdenv.cc.cc.outPath; }'
+```

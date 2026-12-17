@@ -20,6 +20,7 @@ A cached test can reuse their outputs.
 
 | Component | Result and scope |
 | --- | --- |
+| [Bootstrap seed](bootstrap.md) | On 2026-12-16 the seed compiler built a C program and a C++ exception test in an OpenBSD VM. Both ran successfully. GNU Hello passed five tests, skipped two and ran after installation. |
 | Hardware update | An encrypted amd64 system booted the selected generation and a previous one. SSH, the Nix daemon and home-directory persistence checks passed. |
 | [Cache upgrade](testing.md#additional-checks) | A fresh `openbsd-8.0` VM rebuilt `native-system` at `52a9be1` on 2026-12-01. After evaluation, Nix fetched 106 paths and ran 45 local assembly steps. The resulting store path passed verification. |
 | Nix 2.35.2 | All 14 components rebuilt inside the sandbox on 2026-10-31. The self-hosted closure excludes the baseline components; native runtime, signed-cache, GC and local/user PTY checks passed. The compiler and kernel were reused. |
