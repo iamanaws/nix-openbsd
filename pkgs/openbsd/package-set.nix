@@ -40,7 +40,12 @@ let
       value
   ) seedMetadata;
   nativePackages = import ./native-packages.nix {
-    inherit nixpkgs release errata;
+    inherit
+      nixpkgs
+      release
+      errata
+      seedMetadata
+      ;
     bootstrap = lib.mapAttrs (
       _: p:
       removeAttrs p [ "path" ]
