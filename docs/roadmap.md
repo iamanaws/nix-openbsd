@@ -14,6 +14,13 @@ Run [all suites](testing.md) on the release candidate, including `native`,
 updating the builder pin.
 Test installation, upgrade and rollback on a VM and on amd64 hardware.
 
+## Bootstrap downloads
+
+At the next toolchain rebuild, defer [bootstrap seed](bootstrap.md) downloads
+until a build needs them. This changes native store paths and requires a
+cache rebuild. Verify that a fresh guest can evaluate the system without
+fetching the seed and complete a cold upgrade on the default VM disk.
+
 ## Nix sandbox backend
 
 Native Nix includes an experimental [OpenBSD sandbox backend](build-isolation.md).
