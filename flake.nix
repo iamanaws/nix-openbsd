@@ -9,7 +9,7 @@
   };
 
   inputs = {
-    builderBase.url = "github:iamanaws/nix-openbsd/openbsd-8.0";
+    builderBase.url = "github:iamanaws/nix-openbsd/openbsd-8.0-r3";
     nixbsd.url = "github:iamanaws/nixbsd/openbsd";
   };
 

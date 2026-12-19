@@ -126,8 +126,8 @@ SSH, the Nix daemon and a file in the root home directory.
 
 ## Development runs
 
-The runner starts with the published `openbsd-8.0` VM, builds fixtures inside
-OpenBSD, transfers outputs and selects the checkout's native system.
+The runner starts with the same pinned VM as `with-builder`, builds fixtures
+inside OpenBSD, transfers outputs and selects the checkout's native system.
 `--baseline` chooses another published VM.
 
 To reuse inputs, supply a stopped VM directory containing `disk.qcow2` and

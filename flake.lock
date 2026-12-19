@@ -2,6 +2,26 @@
   "nodes": {
     "builderBase": {
       "inputs": {
+        "builderBase": "builderBase_2",
+        "nixbsd": "nixbsd_2"
+      },
+      "locked": {
+        "lastModified": 1797386247,
+        "narHash": "sha256-Aiqkzyr5eUJqZytHSetYFwfA2CpnITeLChAjj2AWts4=",
+        "owner": "iamanaws",
+        "repo": "nix-openbsd",
+        "rev": "2325619cd8870b59566d3ba13efdd2f8b37b3f90",
+        "type": "github"
+      },
+      "original": {
+        "owner": "iamanaws",
+        "ref": "openbsd-8.0-r3",
+        "repo": "nix-openbsd",
+        "type": "github"
+      }
+    },
+    "builderBase_2": {
+      "inputs": {
         "nixbsd": "nixbsd"
       },
       "locked": {
@@ -34,6 +54,20 @@
       }
     },
     "flake-compat_2": {
+      "locked": {
+        "lastModified": 1733328505,
+        "narHash": "sha256-NeCCThCEP3eCl2l/+27kNNK7QrwZB1IJCrXfrbv5oqU=",
+        "rev": "ff81ac966bb2cae68946d5ed5fc4994f96d0ffec",
+        "revCount": 69,
+        "type": "tarball",
+        "url": "https://api.flakehub.com/f/pinned/edolstra/flake-compat/1.1.0/01948eb7-9cba-704f-bbf3-3fa956735b52/source.tar.gz"
+      },
+      "original": {
+        "type": "tarball",
+        "url": "https://flakehub.com/f/edolstra/flake-compat/1.tar.gz"
+      }
+    },
+    "flake-compat_3": {
       "locked": {
         "lastModified": 1733328505,
         "narHash": "sha256-NeCCThCEP3eCl2l/+27kNNK7QrwZB1IJCrXfrbv5oqU=",
@@ -87,6 +121,26 @@
         "type": "github"
       }
     },
+    "nixbsd_3": {
+      "inputs": {
+        "flake-compat": "flake-compat_3",
+        "nixpkgs": "nixpkgs_3"
+      },
+      "locked": {
+        "lastModified": 1797191479,
+        "narHash": "sha256-Ab9udeGM5ubDmOLLw759ErU2uOdTYB6NAUQD5Xxbodk=",
+        "owner": "iamanaws",
+        "repo": "nixbsd",
+        "rev": "6bebdbf741b700b65ceaaace3a11b4cf222b6fd0",
+        "type": "github"
+      },
+      "original": {
+        "owner": "iamanaws",
+        "ref": "openbsd",
+        "repo": "nixbsd",
+        "type": "github"
+      }
+    },
     "nixpkgs": {
       "locked": {
         "lastModified": 1790881786,
@@ -119,10 +173,26 @@
         "type": "github"
       }
     },
+    "nixpkgs_3": {
+      "locked": {
+        "lastModified": 1796878850,
+        "narHash": "sha256-TlmpqH6o1ciXoNPdBIHY8RT2AiH9EOpE5wBr7PCz4eI=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "aa994752b26810444f71141fd14eb427c0748824",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "aa994752b26810444f71141fd14eb427c0748824",
+        "type": "github"
+      }
+    },
     "root": {
       "inputs": {
         "builderBase": "builderBase",
-        "nixbsd": "nixbsd_2"
+        "nixbsd": "nixbsd_3"
       }
     }
   },

@@ -18,7 +18,6 @@ from xml.etree import ElementTree as ET
 from guest import SOURCE, load_suites
 
 SUITES = load_suites()
-BASELINE = "github:iamanaws/nix-openbsd/openbsd-8.0"
 
 
 def arguments(argv=None):
@@ -46,7 +45,7 @@ def arguments(argv=None):
     parser.add_argument(
         "--workflows-only", action="store_true", help="run only the five tool projects in --suite sandbox-packages"
     )
-    parser.add_argument("--baseline", default=BASELINE, help="published native VM used to build new test inputs")
+    parser.add_argument("--baseline", default="builderBase", help="published native VM used to build new test inputs")
     parser.add_argument(
         "--timeout",
         type=int,
@@ -259,7 +258,7 @@ class Runtime:
         starter = (
             self.prepared_launcher
             if self.args.vm_state
-            else self.build("baseline-launcher", [self.args.baseline + "#native-vm"])
+            else self.build("baseline-launcher", ["--inputs-from", self.ref, self.args.baseline + "#native-vm"])
         )
         command = [
             sys.executable,

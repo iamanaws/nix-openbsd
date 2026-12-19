@@ -23,6 +23,16 @@ Resources, retention and reports are in the [testing guide](../../docs/testing.m
 The lower-level runner supports `--prepare-only` and
 `--all --state-dir DIR` for recipe debugging and build reuse.
 
+## Temporary builder
+
+On an amd64 KVM host with Intel IBT, check that the builder can register
+a fixed-output derivation and return it over SSH. This exercises the
+Boost.Context coroutine in the pinned Nix daemon without a network fetch.
+
+```sh
+NIX_VM_CPU=host nix run .#with-builder -- nix build -L --no-link --impure -f tests/native/fixed-output.nix
+```
+
 ## Standalone seed test
 
 Test the [bootstrap seed](../../docs/bootstrap.md) from the project root

@@ -80,6 +80,7 @@ Set these variables before launching:
 | Variable | Default |
 | --- | --- |
 | `NIX_VM_CORES` | `2` |
+| `NIX_VM_CPU` | QEMU's default CPU model |
 | `NIX_VM_MEMORY` | `4096` MiB |
 | `NIX_VM_HTTP_PORT` | `8080` |
 | `NIX_VM_SSH_PORT` | `2222` |
@@ -94,9 +95,12 @@ For example:
 NIX_VM_CORES=8 NIX_VM_MEMORY=8192 nix run github:iamanaws/nix-openbsd
 ```
 
-Guest builds use available CPUs, one package at a time. Disk limits apply to the
-running VM; image builds use the host Nix daemon. Set `NIX_VM_ACCEL=tcg` to test
-emulation on x86_64 Linux.
+Guest builds use available CPUs, one package at a time. Disk limits apply to
+the running VM. Image builds use the host Nix daemon.
+
+With KVM, set `NIX_VM_CPU=host` to test CPU features such as Intel IBT in
+the [temporary builder](../tests/native/README.md#temporary-builder).
+Set `NIX_VM_ACCEL=tcg` to test emulation on x86_64 Linux.
 
 ## Persistent state
 

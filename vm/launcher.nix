@@ -90,6 +90,7 @@ pkgs.writeShellApplication {
       chmod u+w "$state/efi.fd"
     fi
     exec qemu-system-x86_64 -accel "$accel" \
+      ''${NIX_VM_CPU:+-cpu "$NIX_VM_CPU"} \
       -name openbsd-native -m "''${NIX_VM_MEMORY:-4096}" -smp "''${NIX_VM_CORES:-2}" \
       -device virtio-rng-pci \
       -netdev "user,id=net0,${
