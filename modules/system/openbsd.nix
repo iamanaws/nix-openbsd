@@ -108,7 +108,7 @@ in
         pkgs.openbsd.rcctl
       ];
       etc = {
-        "ksh.kshrc".source = pkgs.runCommandLocal "ksh.kshrc" { } ''
+        "ksh.kshrc".source = pkgs.runCommand "ksh.kshrc" { } ''
           cp ${pkgs.openbsd.source}/etc/ksh.kshrc "$out"
         '';
         # The base configuration forces serial-only logins. Restore the standard
