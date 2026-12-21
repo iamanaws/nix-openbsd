@@ -24,10 +24,13 @@ import os, pathlib, sys
 args = sys.argv[1:]
 if '--query' in args:
     print('/nix/store/00000000000000000000000000000000-base')
+    print('/nix/store/33333333333333333333333333333333-shared')
     if args[-1].endswith('recipes'):
         print('/nix/store/11111111111111111111111111111111-recipes')
 elif '--export' in args:
-    assert sys.stdin.read() == '/nix/store/11111111111111111111111111111111-recipes\\n'
+    expected = ['/nix/store/11111111111111111111111111111111-recipes',
+                '/nix/store/33333333333333333333333333333333-shared']
+    assert sys.stdin.read().splitlines() == ([] if os.environ.get('CACHED') else expected)
     sys.stdout.buffer.write(b'recipes')
 elif '--check-validity' in args:
     closure = sys.stdin.read().splitlines()
@@ -39,8 +42,9 @@ elif '--import' in args:
     if not os.environ.get('CACHED'):
         print('/nix/store/22222222222222222222222222222222-native')
 elif '--add-root' in args:
-    root, = sys.stdin.read().splitlines()
-    pathlib.Path(args[args.index('--add-root')+1]).symlink_to(root)
+    link = pathlib.Path(args[args.index('--add-root')+1])
+    for i, root in enumerate(sys.stdin.read().splitlines()):
+        (link if not i else link.with_suffix(f'.{i}')).symlink_to(root)
 else:
     raise AssertionError(args)
 """,
@@ -62,9 +66,18 @@ def done(command):
 
 command = input()
 url = re.search(r'http://[^ ]+', command).group().replace('10.0.2.2', '127.0.0.1')
-assert '--retry' in command and ' -I ' in command
-assert urllib.request.urlopen(urllib.request.Request(url, method='HEAD')).status == 200
-assert urllib.request.urlopen(url).read() == b'recipes'
+assert '--retry' in command and '--check-validity --print-invalid --stdin' in command
+base, recipes, shared = urllib.request.urlopen(url).read().splitlines(keepends=True)
+assert base.endswith(b'-base\\n') and shared.endswith(b'-shared\\n')
+archive = url.removesuffix('/paths') + '/source.nar'
+try:
+    urllib.request.urlopen(archive, data=b'/nix/store/44444444444444444444444444444444-unrelated\\n')
+except urllib.error.HTTPError as error:
+    assert error.code == 400
+else:
+    raise AssertionError('Accepted an input outside the recipe closure')
+missing = b'' if os.environ.get('CACHED') else recipes + shared
+assert urllib.request.urlopen(archive, data=missing).read() == b'recipes'
 done(command)
 command = input()
 if '--all;' in command:

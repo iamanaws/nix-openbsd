@@ -93,10 +93,7 @@ class PayloadHandler(BaseHTTPRequestHandler):
             return
         name = self.path.removeprefix(prefix)
         if name == "source.nar" and self.paths is not None:
-            # HTTP/1.0 delimits the archive by EOF. No host copy is needed.
-            self.send_response(200)
-            self.end_headers()
-            export_paths(self.paths, self.wfile)
+            self.send_archive(self.paths)
             return
         if self.payload and Path(name).name == name:
             path = self.payload / name
@@ -104,6 +101,12 @@ class PayloadHandler(BaseHTTPRequestHandler):
                 self.reply(path.read_bytes())
                 return
         self.send_error(404)
+
+    def send_archive(self, paths):
+        # HTTP/1.0 delimits the archive by EOF. No host copy is needed.
+        self.send_response(200)
+        self.end_headers()
+        export_paths(paths, self.wfile)
 
     def reply(self, data):
         self.send_response(200)

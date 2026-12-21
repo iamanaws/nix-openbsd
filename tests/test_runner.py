@@ -326,6 +326,9 @@ class PreparationTests(unittest.TestCase):
         missing = (targets["dns"] + "\n").encode()
         real_run = subprocess.run
 
+        def cached_paths():
+            return [str(link.readlink()) for link in work.glob("*/.gc-root")]
+
         def run_guest(command, _):
             match = re.search(r"http://[^ ]+", command)
             assert match is not None, command
@@ -340,16 +343,24 @@ class PreparationTests(unittest.TestCase):
             endpoint = url.rsplit("/", 1)[0]
             request = Request(endpoint + "/missing", data=closure + b"\n" + closure)
             self.assertEqual(urlopen(request).read(), missing)
+            self.assertEqual(cached_paths(), [targets["slaac"]])
             if upload:
                 request = Request(endpoint + "/outputs.nar", data=b"NAR", method="PUT")
                 self.assertEqual(urlopen(request).status, 200)
 
         def command(args, **kwargs):
             if "--import" in args:
+                self.assertEqual(cached_paths(), [targets["slaac"]])
                 self.assertEqual(kwargs["stdin"].read(), b"NAR")
             if "--add-root" in args:
                 self.assertIn("--stdin", args)
-                self.assertEqual(kwargs["input"], closure.decode())
+                link = args[args.index("--add-root") + 1]
+                if link.parent == work / "roots":
+                    self.assertEqual(cached_paths(), [targets["slaac"]])
+                    self.assertEqual(kwargs["input"], closure.decode())
+                else:
+                    self.assertEqual(kwargs["input"], targets["slaac"] + "\n")
+                    link.symlink_to(targets["slaac"])
 
         with (
             patch.object(prepare, "Guest") as guest,
@@ -359,6 +370,7 @@ class PreparationTests(unittest.TestCase):
             guest.return_value.__enter__.return_value.run.side_effect = run_guest
             prepare.prepare(Path("/source"), Path("/launcher"), work, targets, 10)
         query.assert_called_once_with(["nix-store", "--check-validity", "--print-invalid", "--stdin"], input=closure)
+        self.assertEqual(cached_paths(), [])
         return targets
 
     def test_native_outputs_are_imported_and_recorded(self):
@@ -373,6 +385,7 @@ class PreparationTests(unittest.TestCase):
             work = Path(directory) / "build"
             with self.assertRaisesRegex(RuntimeError, "did not export"):
                 self.prepare(work, upload=False)
+            self.assertFalse(list(work.glob("*/.gc-root")))
             self.assertFalse((work / "results.json").exists())
 
 

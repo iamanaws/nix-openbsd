@@ -6,6 +6,7 @@ import os
 import re
 import shlex
 import subprocess
+import tempfile
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -14,15 +15,44 @@ from guest import FETCH, SOURCE, Guest, PayloadHandler, clone_state, serve_paylo
 STORE_PATH = re.compile(r"/nix/store/[a-z0-9]{32}-[a-zA-Z0-9+._?=-]+")
 
 
+def root_paths(directory, paths):
+    if paths:
+        subprocess.run(
+            ["nix-store", "--realise", "--indirect", "--add-root", directory / ".gc-root", "--stdin"],
+            input="".join(f"{path}\n" for path in paths),
+            text=True,
+            stdout=subprocess.DEVNULL,
+            check=True,
+        )
+
+
 @contextmanager
 def transfer(work, paths, *, export=False, targets=None):
     """Stream inputs to the VM and retain only the requested output roots."""
     roots = []
     archive = work / "outputs.nar"
     received = False
+    manifest = "".join(f"{path}\n" for path in paths).encode()
 
     class Handler(PayloadHandler):
+        def do_GET(self):
+            if self.path == self.prefix + "/paths":
+                self.reply(manifest)
+                return
+            super().do_GET()
+
         def do_POST(self):
+            if self.path == self.prefix + "/source.nar":
+                size = int(self.headers.get("Content-Length", "-1"))
+                if not 0 <= size <= len(manifest):
+                    self.send_error(400)
+                    return
+                requested = self.rfile.read(size).decode(errors="replace").splitlines()
+                if not set(requested).issubset(paths):
+                    self.send_error(400)
+                    return
+                self.send_archive(requested)
+                return
             if not export or self.path != self.prefix + "/missing":
                 self.send_error(404)
                 return
@@ -33,11 +63,12 @@ def transfer(work, paths, *, export=False, targets=None):
             body = self.rfile.read(size)
             requested, _, closure = body.partition(b"\n\n")
             outputs = requested.decode().splitlines()
+            requisites = set(closure.decode().splitlines())
             if (
                 len(body) != size
-                or not closure
                 or not outputs
-                or not all(STORE_PATH.fullmatch(p) and not p.endswith(".drv") for p in outputs)
+                or not set(outputs).issubset(requisites)
+                or not all(STORE_PATH.fullmatch(p) and not p.endswith(".drv") for p in requisites)
                 or (targets and not set(targets.values()).issubset(outputs))
             ):
                 self.send_error(400)
@@ -45,6 +76,8 @@ def transfer(work, paths, *, export=False, targets=None):
             missing = subprocess.check_output(
                 ["nix-store", "--check-validity", "--print-invalid", "--stdin"], input=closure
             )
+            # Import can trigger automatic GC. Keep paths the guest omits until the outputs are rooted.
+            root_paths(Path(temporary), requisites.difference(missing.decode().splitlines()))
             roots[:] = outputs
             self.reply(missing)
 
@@ -69,23 +102,18 @@ def transfer(work, paths, *, export=False, targets=None):
             received = True
             self.reply(b"")
 
-    with serve_payload(work / "public" if targets else None, paths, Handler) as url:
-        yield url
-    if not export:
-        return
-    if not received:
-        raise RuntimeError("Guest did not export native outputs")
-    with archive.open("rb") as stream, (work / "imported-paths").open("w") as imported:
-        subprocess.run(["nix-store", "--import"], stdin=stream, stdout=imported, check=True)
-    # One root per build output keeps its entire closure alive, including cache hits.
-    directory = work / ("roots" if targets else "outputs")
-    directory.mkdir(exist_ok=True)
-    subprocess.run(
-        ["nix-store", "--realise", "--indirect", "--add-root", directory / ".gc-root", "--stdin"],
-        input="".join(f"{path}\n" for path in roots),
-        text=True,
-        check=True,
-    )
+    with tempfile.TemporaryDirectory(dir=work) as temporary:
+        with serve_payload(work / "public" if targets else None, paths, Handler) as url:
+            yield url
+        if not export:
+            return
+        if not received:
+            raise RuntimeError("Guest did not export native outputs")
+        with archive.open("rb") as stream, (work / "imported-paths").open("w") as imported:
+            subprocess.run(["nix-store", "--import"], stdin=stream, stdout=imported, check=True)
+        directory = work / ("roots" if targets else "outputs")
+        directory.mkdir(exist_ok=True)
+        root_paths(directory, roots)
     if targets:
         for name, path in targets.items():
             (directory / name).symlink_to(path)

@@ -34,15 +34,16 @@ def main():
             "-set drive.drive1.bps_wr=20971520 " + os.environ.get("QEMU_OPTS", "")
         ),
     }
-    paths = closure(args.recipes) - closure(args.launcher.parent.parent)
+    paths = closure(args.recipes)
     export = args.mode == "--all"
     with (
         transfer(work, sorted(paths), export=export) as url,
         Guest(args.launcher, work, work / "console.log", timeout, env=env, echo=True, new_session=True) as guest,
     ):
+        # The host launcher can share recipe inputs that aren't installed in the VM.
         guest.run(
-            f"{FETCH} -I {url}/source.nar -o /dev/null && "
-            f"(set -o pipefail; curl --noproxy '*' -fsS {url}/source.nar | nix-store --import)"
+            f"(set -o pipefail; {FETCH} {url}/paths | nix-store --check-validity --print-invalid --stdin | "
+            f"curl --noproxy '*' -fsS --data-binary @- {url}/source.nar | nix-store --import)"
         )
         command = [args.recipes / "bin/test-openbsd-native"]
         if args.mode:
