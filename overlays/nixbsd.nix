@@ -4,6 +4,13 @@ let
   openbsdVersion = final.openbsd.version;
 in
 {
+  boost189 =
+    if prev.stdenv.buildPlatform.isLinux && prev.stdenv.hostPlatform.system == "x86_64-openbsd" then
+      prev.boost189.overrideAttrs (old: {
+        patches = (old.patches or [ ]) ++ [ ../pkgs/openbsd/boost-context-ibt.patch ];
+      })
+    else
+      prev.boost189;
   gmp6 =
     if prev.stdenv.hostPlatform.system == "x86_64-openbsd" then
       import ../pkgs/openbsd/gmp prev.gmp6
