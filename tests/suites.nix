@@ -65,7 +65,7 @@ let
     }
     {
       name = "go";
-      description = "Native Go standard tests, cgo, shfmt and regular-user builds";
+      description = "Native Go standard library and command tests, cgo, shfmt and regular-user builds";
       runner = "guest";
       user = "bestie";
       target = { pkgs, ... }: (import ./go { inherit pkgs; }).all;

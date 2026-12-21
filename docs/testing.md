@@ -45,7 +45,7 @@ and exports only the paths the host is missing.
 | `local` | Unit tests, sandbox snapshot-copy probes and configuration evaluation without a VM. These checks also run through `nix flake check`. |
 | `base` | Services, HTTPS, MTU, IPv6 routes and network startup failures. |
 | `packages` | C/C++, SQLite, tmux, Python/CFFI, libevent, sqlite-utils, Perl DBI with DBD::SQLite, Jinja2 with MarkupSafe, Go migrations with sql-migrate, Lua 5.4 with LuaRocks and Penlight, packaged and Bundler-built Redcarpet, PHP APCu, and Composer with Medoo and PDO SQLite. |
-| `go` | Short standard-library tests, pure Go, SQLite cgo, shfmt and regular-user builds. |
+| `go` | Short tests for the standard library and `cmd/...`, pure Go, SQLite cgo, shfmt and regular-user builds. |
 | `dhcp`, `slaac` | Boot, leases/lifetimes, DNS, static exclusions, carrier recovery and reboot. |
 | `vm` | Fresh image, package commands, cache downloads and restart. |
 | `workflow` | Personal configuration, native builds, offline evaluation after GC, login defaults, live switching and rollback. |
@@ -57,14 +57,19 @@ and exports only the paths the host is missing.
 | `sandbox-nix` | Rebuild all 14 Nix components inside the sandbox, then run native runtime, local/daemon PTY, isolation and fresh package checks with the rebuilt Nix. |
 | `native` | [Bootstrap, toolchain, C++ and Nix](../tests/native/README.md). Also selectable as `bootstrap`, `toolchain`, `cxx` or `nix`. |
 
-`checks.x86_64-openbsd.cargo` runs Cargo tests and rustdoc offline, checks
-branch protection and runs ripgrep with PCRE2. Git builds with Rust enabled
-and runs its own install check.
+`checks.x86_64-openbsd.cargo` runs Cargo tests and rustdoc offline. A local
+crate calls libc's `getpid` and compares it with Rust's `std::process::id`.
+The check also verifies branch protection and runs ripgrep with PCRE2.
+Git builds with Rust enabled and runs its own install check.
 
 `checks.x86_64-openbsd.haskell` uses Happy to generate a parser, then builds
-and tests it offline with GHC and Cabal. It installs the parser as a shared
-library and runs the linked executable after moving the build directory
-and unsetting `LD_LIBRARY_PATH`.
+and tests it offline with GHC and Cabal. C code calls back into Haskell.
+The check installs the parser as a shared library and runs the linked
+executable after moving the build directory and unsetting `LD_LIBRARY_PATH`.
+
+`checks.x86_64-openbsd.ruby-bootstrap` runs Ruby's upstream bootstrap tests
+with the installed interpreter. `checks.x86_64-openbsd.php-core` runs PHP's
+`basic`, `classes` and `lang` test directories offline with the installed CLI.
 
 With GHC 9.12.4 and cabal-install 3.18.1.0, use `-j` for parallel builds.
 If you pass `--semaphore`, Cabal warns that the semaphore versions differ

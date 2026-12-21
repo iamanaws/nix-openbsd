@@ -57,7 +57,9 @@ A cached test can reuse their outputs.
 | libffi | 1,750 passed. |
 | fmt, CFFI, libevent | 21 fmt groups and ten selected CFFI `extern "Python"` tests pass. Libevent uses [test adjustments](../tests/packages/libevent.nix). |
 | sqlite-utils | 1,458 passed, 16 skipped. Two Hypothesis modules excluded because native Rust is unavailable. |
-| Go 1.26.8 | 249 standard-library packages pass in short mode; 112 have no tests. Pure Go, SQLite cgo and regular-user builds pass. Shfmt 3.14.1 passes packaged tests. |
+| Go 1.27.4 | In short mode, 261 standard-library packages and 117 command packages passed on r4. Another 121 and 114 respectively had no tests. Pure Go, SQLite cgo, regular-user builds and shfmt passed. |
+| Ruby 3.4.13 | 2,022 bootstrap tests passed on r4. |
+| PHP 8.5.13 | Across `basic`, `classes` and `lang`, 686 tests passed and 27 were skipped on r4. |
 | libc++abi | 58 passed, 22 unsupported. |
 | libc++ | 9,948 passed, 782 unsupported, 49 expected failures. Includes all 393 header-visibility tests. Floating-point atomic stress runs serially to fit OpenBSD's thread table. |
 
@@ -70,7 +72,7 @@ A cached test can reuse their outputs.
 | Nix | Full upstream suites have not run. BLAKE3 uses its non-TBB implementation. On a stock host with a full root filesystem, a single-user cache import reported ENOSPC and then crashed; this error path remains unresolved. |
 | Installation | Stock-host declarative services and conversion to a Nix-managed base are not implemented. See [installation](installation.md). |
 | Base updates | The [release registries](../pkgs/openbsd/errata) cover selected errata. A full native `-current` generation and rollback are pending. |
-| Toolchains | Go `cmd`, race and non-short standard tests have not run. Compiler-rt coverage is limited to builtins, excluding sanitizers. |
+| Toolchains | Go race detection and the full-length standard-library and command tests have not run. Compiler-rt coverage is limited to builtins, excluding sanitizers. |
 | libc++ | OpenBSD has C-locale formatting and UTF-8 conversion; regional locale and missing `quick_exit` tests are unsupported. |
 | Networking | DHCP renewals record DNS changes but refresh proposals on reacquisition. SLAAC ignores advertised search domains. See [networking](networking.md). |
 | Routing/VPNs | Two-router tests cover BGP and PSK IKEv2 traffic. Live switches cover OSPF, RIP and IKEv1 service changes. Protocol interoperability for those three, certificates and timed rekeying remain untested. |

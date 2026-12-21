@@ -35,8 +35,21 @@ runCommandCC "openbsd-haskell-cabal"
     EOF
     happy --ghc -o src/Parser.hs grammar.y
     cat > app/Main.hs <<'EOF'
+    {-# LANGUAGE ForeignFunctionInterface #-}
+    import Control.Exception (bracket)
+    import Foreign.C.Types
+    import Foreign.Ptr
     import Parser (count)
-    main = if count "xxx" == 3 then putStrLn "parsed" else fail "wrong count"
+    type Callback = CInt -> IO CInt
+    foreign import ccall "wrapper" wrap :: Callback -> IO (FunPtr Callback)
+    foreign import ccall "call_count" callCount :: FunPtr Callback -> IO CInt
+    main = do
+      let parse n = pure . fromIntegral . count $ replicate (fromIntegral n) 'x'
+      result <- bracket (wrap parse) freeHaskellFunPtr callCount
+      if result == 3 then putStrLn "parsed" else fail "wrong count"
+    EOF
+    cat > app/callback.c <<'EOF'
+    int call_count(int (*f)(int)) { return f(3); }
     EOF
     cat > parser-check.cabal <<'EOF'
     cabal-version: 3.0
@@ -44,6 +57,7 @@ runCommandCC "openbsd-haskell-cabal"
     version: 0.1.0.0
     common client
       hs-source-dirs: app
+      c-sources: app/callback.c
       default-language: Haskell2010
       build-depends: base, parser-check
     library

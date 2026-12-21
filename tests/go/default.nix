@@ -30,27 +30,37 @@ let
       "$GOPATH/bin/openbsd-go-cgo" | grep -Fx 'SQLite through cgo: 42'
     '';
   };
-  standard =
-    pkgs.runCommand "openbsd-go-standard-tests"
+  goTest =
+    name: body:
+    pkgs.runCommand name
       {
         nativeBuildInputs = [
           pkgs.go
           pkgs.stdenv.cc
         ];
       }
-      ''
-        test "$EUID" -ne 0
-        export GOCACHE="$TMPDIR/go-cache" GOPATH="$TMPDIR/go"
-        export GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off GOMAXPROCS="$NIX_BUILD_CORES"
-        mkdir -p "$out"
-        set -o pipefail
-        # Nix can run a build with a different group from the one in passwd.
-        # Use the process credentials in TestCredentialNoSetGroups.
-        testfile="$(go env GOROOT)/src/os/exec/exec_posix_test.go"
-        patch --fuzz=0 -o "$TMPDIR/exec_posix_test.go" "$testfile" < ${./exec-credentials.patch}
-        printf '{"Replace":{"%s":"%s"}}\n' "$testfile" "$TMPDIR/exec_posix_test.go" > overlay.json
-        go test -overlay=overlay.json -short -p "$NIX_BUILD_CORES" -timeout 10m std 2>&1 | tee "$out/results.log"
-      '';
+      (
+        ''
+          test "$EUID" -ne 0
+          export GOCACHE="$TMPDIR/go-cache" GOPATH="$TMPDIR/go"
+          export GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off GOMAXPROCS="$NIX_BUILD_CORES"
+        ''
+        + body
+      );
+  standard = goTest "openbsd-go-standard-tests" ''
+    mkdir -p "$out"
+    set -o pipefail
+    # Nix can run a build with a different group from the one in passwd.
+    # Use the process credentials in TestCredentialNoSetGroups.
+    testfile="$(go env GOROOT)/src/os/exec/exec_posix_test.go"
+    patch --fuzz=0 -o "$TMPDIR/exec_posix_test.go" "$testfile" < ${./exec-credentials.patch}
+    printf '{"Replace":{"%s":"%s"}}\n' "$testfile" "$TMPDIR/exec_posix_test.go" > overlay.json
+    go test -overlay=overlay.json -short -p "$NIX_BUILD_CORES" -timeout 10m std 2>&1 | tee "$out/results.log"
+  '';
+  commands = goTest "openbsd-go-cmd-check" ''
+    go test -short -p "$NIX_BUILD_CORES" -timeout 10m cmd/...
+    touch "$out"
+  '';
   application =
     pkgs.runCommand "openbsd-shfmt-checks"
       {
@@ -71,6 +81,7 @@ in
     pure
     cgo
     standard
+    commands
     application
     ;
   all = pkgs.linkFarm "openbsd-go-tests" {
@@ -78,6 +89,7 @@ in
       pure
       cgo
       standard
+      commands
       application
       ;
     inherit (pkgs) shfmt patchelf;

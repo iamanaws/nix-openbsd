@@ -6,6 +6,7 @@
   writeText,
 }:
 let
+  cli = php.unwrapped;
   apcuPhp = php.withExtensions ({ all, ... }: [ all.apcu ]);
   medooPhp = php.withExtensions (
     { all, ... }:
@@ -48,6 +49,13 @@ let
   );
 in
 {
+  php-core = runCommand "openbsd-php-core" { nativeBuildInputs = [ cli ]; } ''
+    tar xf ${cli.src} --strip-components=1
+    export TEST_PHP_EXECUTABLE="$(command -v php)" REPORT_EXIT_STATUS=1
+    php run-tests.php -q --offline -j"$NIX_BUILD_CORES" tests/basic tests/classes tests/lang
+    touch "$out"
+  '';
+
   apcu = runCommand "openbsd-php-apcu" { } ''
     ${lib.getExe apcuPhp} -d apc.enable_cli=1 ${./apcu.php}
     touch "$out"

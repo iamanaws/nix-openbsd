@@ -1,5 +1,6 @@
 {
   lib,
+  runCommand,
   runCommandCC,
   bundler,
   ruby,
@@ -8,6 +9,13 @@ let
   inherit (ruby.gems) redcarpet;
 in
 {
+  ruby-bootstrap = runCommand "openbsd-ruby-bootstrap" { nativeBuildInputs = [ ruby ]; } ''
+    tar xf ${ruby.src} --strip-components=1
+    test -e bootstraptest/test_literal.rb
+    ruby bootstraptest/runner.rb --ruby="$(command -v ruby)" -j"$NIX_BUILD_CORES"
+    touch "$out"
+  '';
+
   redcarpet =
     runCommandCC "openbsd-bundler-redcarpet"
       {
