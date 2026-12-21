@@ -80,6 +80,16 @@ let
   );
   members = {
     inherit system packages;
+    toolchains = pkgs.linkFarm "${name}-toolchains" {
+      inherit (native)
+        cabal-install
+        cargo
+        ghc
+        nodejs
+        rustc
+        zig
+        ;
+    };
     builder-base = flake.inputs.builderBase.packages.x86_64-linux.native-system;
     installer = flake.packages.x86_64-linux.native-nix-binary-tarball;
   };

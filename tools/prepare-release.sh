@@ -52,4 +52,4 @@ if "$upload"; then
     cachix push --compression-method zstd --compression-level "$compressionLevel" nix-openbsd "$release"
     python3 "$project/tests/cache/check.py" "$url" --release-bundle "$release"
 fi
-printf 'Release bundle: %s\nPackage bundle: %s/packages\n' "$out" "$out"
+printf 'Release bundle: %s\nPackage bundle: %s/packages\nToolchain bundle: %s/toolchains\n' "$out" "$out" "$out"

@@ -85,19 +85,21 @@ nix run .#cross-vm
 
 ## Cache maintenance
 
-Prepare the current checkout on amd64 Linux with KVM.
+Prepare the current checkout on amd64 Linux with KVM. If Node.js is missing
+from the cache, [build it first with an opted-in builder](vm.md#temporary-builder).
 
 ```sh
 nix run .#prepare-release
 ```
 
-The command builds both bundles, starting a temporary OpenBSD builder if needed.
-It checks their contents and rebuilds a custom SSH configuration and the
-release system on the previous image. The VM can reach only the signed test
-cache. It then boots the release and checks SSH and the Nix daemon.
+The command builds and checks the release bundle, starting a temporary OpenBSD
+builder if needed. It rebuilds a custom SSH configuration and the release system
+on the previous image. The VM can reach only the signed test cache. It then
+boots the release and checks SSH and the Nix daemon.
 The test cache and Cachix uploads use Zstd level 12.
-On success, `result-release` contains the system, builder base, installer and
-package bundle. `result-release/packages` retains
+On success, `result-release` contains the system, builder base, installer,
+packages and toolchains. `result-release/toolchains` retains GHC, Cabal,
+Rust, Cargo, Zig and Node.js. `result-release/packages` retains
 the [package inventory](../tools/cache-roots.nix) and the
 [release tools and sources](../tools/cache-bundle.nix).
 
@@ -107,10 +109,18 @@ To upload a published revision and check its public availability, run
 nix run .#prepare-release -- github:iamanaws/nix-openbsd/REVISION --upload
 ```
 
-Update the `openbsd-<release>` and `openbsd-<release>-packages` pins after this
-passes. Keep one revision per pin and one revision of the latest single-user
-installer. Record the installer digest in [SHA256](../SHA256). Give superseded
-pins one day of retention. Development builds stay unpinned.
+After verification, update all four pins from the same release bundle.
+
+| Cachix pin | Local path |
+| --- | --- |
+| `openbsd-<release>` | `result-release` |
+| `openbsd-<release>-packages` | `result-release/packages` |
+| `openbsd-<release>-toolchains` | `result-release/toolchains` |
+| `installer` | `result-release/installer` |
+
+Keep one revision per pin. Record the single-user installer digest in
+[SHA256](../SHA256). Give superseded pins one day of retention.
+Development builds stay unpinned.
 
 ## OpenBSD errata
 
