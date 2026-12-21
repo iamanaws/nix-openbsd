@@ -30,6 +30,11 @@ def configure(guest, public_key, wxneeded=False):
     mount_options = "async,wxallowed" if wxneeded else "async"
     commands = [
         "/etc/rc.d/nix_daemon stop",
+        # Minimal images can lack the localhost entries expected by package tests.
+        (
+            "test -e /etc/hosts || test -L /etc/hosts || "
+            "(umask 022; printf '%s\\n' '::1 localhost' '127.0.0.1 localhost' > /etc/hosts)"
+        ),
         "echo '/ *' | disklabel -w -A -T- sd1",
         "newfs /dev/rsd1a",
         "mkdir -p /mnt && mount -o async /dev/sd1a /mnt",

@@ -44,7 +44,12 @@ let
         export GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off GOMAXPROCS="$NIX_BUILD_CORES"
         mkdir -p "$out"
         set -o pipefail
-        go test -short -p "$NIX_BUILD_CORES" -timeout 10m std 2>&1 | tee "$out/results.log"
+        # Nix can run a build with a different group from the one in passwd.
+        # Use the process credentials in TestCredentialNoSetGroups.
+        testfile="$(go env GOROOT)/src/os/exec/exec_posix_test.go"
+        patch --fuzz=0 -o "$TMPDIR/exec_posix_test.go" "$testfile" < ${./exec-credentials.patch}
+        printf '{"Replace":{"%s":"%s"}}\n' "$testfile" "$TMPDIR/exec_posix_test.go" > overlay.json
+        go test -overlay=overlay.json -short -p "$NIX_BUILD_CORES" -timeout 10m std 2>&1 | tee "$out/results.log"
       '';
   application =
     pkgs.runCommand "openbsd-shfmt-checks"
