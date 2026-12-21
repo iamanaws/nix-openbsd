@@ -3,6 +3,26 @@
     "builderBase": {
       "inputs": {
         "builderBase": "builderBase_2",
+        "nixbsd": "nixbsd_3"
+      },
+      "locked": {
+        "lastModified": 1797824622,
+        "narHash": "sha256-P9Ee2MoaBHcctCRBm/1J8OtRbK9euEOKDluI7xE3up4=",
+        "owner": "iamanaws",
+        "repo": "nix-openbsd",
+        "rev": "015b90e2a7fbd9158b0085c3c38d4bc1c758b7fd",
+        "type": "github"
+      },
+      "original": {
+        "owner": "iamanaws",
+        "ref": "openbsd-8.0-r4",
+        "repo": "nix-openbsd",
+        "type": "github"
+      }
+    },
+    "builderBase_2": {
+      "inputs": {
+        "builderBase": "builderBase_3",
         "nixbsd": "nixbsd_2"
       },
       "locked": {
@@ -20,7 +40,7 @@
         "type": "github"
       }
     },
-    "builderBase_2": {
+    "builderBase_3": {
       "inputs": {
         "nixbsd": "nixbsd"
       },
@@ -81,6 +101,20 @@
         "url": "https://flakehub.com/f/edolstra/flake-compat/1.tar.gz"
       }
     },
+    "flake-compat_4": {
+      "locked": {
+        "lastModified": 1733328505,
+        "narHash": "sha256-NeCCThCEP3eCl2l/+27kNNK7QrwZB1IJCrXfrbv5oqU=",
+        "rev": "ff81ac966bb2cae68946d5ed5fc4994f96d0ffec",
+        "revCount": 69,
+        "type": "tarball",
+        "url": "https://api.flakehub.com/f/pinned/edolstra/flake-compat/1.1.0/01948eb7-9cba-704f-bbf3-3fa956735b52/source.tar.gz"
+      },
+      "original": {
+        "type": "tarball",
+        "url": "https://flakehub.com/f/edolstra/flake-compat/1.tar.gz"
+      }
+    },
     "nixbsd": {
       "inputs": {
         "flake-compat": "flake-compat",
@@ -125,6 +159,26 @@
       "inputs": {
         "flake-compat": "flake-compat_3",
         "nixpkgs": "nixpkgs_3"
+      },
+      "locked": {
+        "lastModified": 1797191479,
+        "narHash": "sha256-Ab9udeGM5ubDmOLLw759ErU2uOdTYB6NAUQD5Xxbodk=",
+        "owner": "iamanaws",
+        "repo": "nixbsd",
+        "rev": "6bebdbf741b700b65ceaaace3a11b4cf222b6fd0",
+        "type": "github"
+      },
+      "original": {
+        "owner": "iamanaws",
+        "ref": "openbsd",
+        "repo": "nixbsd",
+        "type": "github"
+      }
+    },
+    "nixbsd_4": {
+      "inputs": {
+        "flake-compat": "flake-compat_4",
+        "nixpkgs": "nixpkgs_4"
       },
       "locked": {
         "lastModified": 1797830256,
@@ -175,6 +229,22 @@
     },
     "nixpkgs_3": {
       "locked": {
+        "lastModified": 1796878850,
+        "narHash": "sha256-TlmpqH6o1ciXoNPdBIHY8RT2AiH9EOpE5wBr7PCz4eI=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "aa994752b26810444f71141fd14eb427c0748824",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "aa994752b26810444f71141fd14eb427c0748824",
+        "type": "github"
+      }
+    },
+    "nixpkgs_4": {
+      "locked": {
         "lastModified": 1797811048,
         "narHash": "sha256-zYdoeTqY3DXGMJt2edXKiI/55A30+XC92thtH8eWxZo=",
         "owner": "NixOS",
@@ -192,7 +262,7 @@
     "root": {
       "inputs": {
         "builderBase": "builderBase",
-        "nixbsd": "nixbsd_3"
+        "nixbsd": "nixbsd_4"
       }
     }
   },
