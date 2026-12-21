@@ -251,8 +251,9 @@ import base.path {
               localeData = openbsdFinal.callPackage ./locale-data.nix { };
               # Updating runtime Python must not invalidate the BSD source trees through rsync.
               mkDerivation = openbsdPrev.mkDerivation.override { inherit (base) rsync; };
-              boot-config = (openbsdPrev.boot-config.override { compatHook = null; }).overrideAttrs (old: {
-                # Native OpenBSD supplies the libc interfaces emulated by the Linux hook.
+              boot-config = openbsdPrev.boot-config.overrideAttrs (old: {
+                # Only Linux needs the OpenBSD compatibility headers.
+                buildInputs = [ ];
                 meta = old.meta // {
                   platforms = prev.lib.platforms.openbsd;
                 };

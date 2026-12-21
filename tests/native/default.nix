@@ -211,7 +211,7 @@ let
         ++ host.lz4.patches
         ++ host.rsync.patches
         ++ host.expect.patches
-        ++ host.openbsd.libcMinimal.patches
+        ++ pkgs.openbsd.libcMinimal.patches
         ++ host.openbsd.make-rules.patches
         ++ host.openbsd.csu.patches
         # Includes the ENODATA fix also needed by OpenBSD's native Kerberos.

@@ -16,8 +16,8 @@ stdenv.mkDerivation {
   nativeBuildInputs = [
     byacc
     flex
-  ]
-  ++ lib.optionals stdenv.hostPlatform.isLinux [ openbsd.compatHook ];
+  ];
+  buildInputs = lib.optional stdenv.hostPlatform.isLinux openbsd.compat;
   strictDeps = true;
   unpackPhase = ''
     runHook preUnpack

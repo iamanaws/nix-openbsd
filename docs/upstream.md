@@ -22,7 +22,7 @@ before removing the corresponding local adapters.
 
 ### OpenBSD cross builds
 
-Review the [fork's package overrides](https://github.com/iamanaws/nixbsd/blob/6bebdbf741b700b65ceaaace3a11b4cf222b6fd0/overlays/openbsd.nix)
+Review the [fork's package overrides](https://github.com/iamanaws/nixbsd/blob/00e478815782cb9ce0ad32f3a36dae68cfb322b6/overlays/openbsd.nix)
 for Nixpkgs. Build a consumer before dropping a linker workaround. Several
 libraries built successfully even when consumers could not link them.
 
@@ -36,7 +36,7 @@ libraries built successfully even when consumers could not link them.
 | MIT Kerberos | Propose linking shared libraries with the [compiler driver](../pkgs/openbsd/krb5-openbsd-shared.patch) to resolve `__guard_local`. |
 | ngtcp2 | The examples need `IP_PKTINFO`. FreeBSD's `ENABLE_LIB_ONLY` setting built both libraries on OpenBSD. |
 | gawk, cmocka | Expose `u_int` with `_BSD_SOURCE` for gawk and cmocka's uptime example. |
-| OpenSSL, libxcrypt | Check explicit libc linkage. |
+| libxcrypt | Check explicit libc linkage. |
 | Perl | Correct the false `clock_nanosleep` detection that breaks `Time::HiRes` on 8.0. |
 | Git | Restore Rust in cross-built `gitMinimal` when Rust's standard library links with `libc++abi` and `compiler_rt`. |
 
