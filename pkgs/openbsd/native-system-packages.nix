@@ -245,6 +245,11 @@ import base.path {
                 --replace-fail '#include <sys/event.h>' '#include <sys/types.h>\n#include <sys/event.h>'
             '';
           });
+          # Redis uses libc on OpenBSD. The system jemalloc dependency is unused.
+          redis = (prev.redis.override { useSystemJemalloc = false; }).overrideAttrs (old: {
+            # Link test modules through the compiler so they get the stack protector startup code.
+            makeFlags = old.makeFlags ++ [ "LD=$(CC)" ];
+          });
           openssh = prev.openssh.overrideAttrs (old: {
             # Disabled regression tests still pull in libredirect, which needs sys/xattr.h.
             preCheck = if old.doCheck or false then old.preCheck else "";
