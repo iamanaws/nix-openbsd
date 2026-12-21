@@ -96,6 +96,32 @@ daemon or boot selection to undo.
 Single-user Nix manages its store and profiles. OpenBSD continues to manage
 the kernel, base system and services.
 
+If an import reports `No space left on device`, free space on the filesystem
+holding `/nix/store` and retry the import. On a 4 GiB OpenBSD 8.0 VM, both
+Nix 2.36.0 and 2.36.1 returned status 1 and left the incomplete path
+unregistered. The same signed path passed verification after the retry.
+
+### Experimental daemon trial
+
+On a separate stock OpenBSD 8.0 VM, a root-owned installation of Nix 2.36.1
+used two dedicated build accounts in the `nixbld` group and the following
+`/etc/rc.d/nix_daemon` script. The default profile and accounts were
+provisioned separately. The single-user installer does not set them up.
+
+```sh
+#!/bin/ksh
+daemon="/nix/var/nix/profiles/default/bin/nix-daemon"
+. /etc/rc.d/rc.subr
+rc_bg=YES
+rc_reload=NO
+rc_cmd "$1"
+```
+
+The service started at boot. A regular user with `NIX_REMOTE=daemon`
+verified a signed cache path and ran builds before and after
+`rcctl restart nix_daemon`. Both builds ran as `_nixbld1`. The trial also
+checked that `rcctl stop nix_daemon` stopped the service.
+
 ## Convert an existing installation
 
 [Single-user Nix](#install-nix-alongside-the-stock-system) runs alongside stock

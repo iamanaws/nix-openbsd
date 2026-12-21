@@ -69,7 +69,7 @@ A cached test can reuse their outputs.
 | --- | --- |
 | Isolation | Sandboxing is opt-in and disabled by default. Process/IPC namespaces and TCP state remain shared; see [platform limits](build-isolation.md#limits). |
 | Hosts | ARM Linux and Apple Silicon launcher runtime checks are pending. |
-| Nix | Full upstream suites have not run. BLAKE3 uses its non-TBB implementation. On a stock host with a full root filesystem, a single-user cache import reported ENOSPC and then crashed; this error path remains unresolved. |
+| Nix | Full upstream suites have not run. BLAKE3 uses its non-TBB implementation. The earlier crash after ENOSPC did not recur on stock OpenBSD 8.0 with Nix 2.36.0 or 2.36.1. Both verified the import after space was freed. The [daemon trial](installation.md#experimental-daemon-trial) used a separate multi-user setup. |
 | Installation | Stock-host declarative services and conversion to a Nix-managed base are not implemented. See [installation](installation.md). |
 | Base updates | The [release registries](../pkgs/openbsd/errata) cover selected errata. A full native `-current` generation and rollback are pending. |
 | Toolchains | Go race detection and the full-length standard-library and command tests have not run. Compiler-rt coverage is limited to builtins, excluding sanitizers. |

@@ -30,12 +30,12 @@ Keep the sandbox opt-in. Shared kernel state and routing domains impose
 
 ## Existing installations
 
-Extend the tested single-user [Nix bootstrap](installation.md) with native
-multi-user daemon integration. Add selected-service activation using `rc.d`
+Turn the [stock daemon trial](installation.md#experimental-daemon-trial)
+into a multi-user installer. Add selected-service activation using `rc.d`
 on the stock base. Develop and test an in-place conversion that preserves
 existing filesystems and keeps stock OpenBSD available as a boot option.
-Reproduce and fix the single-user cache import crash after ENOSPC on a full
-stock root filesystem.
+Investigate the earlier crash after ENOSPC if it recurs. Single-user imports
+recovered on Nix 2.36.0 and 2.36.1 in the 4 GiB VM test.
 
 ## Installation and recovery media
 
