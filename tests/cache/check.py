@@ -82,7 +82,7 @@ def main():
     parser.add_argument("--report", help="write the full JSON availability report")
     parser.add_argument("--release-bundle", type=Path, help="check the full inventory against a built release bundle")
     parser.add_argument(
-        "--bootstrap", action="store_true", help="also check the seed outputs required during evaluation"
+        "--bootstrap", action="store_true", help="also check the cross-built seed outputs used to bootstrap stdenv"
     )
     parser.add_argument(
         "--cross", action="store_true", help="also check the selected cross-built packages and stock release media"

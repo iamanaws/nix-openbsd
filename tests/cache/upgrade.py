@@ -90,21 +90,13 @@ def main():
     installable = args.target + "#native-system"
     trust = "--no-accept-flake-config" if args.cache else "--accept-flake-config"
 
+    evaluate = ["nix", "eval", "--log-format", "raw", trust, "--raw"]
+
     def custom_eval(reference):
-        return [
-            "nix",
-            "eval",
-            "--log-format",
-            "raw",
-            trust,
-            "--raw",
-            reference + "#lib.mkNativeSystem",
-            "--apply",
-            CUSTOM_SYSTEM,
-        ]
+        return [reference + "#lib.mkNativeSystem", "--apply", CUSTOM_SYSTEM]
 
     # Keep the derivations on the host so we can inspect the guest's build plan.
-    custom_drv = subprocess.check_output(custom_eval(args.target), stdin=subprocess.DEVNULL, text=True)
+    custom_drv = subprocess.check_output(evaluate + custom_eval(args.target), stdin=subprocess.DEVNULL, text=True)
     system = subprocess.check_output(
         ["nix", "eval", "--accept-flake-config", "--raw", installable + ".outPath"], text=True
     )
@@ -127,7 +119,10 @@ def main():
             text=True,
         )
     sources = locked_sources(reference) if args.cache else []
-    target = shlex.quote(reference + "#native-system")
+    # With the locked sources in place, evaluation must work without downloading the seed.
+    if args.cache:
+        evaluate += ["--offline", "--no-eval-cache"]
+    target = reference + "#native-system.drvPath"
     network = []
     cache = "http://10.0.2.100"
     os.environ["NIX_VM_ACCEL"] = "kvm"
@@ -159,12 +154,12 @@ def main():
                     for source in sources:
                         guest.run(shlex.join(["nix", "copy", "--log-format", "raw", "--from", cache, source]))
                 # Check a user's rebuild before the published closure warms the store.
-                guest.run(f"custom=$({shlex.join(custom_eval(reference))} </dev/null)")
+                guest.run(f"custom=$({shlex.join(evaluate + custom_eval(reference))} </dev/null)")
                 guest.run(f'test "$custom" = {shlex.quote(custom_drv)}')
+                guest.run(f"systemDrv=$({shlex.join([*evaluate, target])} </dev/null)")
                 check_guest_plan(guest, '"$custom^out"')
                 guest.run(f"target={shlex.quote(system)}")
                 guest.run('! nix-store --check-validity "$target"')
-                guest.run(f"systemDrv=$(nix eval {trust} --raw {target}.drvPath </dev/null)")
                 check_guest_plan(guest, '"$systemDrv^out"')
                 guest.run('nix build --log-format raw --no-link "$custom^out"')
                 guest.run('nix build --log-format raw --no-link "$systemDrv^out"')

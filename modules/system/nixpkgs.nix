@@ -2,7 +2,6 @@
   nixbsd,
   project,
   referenceUsers,
-  publishedBootstrap,
 }:
 {
   config,
@@ -24,7 +23,7 @@ in
     activation
   ];
   imports = [
-    (import ./package-lookup.nix { inherit nixbsd publishedBootstrap; })
+    (import ./package-lookup.nix { inherit nixbsd; })
     (
       let
         base = import baseConfiguration moduleArgs;

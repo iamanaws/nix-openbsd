@@ -48,18 +48,12 @@
           openbsdBase.pkgs
         else
           import ./pkgs/openbsd/cross-packages.nix (packageSources // settings);
-      bootstrapFor =
-        settings: import ./pkgs/openbsd/native-bootstrap.nix { pkgs = crossPackagesFor settings; };
-      publishedBootstrap = import (builderBase + "/pkgs/openbsd/native-bootstrap.nix") {
-        pkgs = builderBase.nixosConfigurations.openbsd-base.pkgs;
-      };
       mkNativePackages =
         settings:
         import ./pkgs/openbsd/package-set.nix {
           inherit (packageSources) nixpkgs nixbsdSource;
-          inherit publishedBootstrap;
           inherit (settings) release errata;
-          seedMetadata = bootstrapFor settings;
+          seedMetadata = import ./pkgs/openbsd/native-bootstrap.nix { pkgs = crossPackagesFor settings; };
         } { };
       nativeSystemPackages = mkNativePackages stable;
       nativeNix = nativeSystemPackages.nix;
@@ -87,7 +81,6 @@
           inherit
             nixbsd
             referenceUsers
-            publishedBootstrap
             project
             ;
         };

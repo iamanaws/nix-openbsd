@@ -25,10 +25,10 @@ kernel's PID and System V IPC namespaces. [Configuration and limits](build-isola
 
 ## Cross-built bootstrap
 
-The [native package set](../pkgs/openbsd/package-set.nix) reuses published
-seed outputs by store path. When a seed output changes, Nix keeps the
-derivation it needs to rebuild that output on Linux. The
-[native bootstrap](bootstrap.md) replaces the seed tools on OpenBSD.
+The [native package set](../pkgs/openbsd/package-set.nix) keeps the cross
+derivations for the [bootstrap seed](bootstrap.md). Once the flake sources
+are available, Nix can evaluate the system offline, even after garbage
+collection removes the seed.
 
 The [standalone NixBSD tests](../tests/nixbsd/README.md) exercise the
 cross-built system with a temporary C compiler and local HTTPS fixtures.

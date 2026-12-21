@@ -251,7 +251,9 @@ python3 tests/cache/check.py path:"$PWD" --bootstrap --cross
 ```
 
 [Release preparation](development.md#cache-maintenance) runs the cold rebuild
-automatically. To repeat it against the public caches on amd64 Linux with KVM:
+automatically. After importing the locked sources, the guest evaluates both
+the published and custom systems offline before checking their build plans.
+To repeat the rebuild against the public caches on amd64 Linux with KVM:
 
 ```sh
 python3 tests/cache/upgrade.py github:iamanaws/nix-openbsd/openbsd-8.0 github:iamanaws/nix-openbsd/REVISION

@@ -2,7 +2,6 @@
 {
   nixpkgs,
   bootstrap,
-  seedMetadata ? bootstrap,
   release ? (import ./release.nix).default,
   errata ? ((import ./release.nix).get release).errata,
   localSystem ? "x86_64-openbsd",
@@ -270,8 +269,7 @@ import nixpkgs {
             );
           stage = mkStage tools {
             name = "stdenv-openbsd-native";
-            # Read names before attaching store contexts. Offline evaluation after
-            # GC must not fetch unused seed outputs just to forbid them.
+            # Forbid seed outputs without adding them as build inputs.
             disallowedRequisites = lib.unique (
               lib.concatMap (
                 pkg:
@@ -280,7 +278,7 @@ import nixpkgs {
                     builtins.attrValues pkg
                   )
                 )
-              ) (builtins.attrValues seedMetadata)
+              ) (builtins.attrValues bootstrap)
             );
             overrides = _: prev: {
               inherit (prevStage) nativeToolchain nativeTestPython;

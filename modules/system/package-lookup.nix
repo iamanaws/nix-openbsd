@@ -1,4 +1,4 @@
-{ nixbsd, publishedBootstrap }:
+{ nixbsd }:
 {
   config,
   lib,
@@ -13,9 +13,6 @@ let
         name = "source";
         sha256 = "${input.narHash}";
       })'';
-  bootstrapFile = builtins.toFile "openbsd-bootstrap.json" (
-    builtins.unsafeDiscardStringContext (builtins.toJSON publishedBootstrap)
-  );
   nixpkgs = pkgs.runCommand "nixpkgs-openbsd" { } ''
     mkdir "$out"
     # Preserve source imports such as <nixpkgs/lib>.
@@ -24,7 +21,6 @@ let
     rm -f "$out/default.nix" "$out/flake.nix" "$out/flake.lock"
     mkdir "$out/nix-openbsd"
     cp -R ${../../overlays} "$out/nix-openbsd/overlays"
-    cp ${bootstrapFile} "$out/bootstrap.json"
     cp -R ${../../pkgs} "$out/nix-openbsd/pkgs"
     ${lib.optionalString (
       config.openbsd.errata != null
@@ -33,7 +29,6 @@ let
     import ./nix-openbsd/pkgs/openbsd/package-set.nix {
       nixpkgs = ${source nixbsd.inputs.nixpkgs};
       nixbsdSource = ${source nixbsd};
-      publishedBootstrap = builtins.fromJSON (builtins.readFile ./bootstrap.json);
       release = ${builtins.toJSON config.openbsd.release};
       errata = ${if config.openbsd.errata == null then "null" else "./errata.json"};
     }

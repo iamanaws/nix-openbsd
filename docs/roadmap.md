@@ -16,10 +16,8 @@ Test installation, upgrade and rollback on a VM and on amd64 hardware.
 
 ## Bootstrap downloads
 
-At the next toolchain rebuild, defer [bootstrap seed](bootstrap.md) downloads
-until a build needs them. This changes native store paths and requires a
-cache rebuild. Verify that a fresh guest can evaluate the system without
-fetching the seed and complete a cold upgrade on the default VM disk.
+After the next toolchain rebuild, verify that a fresh guest can complete
+a cold upgrade on the default 4 GiB disk with the new cache.
 
 ## Nix sandbox backend
 

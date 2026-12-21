@@ -5,6 +5,10 @@ and libraries cross-compiled on Linux. OpenBSD uses the seed to build its
 own standard build environment, `stdenv`. Nix can then build packages on
 OpenBSD without the seed.
 
+Evaluating a package or system leaves the seed in the cache. Nix fetches
+seed outputs only when a build needs them. If a required seed output is
+missing from the cache and the local store, a Linux builder must produce it.
+
 ## Build stages
 
 The [bootstrap recipe](../pkgs/openbsd/native-packages.nix) replaces the
