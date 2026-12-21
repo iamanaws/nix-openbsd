@@ -238,6 +238,13 @@ import base.path {
             ];
           });
           inherit (integration) libedit;
+          dbus = prev.dbus.overrideAttrs (old: {
+            # OpenBSD's sys/event.h needs the types from sys/types.h in the kqueue probe.
+            postPatch = (old.postPatch or "") + ''
+              substituteInPlace meson.build \
+                --replace-fail '#include <sys/event.h>' '#include <sys/types.h>\n#include <sys/event.h>'
+            '';
+          });
           openssh = prev.openssh.overrideAttrs (old: {
             # Disabled regression tests still pull in libredirect, which needs sys/xattr.h.
             preCheck = if old.doCheck or false then old.preCheck else "";
