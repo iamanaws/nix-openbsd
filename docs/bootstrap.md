@@ -24,6 +24,10 @@ seed tools in stages. Each stage runs on OpenBSD.
 | `native-shell` | Native Clang | The remaining build tools and Perl |
 | `native` | Native Clang | Packages, Nix and the system |
 
+The runtime, compiler and shell stages reuse Autoconf, Automake and the
+autoreconf hook from `native-tools`. The final package set rebuilds them
+with native Clang.
+
 Libc needs builtins from [compiler-rt](../pkgs/openbsd/native-compiler-rt.nix).
 The bootstrap builds compiler-rt without libc first, then rebuilds it with
 libc for thread-local storage. The intermediate

@@ -195,6 +195,10 @@ import nixpkgs {
         in
         mkStage (tools // libraries // runtimes) {
           name = "stdenv-openbsd-native-runtimes";
+          # Reuse Autotools from native-tools until the final package set rebuilds them.
+          overrides = _: _: {
+            inherit (prevStage) autoconf automake autoreconfHook;
+          };
         }
       )
       (
@@ -215,6 +219,7 @@ import nixpkgs {
             _: prev:
             rebuildShell prev
             // {
+              inherit (prevStage) autoconf automake autoreconfHook;
               nativeToolchain = toolchain;
               nativeTestPython = python3;
             };
@@ -233,6 +238,7 @@ import nixpkgs {
         mkStage tools {
           name = "stdenv-openbsd-native-shell";
           overrides = _: prev: {
+            inherit (prevStage) autoconf automake autoreconfHook;
             inherit (prevStage) nativeToolchain nativeTestPython;
             perlNative = bootstrapPerl prev.perl5;
           };
