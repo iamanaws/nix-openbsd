@@ -250,6 +250,28 @@ import base.path {
             # Link test modules through the compiler so they get the stack protector startup code.
             makeFlags = old.makeFlags ++ [ "LD=$(CC)" ];
           });
+          postgresqlVersions = prev.postgresqlVersions // {
+            postgresql_18 =
+              (prev.postgresqlVersions.postgresql_18.override {
+                llvmPackages = final.nativeToolchain.packages;
+                # OpenBSD's uuid_create only generates version 4 UUIDs.
+                libuuid = final.libossp_uuid;
+              }).overrideAttrs
+                (old: {
+                  configureFlags = lib.remove "--with-uuid=e2fs" old.configureFlags ++ [
+                    "--with-uuid=ossp"
+                    # The OpenBSD configure fallback adds -lcurses even when readline links alone.
+                    "pgac_cv_check_readline=-lreadline"
+                  ];
+                  # The linker wrapper misses the versioned libuuid.so when linking uuid-ossp.
+                  makeFlags = (old.makeFlags or [ ]) ++ [ "UUID_LIBS=-Wl,-rpath,${final.libossp_uuid}/lib -luuid" ];
+                  # Concurrent check-world groups fail to start their temporary clusters.
+                  enableParallelChecking = false;
+                });
+          };
+          postgresqlJitVersions = prev.postgresqlJitVersions // {
+            postgresql_18_jit = final.postgresql_18.withJIT;
+          };
           openssh = prev.openssh.overrideAttrs (old: {
             # Disabled regression tests still pull in libredirect, which needs sys/xattr.h.
             preCheck = if old.doCheck or false then old.preCheck else "";
