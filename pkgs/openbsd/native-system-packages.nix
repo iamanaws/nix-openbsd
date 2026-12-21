@@ -27,16 +27,6 @@ import base.path {
               pkgs = final;
               inherit go;
             };
-          llvm22Packages =
-            llvmTargets:
-            (import ./native-toolchain.nix {
-              pkgs = prev;
-              python3 = base.nativeTestPython;
-              llvmPackages = prev.llvmPackages_22;
-              # This package set has no bootstrap stages; use its native build tools.
-              tools = prev;
-              inherit llvmTargets;
-            }).packages;
           # The esbuild JavaScript API requires a binary matching its lockfile version.
           esbuildFor =
             version: hash:
@@ -212,9 +202,16 @@ import base.path {
               } luarocks_bootstrap;
             };
           };
-          llvmPackages_22 = llvm22Packages "X86";
-          # Zig links the backends for every default LLVM target.
-          zig_0_17 = (prev.zig_0_17.override { llvmPackages = llvm22Packages "all"; }).overrideAttrs (old: {
+          # Share the kernel toolchain with Zig, which needs every default LLVM target.
+          llvmPackages_22 =
+            (import ./native-toolchain.nix {
+              pkgs = prev;
+              python3 = base.nativeTestPython;
+              llvmPackages = prev.llvmPackages_22;
+              tools = prev;
+              llvmTargets = "all";
+            }).packages;
+          zig_0_17 = (prev.zig_0_17.override { llvmPackages = final.llvmPackages_22; }).overrideAttrs (old: {
             patches = old.patches ++ [
               ./zig-native-libc.patch
               ./zig-openbsd-ibt.patch
