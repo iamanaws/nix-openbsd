@@ -25,6 +25,46 @@ Directories default to `0755`, owned by `root:wheel`. Boot, live activation and
 rollback apply permissions without changing contents. Removing a declaration
 leaves the directory and data.
 
+## PostgreSQL
+
+For a new PostgreSQL 18 cluster accessible over a local socket, use
+
+```nix
+{ lib, pkgs, ... }:
+{
+  services.postgresql = {
+    enable = true;
+    package = pkgs.postgresql_18;
+    enableJIT = true;
+    settings.listen_addresses = lib.mkForce "";
+  };
+}
+```
+
+The default data directory for this version is `/var/lib/postgresql/18`.
+Rolling back a generation restores the service configuration. Database
+writes persist across the rollback.
+
+## Redis
+
+This instance accepts connections on `/run/redis_cache/redis.sock` and
+keeps its database in `/var/lib/redis_cache`.
+
+```nix
+{
+  services.redis.servers.cache = {
+    enable = true;
+    port = 0;
+    unixSocketPerm = 700;
+  };
+}
+```
+
+Keep `settings.set-proc-title` at its OpenBSD default of `false`. The
+`rc.d` script matches each instance by its original command line. The
+service account prepares the configuration, so it needs read access to
+`requirePassFile` if you set one.
+
 ## Administrative commands
 
 Native systems enable `security.doas` through the NixOS module and OpenBSD

@@ -78,7 +78,9 @@ A cached test can reuse their outputs.
 | Routing/VPNs | Two-router tests cover BGP and PSK IKEv2 traffic. Live switches cover OSPF, RIP and IKEv1 service changes. Protocol interoperability for those three, certificates and timed rekeying remain untested. |
 | DNS/NTP | Local fixtures do not validate DNSSEC or clock accuracy. |
 | Mail | Local Unix-socket delivery only; custom TCP listeners, relaying, TLS and filters are unvalidated. |
-| Inherited services | Native package builds currently block D-Bus (kqueue detection), fcron (`SO_PASSCRED`) and Redis (jemalloc tests). PostgreSQL live switching is untested. |
+| PostgreSQL 18.7 | On r4, all 762 checks passed with serial test groups and OSSP UUIDs. A local cluster generated version 1 and 4 UUIDs and ran a query with LLVM JIT. A managed cluster retained data through a live configuration change, reboot, rollback and another reboot. |
+| Redis | On r4, Redis 8.12.1 and 8.12.2 used libc and preserved data across a restart over a local socket. With 8.12.1, a live switch changed the timeout from 90 to 60 seconds. Rollback restored 90 seconds, and the latest value survived reboot. |
+| Inherited services | On r4, D-Bus passed six package tests with kqueue enabled. The system bus answered messages after activation and reboot with the same machine ID. Rollback stopped the daemon and removed its socket and PID file. The fcron build is blocked by `SO_PASSCRED`. |
 | Maintenance | No root-device backups, accounting or optional rdist validation. Mtree does not verify the store. |
 | Other packages | Bootstrap Perl disables crypt to break its libxcrypt cycle. Texinfo uses its Perl parser. Nixpkgs disables full coreutils checks on BSD; GNU make skips one `/bin/echo` test. AgentX exchanges are untested. |
 

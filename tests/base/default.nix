@@ -86,6 +86,26 @@ let
     modules = [ { networking.interfaces.vio0.useDHCP = true; } ];
   };
   imageOnly = native.extendModules { modules = [ { system.switch.enable = false; } ]; };
+  withServices =
+    (native.extendModules {
+      modules = [
+        {
+          services = {
+            dbus.enable = true;
+            postgresql = {
+              enable = true;
+              package = native.pkgs.postgresql_18;
+              enableJIT = true;
+            };
+            redis.servers = {
+              "".enable = true;
+              cache.enable = true;
+            };
+          };
+        }
+      ];
+    }).config;
+  directories = withServices.services.tempfiles.directories;
   liveServices =
     (flake.nixosConfigurations.openbsd-native.extendModules {
       modules = [
@@ -118,6 +138,18 @@ assert
 assert !liveServices.sshd.reload;
 assert builtins.elem "ssh/sshd_config" liveServices.sshd.files;
 assert lib.hasInfix "/bin/sshd" liveServices.sshd.check;
+assert !(native.config.openbsd.rc.services ? dbus);
+assert directories."/run/dbus".user == "root";
+assert directories ? "/var/lib/dbus";
+assert lib.hasInfix "/run/dbus/system_bus_socket" withServices.init.services.dbus.postStop;
+assert directories."/var/lib/postgresql/18".user == "postgres";
+assert directories."/var/lib/postgresql/18".mode == "0700";
+assert lib.hasInfix "MAINPID=" withServices.init.services.postgresql.postStart;
+assert !(native.config.services.tempfiles.directories ? "/run/redis");
+assert directories."/run/redis".user == "redis";
+assert directories."/var/lib/redis_cache".user == "redis_cache";
+assert !withServices.services.redis.servers.cache.settings.set-proc-title;
+assert lib.hasInfix "rc_exec" withServices.openbsd.rc.services.redis_cache.hooks.rc_pre;
 assert hasTool base "rcctl";
 assert hasTool native "rcctl" && lib.all (hasTool native) diagnostics;
 assert hasTool minimal "rcctl" && !lib.any (hasTool minimal) diagnostics;
