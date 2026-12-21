@@ -202,7 +202,7 @@ let
     common
     // {
       name = "libagentx-native-${nonce}";
-      src = store env.source;
+      src = store env.src;
       nativeBuildInputs = [
         (nixpkgs + "/pkgs/os-specific/bsd/setup-hook.sh")
         (nixpkgs + "/pkgs/os-specific/bsd/openbsd/pkgs/openbsdSetupHook/setup-hook.sh")
@@ -216,11 +216,7 @@ let
       HOST_SH = stdenv.shell;
       CPP = "cpp";
       makeFlags = [ "NOPROFILE=yes" ];
-      # OpenBSD appends the section number; openbsdSetupHook omits the final /man.
-      preConfigure = ''
-        makeFlagsArray+=("MANDIR=$out/share/man/man")
-      '';
-      inherit (env) preInstall;
+      inherit (env) preIncludes;
       postFixup = ''
         test -s "$out/include/agentx.h"
         test -s "$out/lib/libagentx.a"

@@ -55,7 +55,6 @@ final: prev:
       lastcomm = openbsdFinal.callPackage ../pkgs/openbsd/lastcomm.nix { };
       ipsecctl = openbsdFinal.callPackage ../pkgs/openbsd/ipsecctl.nix { };
       isakmpd = openbsdFinal.callPackage ../pkgs/openbsd/isakmpd.nix { };
-      libagentx = openbsdFinal.callPackage ../pkgs/openbsd/libagentx.nix { };
       libedit = openbsdFinal.callPackage ../pkgs/openbsd/libedit.nix { };
       libkeynote = openbsdFinal.callPackage ../pkgs/openbsd/libkeynote.nix { };
       lockspool = openbsdFinal.callPackage ../pkgs/openbsd/lockspool.nix { };
@@ -83,10 +82,6 @@ final: prev:
       sensorsd = openbsdFinal.callPackage ../pkgs/openbsd/sensorsd.nix { };
       signify = openbsdFinal.callPackage ../pkgs/openbsd/signify.nix { };
       smtpd = openbsdFinal.callPackage ../pkgs/openbsd/smtpd.nix { };
-      snmp = openbsdFinal.callPackage ../pkgs/openbsd/snmp.nix { };
-      snmp_mibs = openbsdFinal.callPackage ../pkgs/openbsd/snmp_mibs.nix { };
-      snmpd = openbsdFinal.callPackage ../pkgs/openbsd/snmpd.nix { };
-      snmpd_metrics = openbsdFinal.callPackage ../pkgs/openbsd/snmpd_metrics.nix { };
       sort = openbsdFinal.callPackage ../pkgs/openbsd/sort.nix { };
       syslogc = openbsdFinal.callPackage ../pkgs/openbsd/syslogc.nix { };
       syslogd = openbsdPrev.syslogd.overrideAttrs (old: {

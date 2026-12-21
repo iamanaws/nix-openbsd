@@ -50,6 +50,9 @@ in
     in
     {
       wrapperDir = openbsdPrev.wrapperDir or (import ../pkgs/openbsd/runtime-paths.nix).wrapperDir;
+      localeData = final.buildPackages.callPackage ../pkgs/openbsd/locales.nix {
+        inherit (openbsdFinal) source version;
+      };
       vi = openbsdFinal.callPackage ../pkgs/openbsd/vi.nix { };
       kbd = openbsdFinal.callPackage ../pkgs/openbsd/kbd.nix { };
       ksh = openbsdFinal.callPackage ../pkgs/openbsd/ksh.nix { };

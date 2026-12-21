@@ -86,14 +86,7 @@ let
     ];
   };
   inherit (system) pkgs;
-  locales = host.callPackage ../../pkgs/openbsd/locales.nix {
-    inherit (pkgs.openbsd) source version;
-  };
-  recipe = import ../../pkgs/openbsd/libagentx.nix {
-    inherit (pkgs) lib;
-    mkDerivation = attrs: attrs;
-  };
-  source = (pkgs.openbsd.callPackage ../../pkgs/openbsd/libagentx.nix { }).src;
+  locales = pkgs.openbsd.localeData;
   # openbsd.makeMinimal uses buildPackages; this make must run in the guest.
   make = (pkgs.netbsd.makeMinimal.override { make-rules = pkgs.openbsd.make-rules; }).overrideAttrs {
     # Configure otherwise embeds the Linux sh found in the build environment.
@@ -228,8 +221,7 @@ let
         pkgs.netbsd.tsort
         pkgs.openbsd.lorder
       ];
-      inherit source;
-      inherit (recipe) path preInstall;
+      inherit (pkgs.openbsd.libagentx) src path preIncludes;
     }
   );
   guestLauncher = pkgs.writeShellScriptBin "test-openbsd-native" ''

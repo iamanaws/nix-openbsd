@@ -111,7 +111,6 @@
             }
           )
           ./modules/system/generations.nix
-          ./modules/system/locale.nix
         ];
         documentation = {
           man = {

@@ -1,6 +1,9 @@
 { lib, pkgs, ... }:
 {
-  imports = [ ../services ];
+  imports = [
+    ../services
+    ../system/locale.nix
+  ];
 
   nixpkgs.overlays = [ (import ../../overlays/openbsd.nix) ];
   # Use the maintained caches; the inherited NixBSD cache no longer resolves.
