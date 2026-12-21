@@ -1,17 +1,8 @@
-{
-  lib,
-  mkDerivation,
-  libm,
-}:
-
+{ mkDerivation }:
 mkDerivation {
   path = "sbin/ping";
-  buildInputs = [ libm ];
 
-  postPatch = ''
-    sed -i '/DPADD/d; /BINMODE/d' "$BSDSRCDIR/sbin/ping/Makefile"
-  '';
+  makeFlags = [ "BINMODE=0555" ];
 
   meta.mainProgram = "ping";
-  meta.platforms = lib.platforms.openbsd;
 }

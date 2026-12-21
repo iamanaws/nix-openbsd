@@ -1,6 +1,7 @@
 {
   lib,
   mkDerivation,
+  bsdSetupHook,
   perl,
   oksh,
   coreutils,
@@ -84,7 +85,7 @@ mkDerivation {
     "etc/changelist"
   ];
   noCC = true;
-  dontConfigure = true;
+  nativeBuildInputs = [ bsdSetupHook ];
   dontBuild = true;
   skipIncludesPhase = true;
 
@@ -110,8 +111,5 @@ mkDerivation {
     runHook postInstall
   '';
 
-  meta = {
-    description = "OpenBSD daily, weekly, monthly and security scripts";
-    platforms = lib.platforms.openbsd;
-  };
+  meta.description = "OpenBSD daily, weekly, monthly and security scripts";
 }

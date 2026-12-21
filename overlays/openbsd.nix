@@ -43,7 +43,6 @@ final: prev:
       dump = openbsdFinal.callPackage ../pkgs/openbsd/dump.nix { };
       fdisk = openbsdPrev.fdisk.overrideAttrs (old: {
         patches = (old.patches or [ ]) ++ [ ../pkgs/openbsd/fdisk-readonly.patch ];
-        buildInputs = (old.buildInputs or [ ]) ++ [ openbsdFinal.libutil ];
       });
       find = openbsdFinal.callPackage ../pkgs/openbsd/find.nix { };
       growfs = openbsdFinal.callPackage ../pkgs/openbsd/growfs.nix { };

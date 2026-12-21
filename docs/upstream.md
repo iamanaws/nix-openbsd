@@ -64,7 +64,6 @@ libraries built successfully even when consumers could not link them.
 | `fdisk-readonly.patch` | Propose loading the boot-code template only for write and interactive operations. The native security report exercises read-only access. |
 | [whereis](../pkgs/openbsd/whereis-path.patch) | Keep profile lookup local. Stock OpenBSD searches standard directories, while Nix profiles expose programs through `PATH`. |
 | `librthread-private-semaphores.patch` | Propose separating private futex wakeups after fork. Preserve shared and named semaphore behavior. |
-| [dhcpleased and slaacd](../overlays/nixbsd.nix) | Add libutil to both Nixpkgs recipes for OpenBSD 8.0's `getexecpath`. |
 | DHCP renewal | Ask OpenBSD about publishing updated DNS servers on renewal. `dhcpleased` records the new servers but only publishes a resolver proposal on acquisition or reacquisition. |
 | `mandoc-pledge.patch` | Compare OpenBSD's source and errata before proposing the `tmppath` replacement to mandoc. |
 | [GMP amd64](../pkgs/openbsd/gmp) | The seven [ports patches](https://github.com/openbsd/ports/tree/a0405f41a19c7b630930de0591709614ffcc375f/devel/gmp) passed 199 tests with one skip on Intel with indirect branch tracking (IBT). Repeat fat dispatch and arithmetic checks on a different CPU family before changing the generic bootstrap default. |

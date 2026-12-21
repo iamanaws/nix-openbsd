@@ -1,4 +1,4 @@
-{ lib, mkDerivation }:
+{ mkDerivation }:
 mkDerivation {
   pname = "whereis";
   path = "usr.bin/which";
@@ -13,5 +13,4 @@ mkDerivation {
   ];
 
   meta.mainProgram = "whereis";
-  meta.platforms = lib.platforms.openbsd;
 }

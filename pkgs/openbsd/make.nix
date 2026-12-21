@@ -1,7 +1,5 @@
 {
-  lib,
   mkDerivation,
-  libutil,
   flex,
 }:
 mkDerivation {
@@ -10,10 +8,8 @@ mkDerivation {
     "share/mk"
     "regress/usr.bin/make"
   ];
-  buildInputs = [ libutil ];
   makeFlags = [
     "HOSTCC=cc"
-    "LIBUTIL="
     "LDSTATIC="
   ];
   postPatch = ''
@@ -38,5 +34,4 @@ mkDerivation {
   '';
 
   meta.mainProgram = "make";
-  meta.platforms = lib.platforms.openbsd;
 }

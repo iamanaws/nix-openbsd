@@ -4,29 +4,27 @@
   byacc,
   libevent,
   libressl,
-  libutil,
   zlib,
   coreutils,
   gzip,
   mail-local,
 }:
-
 mkDerivation {
   path = "usr.sbin/smtpd";
   # The service grants setgid through its sendmail wrapper.
-  makeFlags = [ "BINMODE=555" ];
+  makeFlags = [
+    "BINMODE=0555"
+    "LIBZ="
+  ];
   buildInputs = [
     libevent
     libressl
-    libutil
     zlib
   ];
   extraNativeBuildInputs = [ byacc ];
 
   postPatch = ''
-    for smtpdMakefile in "$BSDSRCDIR"/usr.sbin/smtpd/*/Makefile*; do
-      sed -i '/DPADD/d; /^RELINK=/d' "$smtpdMakefile"
-    done
+    sed -i '/^RELINK=/d' usr.sbin/smtpd/*/Makefile*
     # All native programs are installed in bin, including the 8.0 privsep helpers.
     for program in smtpd smtpd-ca smtpd-control smtpd-dispatcher smtpd-lka smtpd-queue smtpd-scheduler smtpctl smtp; do
       echo ".NOPATH: $program" >> "$BSDSRCDIR/usr.sbin/smtpd/$program/Makefile"
@@ -51,5 +49,4 @@ mkDerivation {
   '';
 
   meta.mainProgram = "smtpd";
-  meta.platforms = lib.platforms.openbsd;
 }

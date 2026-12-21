@@ -1,10 +1,8 @@
 {
-  lib,
   mkDerivation,
   libpcap,
   libressl,
 }:
-
 mkDerivation {
   path = "usr.sbin/tcpdump";
   extraPaths = [
@@ -18,10 +16,7 @@ mkDerivation {
     libressl
   ];
 
-  postPatch = ''
-    sed -i '/DPADD/d' "$BSDSRCDIR/usr.sbin/tcpdump/Makefile"
-  '';
+  makeFlags = [ "LIBPCAP=" ];
 
   meta.mainProgram = "tcpdump";
-  meta.platforms = lib.platforms.openbsd;
 }

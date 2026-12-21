@@ -17,5 +17,4 @@ mkDerivation {
 
   passthru.shellPath = "/bin/ksh";
   meta.mainProgram = "ksh";
-  meta.platforms = lib.platforms.openbsd;
 }

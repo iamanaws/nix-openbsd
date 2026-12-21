@@ -41,12 +41,6 @@ in
             mainProgram = name;
           };
         });
-      # OpenBSD 8.0 re-executes these daemons through libutil's getexecpath.
-      networkDaemon =
-        name:
-        (networkTool name).overrideAttrs (old: {
-          buildInputs = old.buildInputs ++ [ openbsdFinal.libutil ];
-        });
     in
     {
       wrapperDir = openbsdPrev.wrapperDir or (import ../pkgs/openbsd/runtime-paths.nix).wrapperDir;
@@ -60,9 +54,9 @@ in
       rcctl = openbsdFinal.callPackage ../pkgs/openbsd/rcctl.nix { };
       resolvd = openbsdFinal.callPackage ../pkgs/openbsd/resolvd.nix { };
       inherit (final.callPackage ../pkgs/openbsd/source.nix { }) source version;
-      dhcpleased = networkDaemon "dhcpleased";
+      dhcpleased = networkTool "dhcpleased";
       dhcpleasectl = networkTool "dhcpleasectl";
-      slaacd = networkDaemon "slaacd";
+      slaacd = networkTool "slaacd";
       slaacctl = networkTool "slaacctl";
       libcurses = openbsdPrev.libcurses.overrideAttrs (
         old:

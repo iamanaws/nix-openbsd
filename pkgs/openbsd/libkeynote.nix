@@ -1,11 +1,9 @@
 {
-  lib,
   mkDerivation,
   byacc,
   flex,
   libressl,
 }:
-
 mkDerivation {
   path = "lib/libkeynote";
   buildInputs = [ libressl ];
@@ -14,9 +12,7 @@ mkDerivation {
     flex
   ];
 
-  preInstall = ''
+  preIncludes = ''
     mkdir -p "$out/include"
   '';
-
-  meta.platforms = lib.platforms.openbsd;
 }

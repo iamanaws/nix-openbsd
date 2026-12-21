@@ -1,4 +1,4 @@
-{ lib, mkDerivation }:
+{ mkDerivation }:
 mkDerivation {
   pname = "cronctl-openbsd";
   path = "usr.sbin/cron";
@@ -14,6 +14,5 @@ mkDerivation {
   meta = {
     description = "Validate and reload OpenBSD system crontabs";
     mainProgram = "cronctl";
-    platforms = lib.platforms.openbsd;
   };
 }

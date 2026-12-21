@@ -6,10 +6,10 @@ mkDerivation {
   pname = "locale-data-openbsd";
   path = "share/locale/ctype";
   noCC = true;
-  extraNativeBuildInputs = [ mklocale ];
+  nativeBuildInputs = [ mklocale ];
   buildPhase = ''
     runHook preBuild
-    mklocale -o LC_CTYPE en_US.UTF-8.src
+    mklocale -o LC_CTYPE share/locale/ctype/en_US.UTF-8.src
     runHook postBuild
   '';
   installPhase = ''

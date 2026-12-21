@@ -1,5 +1,4 @@
 {
-  lib,
   mkDerivation,
   wrapperDir,
 }:
@@ -18,5 +17,4 @@ mkDerivation {
     cp "$BSDSRCDIR/usr.bin/mail/misc/"mail.*help "$out/share/misc/"
   '';
   meta.mainProgram = "mail";
-  meta.platforms = lib.platforms.openbsd;
 }

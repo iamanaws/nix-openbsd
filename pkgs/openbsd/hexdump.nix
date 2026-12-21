@@ -1,4 +1,4 @@
-{ lib, mkDerivation }:
+{ mkDerivation }:
 mkDerivation {
   path = "usr.bin/hexdump";
 
@@ -9,5 +9,4 @@ mkDerivation {
   ];
 
   meta.mainProgram = "hexdump";
-  meta.platforms = lib.platforms.openbsd;
 }

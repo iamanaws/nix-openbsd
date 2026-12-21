@@ -28,5 +28,4 @@ mkDerivation {
     runHook postInstall
   '';
   meta.mainProgram = "calendar";
-  meta.platforms = lib.platforms.openbsd;
 }

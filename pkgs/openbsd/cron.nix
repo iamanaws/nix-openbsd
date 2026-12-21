@@ -1,9 +1,7 @@
 {
-  lib,
   mkDerivation,
   wrapperDir,
 }:
-
 mkDerivation {
   path = "usr.sbin/cron";
 
@@ -13,5 +11,4 @@ mkDerivation {
   '';
 
   meta.mainProgram = "cron";
-  meta.platforms = lib.platforms.openbsd;
 }

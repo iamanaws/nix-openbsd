@@ -38,5 +38,4 @@ mkDerivation {
     runHook postInstall
   '';
   meta.mainProgram = "locate";
-  meta.platforms = lib.platforms.openbsd;
 }

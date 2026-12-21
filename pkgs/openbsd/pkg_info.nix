@@ -1,12 +1,13 @@
 {
   lib,
   mkDerivation,
+  bsdSetupHook,
   perl,
 }:
 mkDerivation {
   path = "usr.sbin/pkg_add";
   noCC = true;
-  dontConfigure = true;
+  nativeBuildInputs = [ bsdSetupHook ];
   dontBuild = true;
   skipIncludesPhase = true;
   # security(8) queries the traditional package database; install only its reader.
@@ -21,5 +22,4 @@ mkDerivation {
     runHook postInstall
   '';
   meta.mainProgram = "pkg_info";
-  meta.platforms = lib.platforms.openbsd;
 }

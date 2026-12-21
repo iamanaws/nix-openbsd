@@ -1,25 +1,14 @@
 {
-  lib,
   mkDerivation,
   byacc,
   libevent,
-  libutil,
 }:
-
 mkDerivation {
   path = "usr.sbin/ripd";
-  buildInputs = [
-    libevent
-    libutil
-  ];
+  buildInputs = [ libevent ];
   extraNativeBuildInputs = [ byacc ];
 
-  postPatch = ''
-    sed -i '/DPADD/d' "$BSDSRCDIR/usr.sbin/ripd/Makefile"
-    sed -i '/#include <stdio.h>/a#include <stdlib.h>' \
-      "$BSDSRCDIR/usr.sbin/ripd/parse.y"
-  '';
+  env.NIX_CFLAGS_COMPILE = "-include stdlib.h";
 
   meta.mainProgram = "ripd";
-  meta.platforms = lib.platforms.openbsd;
 }

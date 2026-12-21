@@ -1,17 +1,11 @@
 {
-  lib,
   mkDerivation,
   buildPackages,
-  libm,
+  byacc,
 }:
 mkDerivation {
   path = "usr.bin/awk";
-  buildInputs = [ libm ];
-  extraNativeBuildInputs = [ buildPackages.byacc ];
-  makeFlags = [ "YACC=${lib.getExe' buildPackages.byacc "yacc"}" ];
-  postPatch = ''
-    sed -i '/DPADD/d' "$BSDSRCDIR/usr.bin/awk/Makefile"
-  '';
+  extraNativeBuildInputs = [ byacc ];
+  makeFlags = [ "HOSTCC=${buildPackages.stdenv.cc}/bin/${buildPackages.stdenv.cc.targetPrefix}cc" ];
   meta.mainProgram = "awk";
-  meta.platforms = lib.platforms.openbsd;
 }

@@ -1,12 +1,13 @@
 {
   lib,
   mkDerivation,
+  bsdSetupHook,
   oksh,
 }:
 mkDerivation {
   path = "usr.sbin/rcctl";
   noCC = true;
-  dontConfigure = true;
+  nativeBuildInputs = [ bsdSetupHook ];
   dontBuild = true;
   skipIncludesPhase = true;
   installPhase = ''
@@ -17,5 +18,4 @@ mkDerivation {
     runHook postInstall
   '';
   meta.mainProgram = "rcctl";
-  meta.platforms = lib.platforms.openbsd;
 }

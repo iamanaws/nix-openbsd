@@ -1,8 +1,6 @@
 {
-  lib,
   mkDerivation,
   libcurses,
-  libutil,
   perl,
   wrapperDir,
 }:
@@ -19,7 +17,6 @@ mkDerivation {
   ];
   buildInputs = [
     libcurses
-    libutil
     perl
   ];
   postPatch = ''
@@ -40,5 +37,4 @@ mkDerivation {
     mkdir -p "$recover/libexec"
   '';
   meta.mainProgram = "vi";
-  meta.platforms = lib.platforms.openbsd;
 }

@@ -1,5 +1,4 @@
 {
-  lib,
   mkDerivation,
   wrapperDir,
 }:
@@ -10,5 +9,4 @@ mkDerivation {
       --replace-fail '"/usr/libexec/lockspool"' '"${wrapperDir}/lockspool"'
   '';
   meta.mainProgram = "mail.local";
-  meta.platforms = lib.platforms.openbsd;
 }

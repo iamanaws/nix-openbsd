@@ -1,10 +1,8 @@
 {
-  lib,
   mkDerivation,
   byacc,
   flex,
 }:
-
 mkDerivation {
   path = "lib/libpcap";
   extraPaths = [ "sys/net" ];
@@ -13,9 +11,7 @@ mkDerivation {
     flex
   ];
 
-  preInstall = ''
+  preIncludes = ''
     mkdir -p "$out/include"
   '';
-
-  meta.platforms = lib.platforms.openbsd;
 }
