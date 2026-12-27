@@ -2,8 +2,7 @@
 
 OpenBSD supports the stack, file size and descriptor limits tested here,
 but the Python resource module has no RLIMIT_AS. Test address space
-separately so the remaining checks still run. Compare unlimited file
-sizes with RLIM_INFINITY since its value varies by platform.
+separately so the remaining checks still run.
 
 --- a/utils/lit/tests/lit.cfg
 +++ b/utils/lit/tests/lit.cfg
@@ -22,17 +21,13 @@ sizes with RLIM_INFINITY since its value varies by platform.
 +        config.available_features.add("rlimit-as")
 --- a/utils/lit/tests/Inputs/shtest-ulimit/print_limits.py
 +++ b/utils/lit/tests/Inputs/shtest-ulimit/print_limits.py
-@@ -1,6 +1,8 @@
- import resource
- 
--print("RLIMIT_AS=" + str(resource.getrlimit(resource.RLIMIT_AS)[0]))
+@@ -11,4 +11,5 @@
+-print("RLIMIT_AS=" + normalize_limit(resource.getrlimit(resource.RLIMIT_AS)[0]))
 +if hasattr(resource, "RLIMIT_AS"):
-+    print("RLIMIT_AS=" + str(resource.getrlimit(resource.RLIMIT_AS)[0]))
- print("RLIMIT_NOFILE=" + str(resource.getrlimit(resource.RLIMIT_NOFILE)[0]))
- print("RLIMIT_STACK=" + str(resource.getrlimit(resource.RLIMIT_STACK)[0]))
--print("RLIMIT_FSIZE=" + str(resource.getrlimit(resource.RLIMIT_FSIZE)[0]))
-+fsize = resource.getrlimit(resource.RLIMIT_FSIZE)[0]
-+print("RLIMIT_FSIZE=" + ("unlimited" if fsize == resource.RLIM_INFINITY else str(fsize)))
++    print("RLIMIT_AS=" + normalize_limit(resource.getrlimit(resource.RLIMIT_AS)[0]))
+ print("RLIMIT_NOFILE=" + normalize_limit(resource.getrlimit(resource.RLIMIT_NOFILE)[0]))
+ print("RLIMIT_STACK=" + normalize_limit(resource.getrlimit(resource.RLIMIT_STACK)[0]))
+ print("RLIMIT_FSIZE=" + normalize_limit(resource.getrlimit(resource.RLIMIT_FSIZE)[0]))
 --- a/utils/lit/tests/Inputs/shtest-ulimit-nondarwin/ulimit_okay.txt
 +++ b/utils/lit/tests/Inputs/shtest-ulimit-nondarwin/ulimit_okay.txt
 @@ -1,4 +1,3 @@
@@ -49,9 +44,7 @@ sizes with RLIM_INFINITY since its value varies by platform.
 +# RUN: not echo return
 --- a/utils/lit/tests/shtest-ulimit-nondarwin.py
 +++ b/utils/lit/tests/shtest-ulimit-nondarwin.py
-@@ -4,18 +4,21 @@
- # These tests are specific to options that Darwin does not support.
- # UNSUPPORTED: system-windows, system-cygwin, system-darwin, system-aix, system-solaris, system-freebsd
+@@ -6,16 +6,19 @@
  
 -# RUN: not %{lit} -v %{inputs}/shtest-ulimit-nondarwin | FileCheck %s
 +# DEFINE: %{suite} = %{inputs}/shtest-ulimit-nondarwin
@@ -70,8 +63,7 @@ sizes with RLIM_INFINITY since its value varies by platform.
  # CHECK: ulimit -f 5
  # CHECK: RLIMIT_FSIZE=5
  # CHECK: ulimit -f unlimited
--# CHECK: RLIMIT_FSIZE=-1
-+# CHECK: RLIMIT_FSIZE=unlimited
+ # CHECK: RLIMIT_FSIZE=infinity
 +
 +# AS: ulimit -v 1048576
 +# AS: RLIMIT_AS=1073741824

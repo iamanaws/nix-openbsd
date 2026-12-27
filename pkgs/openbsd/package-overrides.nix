@@ -1,6 +1,13 @@
 # Package fixes shared by the native OpenBSD bootstrap stages.
 final: prev: {
   gmp6 = import ./gmp prev.gmp6;
+  groff = prev.groff.overrideAttrs (old: {
+    postPatch = (old.postPatch or "") + ''
+      # libc++ 23 no longer pulls in the declarations for qsort and strtol.
+      substituteInPlace src/roff/troff/env.cpp \
+        --replace-fail '#include <vector>' $'#include <stdlib.h>\n#include <vector>'
+    '';
+  });
   rsync = prev.rsync.overrideAttrs (old: {
     patches = (old.patches or [ ]) ++ [ ./rsync-openbsd-tests.patch ];
   });
@@ -53,10 +60,6 @@ final: prev: {
   });
   mandoc = prev.mandoc.overrideAttrs (old: {
     patches = (old.patches or [ ]) ++ [ ./mandoc-pledge.patch ];
-  });
-  libxcrypt = prev.libxcrypt.overrideAttrs (old: {
-    # Its shared link uses -z defs; Libtool otherwise strips OpenBSD's -lc.
-    makeFlags = (old.makeFlags or [ ]) ++ [ "libcrypt_la_LIBADD=-Wl,-lc" ];
   });
   libuv = prev.libuv.overrideAttrs (old: {
     # Match OpenBSD's network errors and amd64 struct sizes.

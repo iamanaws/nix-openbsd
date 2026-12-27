@@ -41,18 +41,20 @@ let
         sourceRoot = old.src.name;
         patchFlags = [ "-p0" ];
         patches = (old.patches or [ ]) ++ [
-          # OpenBSD ports devel/llvm/21
-          # https://github.com/llvm/llvm-project/pull/164341.
-          ./libunwind-openbsd-cet.patch
           ./libunwind-resume-test.patch
+          ./libunwind-openbsd-signal-tests.patch
         ];
         postPatch = (old.postPatch or "") + ''
+          # Both main and the callback in this x86-64 assembly test need IBT landing pads.
+          substituteInPlace libunwind/test/remember_state_leak.pass.sh.s \
+            --replace-fail 'callback:' $'callback:\n    endbr64' \
+            --replace-fail '.cfi_startproc' $'.cfi_startproc\n    endbr64'
           cd runtimes
         '';
         doCheck = true;
         checkTarget = "check-unwind";
         preConfigure = (old.preConfigure or "") + ''
-          cmakeFlagsArray+=("-DLLVM_LIT_ARGS=-sv -j$NIX_BUILD_CORES")
+          cmakeFlagsArray+=("-DLLVM_LIT_ARGS=-sv --show-xfail -j$NIX_BUILD_CORES")
         '';
       });
   libcxx =

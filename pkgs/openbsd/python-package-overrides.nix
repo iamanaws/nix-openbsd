@@ -38,6 +38,13 @@ final: previous: {
       };
     }).overridePythonAttrs
       (old: {
+        # Keep pip's bundled Python modules for sqlite-utils. Debundling pulls
+        # in CherryPy's X server and memcached test fixtures on OpenBSD.
+        dependencies = [ ];
+        patches = builtins.filter (patch: baseNameOf (toString patch) != "vendor-fixes.patch") old.patches;
+        postPatch = ''
+          find -type f -name '*.exe' -delete
+        '';
         # The recipe still installs man pages when Sphinx documentation is disabled.
         postInstall = builtins.replaceStrings [ "installManPage docs/build/man/*" ] [ "" ] old.postInstall;
       });

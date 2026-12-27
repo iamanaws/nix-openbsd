@@ -219,7 +219,7 @@ import base.path {
             ];
             # zig build --fetch compiles a native helper that locates libc through cc.
             passthru = old.passthru // {
-              fetchDeps = old.passthru.fetchDeps.override { runCommand = final.buildPackages.runCommandCC; };
+              fetchDeps = old.passthru.fetchDeps.override { stdenvNoCC = final.buildPackages.stdenv; };
             };
             # Normalize llvm-config's versioned OpenBSD -l flags before Zig uses them.
             postPatch = old.postPatch + ''

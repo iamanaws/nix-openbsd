@@ -12,13 +12,15 @@ parser.add_argument("--cxx", default="clang++", help="Native compiler or cross-c
 args = parser.parse_args()
 headers = args.headers.resolve(strict=True)
 cxx03_map = headers / "__cxx03/module.modulemap"
-match = re.search(
-    r"^module (cxx03_std_private_(?:fwd_)?mbstate_t)\s",
+modules_found = re.findall(
+    r"^module (cxx03_std_private_(?:fwd_|std_)?mbstate_t)\s",
     cxx03_map.read_text(),
     re.MULTILINE,
 )
-assert match is not None, cxx03_map
-cxx03_module = match.group(1)
+# LLVM 23 separates ::mbstate_t from the std::mbstate_t alias. Import
+# both when present, and exercise the single forward module in newer trees.
+assert modules_found, cxx03_map
+module_imports = "".join(f"#pragma clang module import {name}\n" for name in modules_found)
 failed = False
 
 with tempfile.TemporaryDirectory(prefix="libcxx-mbstate-") as directory:
@@ -26,7 +28,7 @@ with tempfile.TemporaryDirectory(prefix="libcxx-mbstate-") as directory:
     for standard in ("c++03", "c++17", "c++20"):
         for modules in (False, True):
             source = work / "probe.cc"
-            imports = f"#pragma clang module import {cxx03_module}\n" if standard == "c++03" and modules else ""
+            imports = module_imports if standard == "c++03" and modules else ""
             body = """
 #if __cplusplus >= 201103L
 #include <cuchar>

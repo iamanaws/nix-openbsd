@@ -16,21 +16,6 @@ in
       import ../pkgs/openbsd/gmp prev.gmp6
     else
       prev.gmp6;
-  llvmPackages_21 =
-    if prev.stdenv.hostPlatform.isOpenBSD then
-      prev.llvmPackages_21.overrideScope (
-        _: llvmPrev: {
-          compiler-rt-no-libc = llvmPrev.compiler-rt-no-libc.overrideAttrs (old: {
-            buildInputs = (old.buildInputs or [ ]) ++ [ final.openbsd.include ];
-            # The pinned recipe removes assert.h; 8.0 libc uses the CPU-detection builtins.
-            postPatch = (old.postPatch or "") + ''
-              sed -i '1i#include <assert.h>' lib/builtins/cpu_model/x86.c lib/builtins/clear_cache.c
-            '';
-          });
-        }
-      )
-    else
-      prev.llvmPackages_21;
   openbsd = prev.openbsd.overrideScope (
     openbsdFinal: openbsdPrev:
     let

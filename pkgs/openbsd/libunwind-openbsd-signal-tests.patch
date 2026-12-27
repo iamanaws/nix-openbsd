@@ -1,0 +1,24 @@
+--- libunwind/test/signal_unwind.pass.cpp.orig
++++ libunwind/test/signal_unwind.pass.cpp
+@@ -20,6 +20,9 @@
+ //  (b) musl's signal trampolines don't include unwind information
+ //
+ // XFAIL: target={{.*}}-musl
++
++// The OpenBSD/amd64 signal trampoline lacks unwind information.
++// XFAIL: target={{x86_64-.*-openbsd.*}}
+
+ #undef NDEBUG
+ #include "support/func_bounds.h"
+--- libunwind/test/unwind_leaffunction.pass.cpp.orig
++++ libunwind/test/unwind_leaffunction.pass.cpp
+@@ -20,6 +20,9 @@
+ //  (b) musl's signal trampolines don't include unwind information
+ //
+ // XFAIL: target={{.*}}-musl
++
++// The OpenBSD/amd64 signal trampoline lacks unwind information.
++// XFAIL: target={{x86_64-.*-openbsd.*}}
+
+ #undef NDEBUG
+ #include "support/func_bounds.h"

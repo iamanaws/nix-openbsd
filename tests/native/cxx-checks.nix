@@ -26,12 +26,6 @@
         '"forsurethisisnotanexistinglocale.INVALID"'
     substituteInPlace ../libcxx/test/std/localization/locales/locale/locale.cons/char_pointer.pass.cpp \
       --replace-fail '"spazbot"' '"spazbot.INVALID"'
-    # OpenBSD's pthread_t is a pointer, as on FreeBSD and macOS.
-    substituteInPlace \
-      ../libcxx/test/std/thread/thread.threads/thread.thread.class/thread.thread.id/format.pass.cpp \
-      ../libcxx/test/std/thread/thread.threads/thread.thread.class/thread.thread.id/format.functions.tests.h \
-      --replace-fail '!defined(__APPLE__) && !defined(__FreeBSD__)' \
-        '!defined(__APPLE__) && !defined(__FreeBSD__) && !defined(__OpenBSD__)'
     # fchmodat can change symlink permissions without following the link.
     substituteInPlace ../libcxx/test/std/input.output/filesystems/fs.op.funcs/fs.op.permissions/permissions.pass.cpp \
       --replace-fail 'defined(__NetBSD__) || defined(_AIX)' \

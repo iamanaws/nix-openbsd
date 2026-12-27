@@ -1,0 +1,11 @@
+--- a/lib/ExecutionEngine/Orc/EPCIndirectionUtils.cpp
++++ b/lib/ExecutionEngine/Orc/EPCIndirectionUtils.cpp
+@@ -263,6 +263,8 @@
+     return CreateWithABI<OrcRiscv64>(EPC);
+
+   case Triple::x86_64:
++    if (TT.isOSOpenBSD())
++      return CreateWithABI<OrcX86_64_OpenBSD>(EPC);
+     if (TT.getOS() == Triple::OSType::Win32)
+       return CreateWithABI<OrcX86_64_Win32>(EPC);
+     else

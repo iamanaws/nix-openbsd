@@ -2,21 +2,22 @@ Match the tests to OpenBSD's libc and kernel capabilities: named locales
 do not supply regional formatting, quick_exit is absent, and RLIMIT_NPROC
 does not limit threads. Keep unsupported features visible in lit results.
 
---- a/libcxx/utils/libcxx/test/features.py
-+++ b/libcxx/utils/libcxx/test/features.py
-@@ -444,7 +444,10 @@
-     DEFAULT_FEATURES.append(
+--- a/libcxx/utils/libcxx/test/features/localization.py
++++ b/libcxx/utils/libcxx/test/features/localization.py
+@@ -58,7 +58,9 @@
+     features.append(
          Feature(
              name="locale.{}".format(locale),
 -            when=lambda cfg, alts=alts: hasAnyLocale(cfg, alts),
-+            # OpenBSD accepts these names but only implements C-locale formatting.
-+            # A successful setlocale call does not mean the named locale exists.
++            # OpenBSD accepts bare names but only implements C-locale formatting.
 +            when=lambda cfg, alts=alts: "__OpenBSD__" not in compilerMacros(cfg)
 +            and hasAnyLocale(cfg, alts),
              actions=lambda cfg, locale=locale, alts=alts: _getLocaleFlagsAction(
-                 cfg, locale, alts, provide_locale_conversions[locale]
+                 cfg, locale, alts, _provide_locale_conversions[locale]
              )
-@@ -593,6 +596,15 @@
+--- a/libcxx/utils/libcxx/test/features/platform.py
++++ b/libcxx/utils/libcxx/test/features/platform.py
+@@ -83,6 +83,15 @@
          when=lambda cfg: "__ANDROID__" in compilerMacros(cfg),
      ),
      Feature(name="netbsd", when=lambda cfg: "__NetBSD__" in compilerMacros(cfg)),
@@ -44,12 +45,14 @@ does not limit threads. Keep unsupported features visible in lit results.
  // TODO: We should never be using `darwin` as the triple, but LLVM's config.guess script
 --- a/libcxx/test/std/thread/futures/futures.async/thread_create_failure.pass.cpp
 +++ b/libcxx/test/std/thread/futures/futures.async/thread_create_failure.pass.cpp
-@@ -19,7 +19,8 @@
- // AIX, macOS and FreeBSD seem to limit the number of processes, not threads via RLIMIT_NPROC
- // XFAIL: target={{.+}}-aix{{.*}}
+@@ -16,9 +16,9 @@
+ // There is no way to limit the number of threads on windows
+ // UNSUPPORTED: windows
+
+-// macOS and FreeBSD seem to limit the number of processes, not threads via RLIMIT_NPROC.
++// macOS, FreeBSD and OpenBSD seem to limit the number of processes, not threads via RLIMIT_NPROC.
  // XFAIL: target={{.+}}-apple-{{.*}}
 -// XFAIL: freebsd
-+// OpenBSD also applies RLIMIT_NPROC to processes, not threads.
 +// XFAIL: freebsd, openbsd
  
  // z/OS does not have mechanism to limit the number of threads

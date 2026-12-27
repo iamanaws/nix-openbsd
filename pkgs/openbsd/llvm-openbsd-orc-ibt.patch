@@ -50,17 +50,6 @@
      return x86_64::createAnonymousPointerJumpStub;
    case Triple::x86:
      return x86::createAnonymousPointerJumpStub;
---- a/lib/ExecutionEngine/Orc/EPCIndirectionUtils.cpp
-+++ b/lib/ExecutionEngine/Orc/EPCIndirectionUtils.cpp
-@@ -263,6 +263,8 @@
-     return CreateWithABI<OrcRiscv64>(EPC);
- 
-   case Triple::x86_64:
-+    if (TT.isOSOpenBSD())
-+      return CreateWithABI<OrcX86_64_OpenBSD>(EPC);
-     if (TT.getOS() == Triple::OSType::Win32)
-       return CreateWithABI<OrcX86_64_Win32>(EPC);
-     else
 --- a/lib/ExecutionEngine/Orc/IndirectionUtils.cpp
 +++ b/lib/ExecutionEngine/Orc/IndirectionUtils.cpp
 @@ -189,6 +189,9 @@

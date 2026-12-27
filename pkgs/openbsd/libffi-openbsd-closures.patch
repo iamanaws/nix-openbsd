@@ -3,15 +3,12 @@ mappings, as in https://github.com/openbsd/ports/blob/master/devel/libffi/patche
 
 --- a/src/closures.c
 +++ b/src/closures.c
-@@ -906,6 +906,7 @@
-       return ptr;
-     }
- 
+@@ -1228,3 +1228,4 @@
 +#ifndef __OpenBSD__
    /* -1 != execfd hints that we already decided to use dlmmap_locked
       last time.  */
    if (execfd == -1 && is_mprotect_enabled ())
-@@ -936,6 +937,7 @@
+@@ -1254,6 +1255,7 @@
  	 MREMAP_DUP and prot at this point.  */
      }
  
