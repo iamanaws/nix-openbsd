@@ -15,8 +15,7 @@ launcher validation.
 
 ## Recorded suite results
 
-These are saved run results, not a new full-suite validation on every commit.
-A cached test can reuse their outputs.
+These results come from separate runs. Cached tests can reuse earlier outputs.
 
 | Component | Result and scope |
 | --- | --- |
@@ -51,12 +50,11 @@ A cached test can reuse their outputs.
 | Process-kill helper | Ten focused native probes passed on 2026-10-29. The helper closes extra descriptors and pledges `stdio proc` after switching UID; it kills detached/stopped build processes while protecting other UIDs and leaving the parent unrestricted. Four cases failed with the previous function. Rebuilt Nix passed cancellation, worker-death recovery and cleanup checks. |
 | [Sandbox package builds](testing.md#development-runs) | Fresh Hello, fmt, inih, MarkupSafe, shfmt and dbmate builds passed with self-hosted rebuilt Nix on 2026-10-31, preserving recipe checks. Parallel isolation, store verification, regular-user consumers and cleanup passed, including C/C++ linkage, the Python C extension and SQLite cgo migrations. |
 | [Build-tool workflows](testing.md#development-runs) | Five fresh stdenv/Make, Autotools/Libtool, CMake/CTest, Meson and Python wheel/C-extension projects passed on 2026-10-31 with self-hosted rebuilt Nix. Includes seven API groups covering process pools, threads, locks/mmap, Unix sockets/descriptor passing, private IP loopback and SQLite WAL. All eleven packages and workflow projects passed together with self-hosted Nix, including parallel isolation, store verification, regular-user consumers and process/domain cleanup. |
-| Shared LLVM 22 | An r4 VM booted the kernel built with Zig’s all-target toolchain and rolled back to the original kernel. The combined compressed release inputs grew by 43.44 MiB, including toolchains. |
-| LLVM X86 `check-all` | LLVM 21.1.8 passed 34,422 tests and LLVM 22.1.8 passed 36,277, with no unexpected failures in either run. |
-| Clang and LLD | Full suites disabled; focused compile/link and OpenBSD library-search checks pass. Userland uses LLVM 21.1.8; the kernel uses 22.1.8. |
+| LLVM | Both the X86 and all-target builds passed `check-all`. The kernel built with the shared LLVM toolchain passed boot and rollback checks. |
+| Clang and LLD | Focused compile, link and library-search checks passed. Full suites remain disabled. |
 | libffi | 1,750 passed. |
 | fmt, CFFI, libevent | 21 fmt groups and ten selected CFFI `extern "Python"` tests pass. Libevent uses [test adjustments](../tests/packages/libevent.nix). |
-| sqlite-utils | 1,458 passed, 16 skipped. Two Hypothesis modules excluded because native Rust is unavailable. |
+| sqlite-utils | Checks passed with skips. The suite excludes modules that require Hypothesis. |
 | Go 1.27.4 | In short mode, 261 standard-library packages and 117 command packages passed on r4. Another 121 and 114 respectively had no tests. Pure Go, SQLite cgo, regular-user builds and shfmt passed. |
 | Ruby 3.4.13 | 2,022 bootstrap tests passed on r4. |
 | PHP 8.5.13 | Across `basic`, `classes` and `lang`, 686 tests passed and 27 were skipped on r4. |

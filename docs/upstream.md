@@ -5,6 +5,39 @@ Nixpkgs. Keep backports until the pinned source includes the fix and the
 [native checks](../tests/native/README.md) pass without the patch.
 Patch names are relative to [pkgs/openbsd](../pkgs/openbsd) unless linked.
 
+## Native OpenBSD bootstrap
+
+Nixpkgs can cross-compile for OpenBSD, but native amd64 builds still use
+host tools. Move the [bootstrap](bootstrap.md) upstream in independently
+testable steps.
+
+1. **Separate build and host Python.** Build LLVM, Clang and `clang-tools`
+   with Linux Python. Omit installed Python tools when OpenBSD lacks Python,
+   then drop `withoutHostPython` from the [seed](../pkgs/openbsd/native-bootstrap.nix).
+2. **Check cross builds.** Test the [libc header guard](https://github.com/NixOS/nixpkgs/pull/604944),
+   [shared library links](https://github.com/NixOS/nixpkgs/pull/604946) and
+   [libxml2 iconv dependency](https://github.com/NixOS/nixpkgs/pull/605089)
+   by building and linking their consumers.
+3. **Expose the seed** in `pkgs/stdenv/openbsd` and add a Linux-to-OpenBSD job to
+   `pkgs/top-level/release-cross.nix`. Use [direct dependencies](https://github.com/NixOS/nixpkgs/pull/475998#issuecomment-3953006980)
+   so Nix can fetch or build each output separately.
+4. **Port the [seed test](../tests/native/seed.nix).** Fetch Hello on Linux.
+   As a regular OpenBSD user, build and run a C program, a C++ exception
+   test and Hello. Keep host tools off `PATH` and unset `LD_LIBRARY_PATH`.
+   Test native curl separately.
+5. **Rebuild the [native stages](bootstrap.md#build-stages)** in order.
+   Keep the [compiler and closure checks](bootstrap.md#checking-the-bootstrap)
+   and exclude the entire seed from the final `stdenv` closure.
+6. **Select the native stdenv** in `pkgs/stdenv/default.nix`. On OpenBSD,
+   point `nixpkgs` at the upstream revision and run `nix build nixpkgs#hello`
+   and `./result/bin/hello` without overlays.
+   Test a cached seed and a cache miss with a Linux builder. Retire the
+   local stages once the pinned replacement passes the native and VM suites.
+
+Audit build inputs, runtime references and fixed-output fetchers separately.
+Linux's build chain reaches `hex0-seed`, but rebuilding the OpenBSD CVS
+fetcher can pull in a prebuilt Rust compiler through Git.
+
 ## NixBSD
 
 The [NixBSD review notes](../upstream/nixbsd/README.md) cover the version,
@@ -32,9 +65,9 @@ libraries built successfully even when consumers could not link them.
 | libedit | OpenSSH's `el_init` probe needs `libedit.so`. Verify that `sftp` links to `libedit.so.0.77`. |
 | gettext, Boehm GC, libxslt, Tcl | These packages link their own libraries during build or install. Check `-lintl`, `-lgc`, `-lxslt` and `-ltcl86`. |
 | libarchive, libxml2 | Supply libiconv explicitly. Check character conversion in a consumer linked through `libarchive.so`. |
-| curl | Check both `IDN` and `PSL` in `curl --version`. libpsl needs `libunistring.so`, and static libidn2 requires curl to link libunistring explicitly. |
-| MIT Kerberos | Propose linking shared libraries with the [compiler driver](../pkgs/openbsd/krb5-openbsd-shared.patch) to resolve `__guard_local`. |
-| ngtcp2 | The examples need `IP_PKTINFO`. FreeBSD's `ENABLE_LIB_ONLY` setting built both libraries on OpenBSD. |
+| curl | With [shared libidn2](https://github.com/NixOS/nixpkgs/pull/605365), check `curl --version` for `IDN` and `PSL`. libpsl needs `libunistring.so`. |
+| MIT Kerberos | Drop the [backport](../pkgs/openbsd/krb5-openbsd-shared.patch) once the [compiler driver fix](https://github.com/NixOS/nixpkgs/pull/605356) resolves `__guard_local`. |
+| ngtcp2 | Verify that [library-only builds](https://github.com/NixOS/nixpkgs/pull/605345) provide both libraries. The examples need `IP_PKTINFO`. |
 | gawk, cmocka | Expose `u_int` with `_BSD_SOURCE` for gawk and cmocka's uptime example. |
 | libxcrypt | Check explicit libc linkage. |
 | Perl | Correct the false `clock_nanosleep` detection that breaks `Time::HiRes` on 8.0. |
@@ -69,6 +102,22 @@ libraries built successfully even when consumers could not link them.
 | [GMP amd64](../pkgs/openbsd/gmp) | The seven [ports patches](https://github.com/openbsd/ports/tree/a0405f41a19c7b630930de0591709614ffcc375f/devel/gmp) passed 199 tests with one skip on Intel with indirect branch tracking (IBT). Repeat fat dispatch and arithmetic checks on a different CPU family before changing the generic bootstrap default. |
 | `libffi-openbsd-closures.patch` | Keep the [ports adaptation](https://raw.githubusercontent.com/openbsd/ports/master/devel/libffi/patches/patch-src_closures_c) until closure tests pass without writable executable mappings. |
 
+### Pipe close notifications
+
+On OpenBSD, a writer waiting on a full pipe can miss `EV_EOF` when the
+reader closes, even though the next write returns `EPIPE`. The
+[kernel patch](../pkgs/openbsd/sys-pipe-eof.patch) sets `PIPE_EOF` in
+[`pipe_destroy`](https://github.com/openbsd/src/blob/716937e8f16df5bc55f2f06238bdc824f13d0829/sys/kern/sys_pipe.c#L777-L810)
+before waking the [write filter](https://github.com/openbsd/src/blob/716937e8f16df5bc55f2f06238bdc824f13d0829/sys/kern/sys_pipe.c#L917-L936).
+
+Submit the patch with the [probe](../tests/upstream/openbsd-pipe.c).
+Run it on the booted kernel to check empty and full pipes. The
+[VM suite](../tests/vm/client.sh) covers the full pipe with a waiting writer.
+
+```sh
+cc tests/upstream/openbsd-pipe.c -o pipe-test && ./pipe-test
+```
+
 ## LLVM
 
 Check the [native toolchain](../pkgs/openbsd/native-toolchain.nix) patches
@@ -80,9 +129,35 @@ against both the userland and kernel compilers.
 | --- | --- |
 | `libcxxabi-openbsd-futex.patch` | Submit the OpenBSD futex constants (1/2 instead of 0/1). The guard probe fails before the patch and passes after it. The default mutex implementation masks the bug. |
 | `libcxx-openbsd-mbstate.patch` | The [C++03 follow-up](../upstream/llvm/libcxx-mbstate-cxx03.patch) fixes a repeated directory in the module map in [#200940](https://github.com/llvm/llvm-project/pull/200940). Run the [module probe](../tests/upstream/llvm-mbstate.py) and full suites before replacing the local patch. |
-| `libcxx-openbsd-locale-headers.patch` | Minimize the declarations needed with `_XOPEN_SOURCE=500`. LLVM 23.1.3 still failed this case. [#228306](https://github.com/llvm/llvm-project/pull/228306) addresses locale encoding separately. |
+| `libcxx-openbsd-locale-headers.patch` | Minimize the declarations needed with `_XOPEN_SOURCE=500`. [#228306](https://github.com/llvm/llvm-project/pull/228306) addresses locale encoding separately. |
 | [libc++ test features](../tests/native/libcxx-openbsd-test-features.patch) | Split locale, `quick_exit` and thread limits into separate changes. Keep C and UTF-8 coverage and require `quick_exit` where promised. |
-| `libunwind-openbsd-cet.patch`, `libunwind-resume-test.patch` | Review IBT landing pads in assembly separately from the `unw_resume` test's indirect return. |
+| [libc++ socket removal](../pkgs/openbsd/libcxx-openbsd-remove-all.patch) | On OpenBSD, `openat(O_DIRECTORY)` returns `EOPNOTSUPP` for Unix sockets. Submit the `remove_all` fix with its regression test. Keep lookup and unlink relative to the parent descriptor and never follow symlinks. |
+| [libunwind tests](../pkgs/openbsd/native-cxx-runtimes.nix), `libunwind-resume-test.patch` | Upstream the IBT landing pads in the assembly test separately from the `unw_resume` test's indirect return. |
+
+#### OpenBSD/amd64 signal frames
+
+`_Unwind_Backtrace` stops at the signal trampoline because it lacks unwind
+metadata. Support unwinding past it while preserving execute-only mappings
+and IBT.
+
+`check-unwind` still runs `signal_unwind.pass.cpp` and
+`unwind_leaffunction.pass.cpp`. Remove each [expected failure](../pkgs/openbsd/libunwind-openbsd-signal-tests.patch)
+when the corresponding signal or leaf-function trap test passes on OpenBSD/amd64.
+
+### Linux host tools
+
+- **`llvm-config-native`** loads OpenBSD's zlib on Linux and exits 127.
+  The guest seed excludes this helper.
+  [Nixpkgs #324986](https://github.com/NixOS/nixpkgs/pull/324986) covers
+  targets the build machine can run. For OpenBSD, point `ZLIB_ROOT` and
+  `ZLIB_INCLUDE_DIR` in the [native CMake flags](https://github.com/NixOS/nixpkgs/blob/620217a17b60f1467720fea38a0acb7573cf30e7/pkgs/development/compilers/llvm/common/llvm/default.nix#L545-L562)
+  at Linux zlib. Run `env -i "$dev/bin/llvm-config-native" --version` and
+  verify that target LLVM still links to OpenBSD zlib.
+- **`dsymutil`** passed the [recursive DWARF test](https://github.com/llvm/llvm-project/blob/llvmorg-23.1.7/llvm/test/tools/dsymutil/X86/DWARFLinkerParallel/odr-recursive-dependence.test)
+  with one thread but crashed once in `SyntheticTypeNameBuilder::addDIETypeName`
+  with the default thread count. Retest on LLVM main before reporting it.
+  [LLVM #209553](https://github.com/llvm/llvm-project/pull/209553) covers
+  type name stability. OpenBSD passed after increasing worker stack sizes.
 
 ### Driver and linker
 
@@ -103,8 +178,8 @@ against both the userland and kernel compilers.
 | [Timed waits](../pkgs/openbsd/llvm-openbsd-wait-timeout.patch) | Submit child-specific reaping first. Review timeouts separately. Process-wide alarms conflict with concurrent waits, and 10 ms polling adds overhead. See [#19243](https://github.com/llvm/llvm-project/issues/19243). |
 | `llvm-interpreter-roundeven.patch` | Propose interpreter lowering without libm `roundeven`. The [probe](../tests/native/llvm-roundeven.cc) passes all four rounding modes. [#188898](https://github.com/llvm/llvm-project/pull/188898) covers library availability. |
 | `llvm-openbsd-orc-ibt.patch` | Propose IBT landing pads for ORC stubs and trampolines. OpenBSD redirection and lazy-call tests pass. See the [Linux report](https://github.com/llvm/llvm-project/issues/44358#issuecomment-981024821). |
-| `llvm-orc-example-jit-model.patch` | Select the [IBT-enabled JIT model](https://github.com/llvm/llvm-project/commit/01a32f2bd3fad4331cebe9f4faa270d7c082d281) in the [object-file example](https://github.com/llvm/llvm-project/blob/39b92a463a62c9bd6c9bf1cca0b49cebdfd5a715/llvm/examples/OrcV2Examples/OrcV2CBindingsAddObjectFile/OrcV2CBindingsAddObjectFile.c#L103-L105). The example passed in the LLVM 22.1.8 suite with IBT. |
-| `llvm-openbsd-cas-sync.patch` | [Sync the mapping](https://github.com/llvm/llvm-project/pull/153632) before releasing the [CAS lock](https://github.com/llvm/llvm-project/blob/39b92a463a62c9bd6c9bf1cca0b49cebdfd5a715/llvm/lib/CAS/MappedFileRegionArena.cpp#L284-L292). All 36 LLVM 22 CAS tests passed. Reproduce on LLVM main and include the revision and minimal `mmap`/`pread` probe. |
+| `llvm-orc-example-jit-model.patch` | Select the [IBT-enabled JIT model](https://github.com/llvm/llvm-project/commit/01a32f2bd3fad4331cebe9f4faa270d7c082d281) in the [object-file example](https://github.com/llvm/llvm-project/blob/39b92a463a62c9bd6c9bf1cca0b49cebdfd5a715/llvm/examples/OrcV2Examples/OrcV2CBindingsAddObjectFile/OrcV2CBindingsAddObjectFile.c#L103-L105). |
+| `llvm-openbsd-cas-sync.patch` | [Sync the mapping](https://github.com/llvm/llvm-project/pull/153632) before releasing the [CAS lock](https://github.com/llvm/llvm-project/blob/39b92a463a62c9bd6c9bf1cca0b49cebdfd5a715/llvm/lib/CAS/MappedFileRegionArena.cpp#L284-L292). Reproduce on LLVM main and include the revision and minimal `mmap`/`pread` probe. |
 | [lit resource limits](../pkgs/openbsd/llvm-lit-resource-limits.patch) | Propose splitting `ulimit -v` from the [other limit tests](https://github.com/llvm/llvm-project/pull/173155). OpenBSD lacks `RLIMIT_AS` but supports stack, file size and descriptor limits. |
 
 ## Language toolchains
@@ -148,6 +223,7 @@ against both the userland and kernel compilers.
 | [libuv-ipv6-scope](../pkgs/openbsd/nodejs/libuv-ipv6-scope.patch) | Propose extracting the interface index from OpenBSD link-local addresses. Include a scoped UDP round trip. |
 | [File watchers](../pkgs/openbsd/nodejs/test-watch.patch) | Separate the startup race from tests that require a filename. OpenBSD's kqueue omits filenames for directory events. See [#61520](https://github.com/nodejs/node/issues/61520). |
 | [Platform tests](../pkgs/openbsd/nodejs/test-platform.patch) | Review child exit status, file permissions and loader errors separately. |
+| `test-stdout-close-catch` | Keep the [shell reader](../pkgs/openbsd/nodejs/test-platform.patch) for the `EPIPE` checks until the builder boots the [patched kernel](#pipe-close-notifications). Then restore the Node.js reader. |
 | [libuv-enodata](../pkgs/openbsd/nodejs/libuv-enodata.patch) | Preserve `UV_ENODATA = -4024` in C++ when headers define `ENODATA` as `9919`. Both Node errno tests pass. Include a C/C++ regression test for libuv. See [FreeBSD fix #3999](https://github.com/libuv/libuv/pull/3999). |
 | `libuv-openbsd-tests.patch` | Update libuv's network error and amd64 structure size expectations. |
 

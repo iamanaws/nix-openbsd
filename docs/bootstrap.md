@@ -5,14 +5,14 @@ and libraries cross-compiled on Linux. OpenBSD uses the seed to build its
 own standard build environment, `stdenv`. Nix can then build packages on
 OpenBSD without the seed.
 
-Evaluating a package or system leaves the seed in the cache. Nix fetches
-seed outputs only when a build needs them. If a required seed output is
-missing from the cache and the local store, a Linux builder must produce it.
+Nix fetches seed outputs only when a build needs them. A Linux builder
+must supply any outputs missing from both the local store and the cache.
 
 ## Build stages
 
 The [bootstrap recipe](../pkgs/openbsd/native-packages.nix) replaces the
-seed tools in stages. Each stage runs on OpenBSD.
+seed tools in stages on OpenBSD. The [upstream plan](upstream.md#native-openbsd-bootstrap)
+tracks the move to Nixpkgs.
 
 | Build environment | Compiler | What it builds |
 | --- | --- | --- |
@@ -28,9 +28,8 @@ The runtime, compiler and shell stages reuse Autoconf, Automake and the
 autoreconf hook from `native-tools`. The final package set rebuilds them
 with native Clang.
 
-The kernel and Zig share one LLVM 22 build with all default targets. This
-saves a second compiler build for a combined release. A system-only build
-still compiles the backends Zig needs.
+The kernel and Zig share one LLVM build. Even a system-only build
+compiles all the backends Zig needs.
 
 Libc needs builtins from [compiler-rt](../pkgs/openbsd/native-compiler-rt.nix).
 The bootstrap builds compiler-rt without libc first, then rebuilds it with

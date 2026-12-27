@@ -93,8 +93,9 @@ Check the installed libc's `difftime` across negative timestamps, zero and
 The probe checks 289 pairs and requires signed 64-bit `time_t` and at least
 64 bits of `long double` precision, as provided on OpenBSD/amd64.
 
-For the libc++abi futex fix, set `LLVM_SRC` to the LLVM 21.1.8 source tree with
-`libcxxabi-openbsd-futex.patch` applied. Reuse the upstream guard tests with:
+For the libc++abi guard tests, set `LLVM_SRC` to the source tree for your
+LLVM version. Apply the [futex patch](../../pkgs/openbsd/libcxxabi-openbsd-futex.patch)
+before compiling the probe.
 
 ```sh
 "$CXX" -std=c++17 -pthread \

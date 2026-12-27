@@ -6,6 +6,9 @@ Run the full upstream test suites for GHC, Cabal, cabal-install, Rust,
 Cargo, Ruby and PHP on native OpenBSD. Test each toolchain with a package
 that has dependencies.
 
+Teach libunwind to [unwind signal frames](upstream.md#openbsdamd64-signal-frames)
+on OpenBSD/amd64.
+
 ## Release validation
 
 Run [all suites](testing.md) on the release candidate, including `native`,
@@ -72,6 +75,9 @@ and rollback before publishing a release. Preserve amd64 release pins.
 
 ## Upstream integration
 
-[Patch review](upstream.md) tracks package and toolchain cleanup.
-Keep local NixBSD adapters until FreeBSD evaluation and OpenBSD runtime checks
-pass with their replacements.
+Move the [native bootstrap](upstream.md#native-openbsd-bootstrap) to Nixpkgs
+so `nixpkgs#hello` builds and runs on OpenBSD/amd64 without overlays.
+
+Move system integration to [NixBSD](upstream.md#nixbsd). Remove local
+adapters once their replacements pass FreeBSD evaluation and OpenBSD
+runtime checks.

@@ -23,7 +23,11 @@ nix run .#test -- --package libevent --package lua
 ```
 
 Names come from `checks.x86_64-openbsd`. Use `--suite packages` for all checks.
-The `packages` check includes the interactive tmux test.
+The `packages` check includes the interactive tmux test. The
+[`interop` check](../tests/packages/interop.nix) runs Bash as a regular user,
+creates a SQLite database with Python and passes it through curl and Git.
+It verifies the query result and compares the files byte for byte.
+
 Uncached builds of `nodejs`, `npm`, `pnpm` and `yarn` require the
 `openbsd-wxneeded` feature. Use an [opted-in builder](vm.md#temporary-builder)
 to build them. Selecting a check does not enable the exception.
@@ -47,7 +51,7 @@ and exports only the paths the host is missing.
 | `packages` | C/C++, SQLite, tmux, Python/CFFI, libevent, sqlite-utils, Perl DBI with DBD::SQLite, Jinja2 with MarkupSafe, Go migrations with sql-migrate, Lua 5.4 with LuaRocks and Penlight, packaged and Bundler-built Redcarpet, PHP APCu, and Composer with Medoo and PDO SQLite. |
 | `go` | Short tests for the standard library and `cmd/...`, pure Go, SQLite cgo, shfmt and regular-user builds. |
 | `dhcp`, `slaac` | Boot, leases/lifetimes, DNS, static exclusions, carrier recovery and reboot. |
-| `vm` | Fresh image, package commands, cache downloads and restart. |
+| `vm` | Fresh image, [pipe close notifications](upstream.md#pipe-close-notifications), package commands, cache downloads and restart. |
 | `workflow` | Personal configuration, native builds, offline evaluation after GC, login defaults, live switching and rollback. |
 | `generations`, `dns`, `logging`, `doas`, `mail`, `maintenance` | [Generation checks](../tests/generations/README.md), including failure recovery, rollback, GC and boot recovery. |
 | `cron-fallback` | Automatic cron reload on switch and rollback without `cronctl`, then a reboot. |

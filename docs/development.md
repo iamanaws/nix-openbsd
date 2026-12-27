@@ -22,6 +22,11 @@ The [overlay](../overlays/openbsd.nix) extends the Nixpkgs revision pinned
 by NixBSD. See [Nix internals](nix-internals.md) for runtime fixes and
 [tests](testing.md) for validation.
 
+Check the pinned sources and [upstream work](upstream.md) before adding an
+override. Record which consumer fails, the upstream fix and how to test it.
+When the pin includes the fix, rerun the test without the override. For
+bootstrap changes, also [check the seed and final closure](bootstrap.md#checking-the-bootstrap).
+
 ## Native targets
 
 Build with `nix build .#TARGET` inside OpenBSD. Packages with commands also
