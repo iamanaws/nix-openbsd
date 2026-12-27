@@ -12,6 +12,7 @@
   haskell = callPackage ./haskell.nix { };
   nodejs = callPackage ./nodejs.nix { };
   packages = callPackage ./consumer.nix { };
+  interop = callPackage ./interop.nix { };
   libevent = callPackage ./libevent.nix { };
   zig = callPackage ./zig.nix { };
 }
