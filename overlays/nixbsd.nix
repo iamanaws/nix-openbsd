@@ -16,6 +16,13 @@ in
       import ../pkgs/openbsd/gmp prev.gmp6
     else
       prev.gmp6;
+  # The Linux seed build reaches gnulib through man-db. Its source fetch
+  # only needs Git, without the prebuilt Rust toolchain.
+  gnulib = prev.gnulib.override {
+    fetchgit = prev.fetchgit.override (args: {
+      git = args.git.override { rustSupport = false; };
+    });
+  };
   openbsd = prev.openbsd.overrideScope (
     openbsdFinal: openbsdPrev:
     let

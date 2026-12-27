@@ -57,6 +57,7 @@ let
             cmakeFlags =
               old.cmakeFlags
               ++ [
+                "-DCMAKE_BUILD_RPATH_USE_ORIGIN=ON"
                 "-DLLVM_TARGETS_TO_BUILD=${llvmTargets}"
                 "-DLLVM_PARALLEL_LINK_JOBS=1"
               ]
@@ -79,6 +80,12 @@ let
                 --replace-fail '%{grace_period}=5' '%{grace_period}=15' \
                 --replace-fail '%{hard_timeout}=15' '%{hard_timeout}=45'
             '';
+            # check-all needs the actual source and object directories. Relink
+            # llvm-config with stable paths when Ninja installs the tools.
+            preInstall = (old.preInstall or "") + ''
+              substituteInPlace tools/llvm-config/BuildVariables.inc \
+                --replace-fail "''${NIX_BUILD_TOP:?}/" /build/
+            '';
           });
       libclang = (previous.libclang.override { enableClangToolsExtra = false; }).overrideAttrs (old: {
         patches =
@@ -91,6 +98,7 @@ let
         cmakeFlags = old.cmakeFlags ++ [
           "-DLLVM_PARALLEL_LINK_JOBS=1"
           "-DCLANG_DEFAULT_LINKER=lld"
+          "-DCMAKE_BUILD_RPATH_USE_ORIGIN=ON"
         ];
       });
       lld = previous.lld.overrideAttrs (old: {

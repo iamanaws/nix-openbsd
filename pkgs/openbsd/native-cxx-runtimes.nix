@@ -6,7 +6,10 @@
 let
   buildTools = (import ./bootstrap-build-tools.nix { inherit pkgs; }) // {
     # config.guess relies on OpenBSD's arch command, which is not in the seed.
-    devExtraCmakeFlags = [ "-DLLVM_DEFAULT_TARGET_TRIPLE=${stdenv.hostPlatform.config}" ];
+    devExtraCmakeFlags = [
+      "-DLLVM_DEFAULT_TARGET_TRIPLE=${stdenv.hostPlatform.config}"
+      "-DCMAKE_BUILD_RPATH_USE_ORIGIN=ON"
+    ];
   };
   # Do not link a runtime against its seed copy while rebuilding it.
   withoutCxx =

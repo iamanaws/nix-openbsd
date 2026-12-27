@@ -91,6 +91,10 @@ final: prev: {
         --replace-fail "UNSHARED_LIB_SUFFIX='\''${TCL_TRIM_DOTS}.a'" \
           "UNSHARED_LIB_SUFFIX='\''${VERSION}.a'"
     '';
+    # Tcl and its bundled extensions record their build directories.
+    postInstall = (old.postInstall or "") + ''
+      substituteInPlace "$out"/lib/{,*/}*Config.sh --replace-quiet "''${NIX_BUILD_TOP:?}/" /build/
+    '';
   });
   expect = prev.expect.overrideAttrs (old: {
     postPatch = (old.postPatch or "") + ''

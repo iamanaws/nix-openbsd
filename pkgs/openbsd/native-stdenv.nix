@@ -24,6 +24,12 @@ let
       export NIX_ENFORCE_NO_NATIVE="''${NIX_ENFORCE_NO_NATIVE-1}"
       # OpenBSD uses fixed locale handles; gnulib's probe needs absent UTF-8 data.
       export gt_cv_locale_fake=yes
+
+      # Map temporary paths in __FILE__ and debug info after structured
+      # attributes have been exported by setup.sh.
+      if [[ -n "''${NIX_BUILD_TOP:-}" ]]; then
+        preHooks+=('export NIX_CFLAGS_COMPILE+=" -ffile-prefix-map=$NIX_BUILD_TOP=/build"')
+      fi
     '';
     inherit fetchurlBoot;
   };
