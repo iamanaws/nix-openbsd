@@ -63,6 +63,11 @@ lib.addMetaAttrs { platforms = nodejs-slim_24.meta.platforms ++ [ "x86_64-openbs
       buildInputs = old.buildInputs ++ [ openbsd.libexecinfo ];
       nativeBuildInputs = old.nativeBuildInputs ++ [ flock ];
       postPatch = (old.postPatch or "") + ''
+        # V8 relies on transitive includes removed in libc++ 23.
+        substituteInPlace deps/v8/src/base/strings.h \
+          --replace-fail '#define V8_BASE_STRINGS_H_' $'#define V8_BASE_STRINGS_H_\n\n#include <stdarg.h>'
+        substituteInPlace deps/v8/src/wasm/pgo.h \
+          --replace-fail '#include <vector>' $'#include <atomic>\n#include <vector>'
         substituteInPlace deps/npm/node_modules/node-gyp/lib/build.js \
           --replace-fail "'gmake'" "'${lib.getExe gnumake}'"
         for file in \

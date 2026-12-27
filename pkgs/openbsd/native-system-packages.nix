@@ -133,6 +133,12 @@ import base.path {
                 '';
               });
           };
+          hdrhistogram_c = prev.hdrhistogram_c.overrideAttrs (old: {
+            patches = (old.patches or [ ]) ++ [ ./hdrhistogram-start-time.patch ];
+          });
+          # Our OpenBSD port and its V8 patches target Node 24.
+          nodejs = final.nodejs_24;
+          nodejs-slim = final.nodejs-slim_24;
           nodejs-slim_24 = final.callPackage ./nodejs { inherit (prev) nodejs-slim_24; };
           typescript_7 = prev.typescript_7.overrideAttrs (old: {
             nativeBuildInputs = old.nativeBuildInputs ++ [ final.buildPackages.makeBinaryWrapper ];

@@ -1,4 +1,4 @@
-Check the permission, dynamic loader and child-process results returned
+Check the dynamic loader and child-process results returned
 by OpenBSD while preserving the original assertions on other systems.
 
 --- a/test/parallel/test-child-process-exec-timeout-expire.js
@@ -12,28 +12,6 @@ by OpenBSD while preserving the original assertions on other systems.
      assert.strictEqual(err.code, 143);
      sigterm = null;
    } else {
---- a/test/parallel/test-fs-rm.js
-+++ b/test/parallel/test-fs-rm.js
-@@ -491,7 +491,7 @@
-   if (!common.isIBMi && (common.isWindows || process.getuid() !== 0)) {
-     function makeDirectoryReadOnly(dir, allowExecute) {
-       let accessErrorCode = 'EACCES';
--      if (common.isMacOS && allowExecute) {
-+      if ((common.isMacOS || common.isOpenBSD) && allowExecute) {
-         accessErrorCode = 'ENOTEMPTY';
-       }
-       if (common.isWindows) {
---- a/test/parallel/test-fs-rmSync-special-char-additional-error.js
-+++ b/test/parallel/test-fs-rmSync-special-char-additional-error.js
-@@ -43,7 +43,7 @@
-   }, (err) => {
-     // Verify that the error is due to permission restrictions
-     let expectedCode = 'EACCES';
--    if (common.isMacOS) {
-+    if (common.isMacOS || common.isOpenBSD) {
-       expectedCode = 'ENOTEMPTY';
-     } else if (common.isWindows) {
-       expectedCode = 'EPERM';
 --- a/test/parallel/test-process-dlopen-error-message-crash.js
 +++ b/test/parallel/test-process-dlopen-error-message-crash.js
 @@ -17,7 +17,9 @@
@@ -47,3 +25,16 @@ by OpenBSD while preserving the original assertions on other systems.
      assert.match(message, /foo-%s\.node/);
    }
    return true;
+--- a/test/parallel/test-stdout-close-catch.js
++++ b/test/parallel/test-stdout-close-catch.js
+@@ -10,4 +10,5 @@
++// Read one line and close the pipe without starting a second Node process.
+ const child = child_process.exec(
+-  ...common.escapePOSIXShell`"${process.execPath}" "${testScript}" | "${process.execPath}" -pe "process.stdin.on('data' , () => process.exit(1))"`
++  ...common.escapePOSIXShell`"${process.execPath}" "${testScript}" | (read -r line || exit 2; exit 1)`
+ );
+ let output = '';
+@@ -20,2 +21,3 @@
+ child.on('close', common.mustCall(function(code) {
++  assert.strictEqual(code, 1);
+   output = JSON.parse(output);

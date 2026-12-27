@@ -1,0 +1,32 @@
+--- a/libcxx/src/filesystem/operations.cpp
++++ b/libcxx/src/filesystem/operations.cpp
+@@ -929,6 +929,15 @@
+     return 0;
+   }
+
++#if defined(__OpenBSD__)
++  // openat(O_DIRECTORY) on a Unix socket reports EOPNOTSUPP instead of ENOTDIR.
++  // Confirm the entry is a socket before falling through to unlinkat.
++  if (ec == errc::operation_not_supported) {
++    struct stat st;
++    if (::fstatat(parent_directory, p.c_str(), &st, AT_SYMLINK_NOFOLLOW) == 0 && S_ISSOCK(st.st_mode))
++      ec = make_error_code(errc::not_a_directory);
++  }
++#endif
+   // If opening `p` failed because it wasn't a directory, remove it as
+   // a normal file instead. Note that `openat()` can return either ENOTDIR
+   // or ELOOP depending on the exact reason of the failure. On FreeBSD it
+--- a/libcxx/test/std/input.output/filesystems/fs.op.funcs/fs.op.remove_all/remove_all.pass.cpp
++++ b/libcxx/test/std/input.output/filesystems/fs.op.funcs/fs.op.remove_all/remove_all.pass.cpp
+@@ -92,6 +92,11 @@
+ static void basic_remove_all_test()
+ {
+     scoped_test_env env;
++#if !defined(__FreeBSD__) && !defined(__APPLE__) && !defined(_WIN32)
++    const path socket = env.create_socket("sock");
++    assert(remove_all(socket) == 1);
++    assert(!exists(socket));
++#endif
+     const path dne = env.make_env_path("dne");
+     const path link = env.create_symlink(dne, "link");
+     const path nested_link = env.make_env_path("nested_link");

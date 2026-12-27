@@ -74,6 +74,7 @@ let
           ./libcxxabi-openbsd-futex.patch
           ./libcxx-openbsd-mbstate.patch
           ./libcxx-openbsd-locale-headers.patch
+          ./libcxx-openbsd-remove-all.patch
         ];
       });
 in
