@@ -118,8 +118,8 @@ import base.path {
                 };
               };
             };
-          rust_1_99 = final.callPackage ./native-rust.nix {
-            rust = prev.rust_1_99;
+          rust_1_100 = final.callPackage ./native-rust.nix {
+            rust = prev.rust_1_100;
             bootstrap = final.callPackage ./rust-bootstrap.nix { };
           };
           cargo-auditable = prev.cargo-auditable.override {

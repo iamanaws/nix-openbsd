@@ -3,18 +3,23 @@
   stdenv,
   fetchurl,
   patchelf,
+  xz,
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "rust-openbsd-bootstrap";
-  version = "1.98.1";
+  version = "1.100.0";
 
   src = fetchurl {
-    url = "mirror://openbsd/8.0/packages/amd64/rust-bootstrap-${finalAttrs.version}.tgz";
-    hash = "sha256-hVbabmGG3EW5/NyawyQlcG1V7kTo+8Mfm6NveYlryAw=";
+    # OpenBSD 8.0 packages Rust 1.98.1. Use the newer amd64 seed from ports/lang/rust.
+    url = "mirror://openbsd/distfiles/rust/rustc-bootstrap-amd64-${finalAttrs.version}.tar.lz";
+    hash = "sha256-oOm+kVqfVVgvW6I/DVMfjt8jffgqd3Cnewpyv8AEb78=";
   };
 
   strictDeps = true;
-  nativeBuildInputs = [ patchelf ];
+  nativeBuildInputs = [
+    patchelf
+    xz
+  ];
   dontUnpack = true;
   dontConfigure = true;
   dontBuild = true;
@@ -22,12 +27,20 @@ stdenv.mkDerivation (finalAttrs: {
   installPhase = ''
     runHook preInstall
     mkdir -p "$out"
-    tar -xzf "$src" lib/rustc-bootstrap-amd64.tar
-    tar -xf lib/rustc-bootstrap-amd64.tar --strip-components=1 -C "$out"
+    # Drain the archive padding so xz can finish writing to the pipe on OpenBSD.
+    xz -dc "$src" | tar --ignore-zeros -xf - --strip-components=1 -C "$out"
     for tool in cargo rustc rustdoc; do
       patchelf --set-interpreter ${stdenv.cc.libc}/libexec/ld.so "$out/bin/$tool"
     done
-    for library in "$out"/lib/*.so.*; do
+    # Rust copies the seed sysroot into stage0. Its private compiler crates
+    # conflict with the ones built for rustdoc. Keep the standard library
+    # metadata paired with .rlibs and the runtime driver in $out/lib.
+    for artifact in "$out"/lib/rustlib/*/lib/librustc_*.{rmeta,so}; do
+      if [[ ! -f "''${artifact%.*}.rlib" ]]; then
+        rm "$artifact"
+      fi
+    done
+    for library in "$out"/lib/*.so.* "$out"/lib/librustc_driver-*.so; do
       chmod u+w "$library"
       patchelf --set-rpath "$out/lib" "$library"
     done
@@ -39,7 +52,15 @@ stdenv.mkDerivation (finalAttrs: {
     runHook preInstallCheck
     export PATH="$out/bin:$PATH" CARGO_HOME="$TMPDIR/cargo"
     cargo new --vcs none hello
+    cat > hello/build.rs <<'EOF'
+    fn main() {
+        let rustc = std::env::var_os("RUSTC").unwrap();
+        let status = std::process::Command::new(rustc).arg("--version").status().unwrap();
+        assert!(status.success());
+    }
+    EOF
     cargo run --offline --manifest-path hello/Cargo.toml | grep -Fx 'Hello, world!'
+    cargo doc --offline --manifest-path hello/Cargo.toml
     runHook postInstallCheck
   '';
 
