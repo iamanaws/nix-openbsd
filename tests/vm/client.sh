@@ -26,7 +26,22 @@ if [[ $mode == vm ]]; then
 
     nix run --accept-flake-config "$ref#sqlite-utils" -- --version
     nix run --accept-flake-config "$ref#python3" -- - <<'PY'
-import locale, sqlite3, sys, urllib.request
+import contextlib, locale, os, select, sqlite3, sys, urllib.request
+
+# Only a booted candidate kernel can exercise the pipe close fix.
+reader, writer = os.pipe()
+os.set_blocking(writer, False)
+try:
+    while True:
+        os.write(writer, b"x" * 1024)
+except BlockingIOError:
+    pass
+with contextlib.closing(select.kqueue()) as queue:
+    queue.control([select.kevent(writer, filter=select.KQ_FILTER_WRITE, flags=select.KQ_EV_ADD)], 0)
+    os.close(reader)
+    events = queue.control(None, 1, 1)
+    assert len(events) == 1 and events[0].flags & select.KQ_EV_EOF, events
+os.close(writer)
 
 assert locale.getencoding().lower() == "utf-8", locale.getencoding()
 assert sys.stdout.encoding.lower() == "utf-8", sys.stdout.encoding

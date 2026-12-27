@@ -1,0 +1,18 @@
+--- a/sys/kern/sys_pipe.c
++++ b/sys/kern/sys_pipe.c
+@@ -788,8 +788,7 @@ pipe_destroy(struct pipe *cpipe)
+-	pipe_wakeup(cpipe);
+-	sigio_free(&cpipe->pipe_sigio);
+-
+-	/*
+-	 * If the other side is blocked, wake it up saying that
+-	 * we want to close it down.
+-	 */
+-	cpipe->pipe_state |= PIPE_EOF;
++	/*
++	 * Publish EOF before waking writers.  Otherwise EVFILT_WRITE
++	 * still sees a live peer with no space when the pipe is full.
++	 */
++	cpipe->pipe_state |= PIPE_EOF;
++	pipe_wakeup(cpipe);
++	sigio_free(&cpipe->pipe_sigio);

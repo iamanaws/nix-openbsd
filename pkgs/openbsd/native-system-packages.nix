@@ -296,6 +296,7 @@ import base.path {
                 };
               });
               sys = openbsdPrev.sys.overrideAttrs (old: {
+                patches = (old.patches or [ ]) ++ [ ./sys-pipe-eof.patch ];
                 # The kernel needs OpenBSD's linker features, provided by our native LLD.
                 preBuild = old.preBuild + ''
                   ln -sf ${lib.getExe' final.stdenv.cc.bintools.bintools "ld.lld"} "$TMP/bin/ld"
