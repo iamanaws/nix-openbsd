@@ -11,6 +11,18 @@ in
       })
     else
       prev.boost189;
+  onetbb =
+    if prev.stdenv.hostPlatform.isOpenBSD then
+      prev.onetbb.overrideAttrs (old: {
+        # libc++ no longer supplies std::equal through a transitive include.
+        postPatch = (old.postPatch or "") + ''
+          substituteInPlace include/oneapi/tbb/concurrent_queue.h \
+            --replace-fail '#include "cache_aligned_allocator.h"' '#include "cache_aligned_allocator.h"
+          #include <algorithm>'
+        '';
+      })
+    else
+      prev.onetbb;
   gmp6 =
     if prev.stdenv.hostPlatform.system == "x86_64-openbsd" then
       import ../pkgs/openbsd/gmp prev.gmp6
