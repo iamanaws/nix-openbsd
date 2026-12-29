@@ -4,6 +4,7 @@ readonly -A patterns
 test "$(id -u)" -eq 0
 test ! -e /run/current-system/bin/switch-to-configuration
 test -d /nix/var/nix/daemon-socket
+/etc/rc.d/nix_daemon check
 # Exercise Boost.Context in the cross-built Nix under IBT.
 nix --extra-experimental-features 'nix-command flakes' flake prefetch "path:$(mktemp -d)"
 wait_for_dhcp vio0

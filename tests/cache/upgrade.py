@@ -172,7 +172,8 @@ def main():
             log = work / "reboot.log"
             with Guest(launcher, work / "state", log, timeout=900, extra_args=network) as guest:
                 guest.run(f'test "$(readlink -f /run/booted-system)" = {shlex.quote(system)}')
-                guest.run("/etc/rc.d/sshd check && nix store ping --store daemon")
+                guest.run("/etc/rc.d/sshd check && /etc/rc.d/nix_daemon check")
+                guest.run("nix store ping --store daemon")
         except Exception:
             if log.exists():
                 print(log.read_text(errors="replace")[-5000:], file=sys.stderr)

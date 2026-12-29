@@ -200,6 +200,10 @@ in
           rc_exec "${pkgs.runtimeShell} -e $daemon"
         '';
       }
+      (lib.mkIf (config.nix.enable && !config.boot.isJail) {
+        # rc.subr matches the command as an ERE, including any '+' in the store path.
+        nix-daemon.shellVariables.pexp = lib.escapeRegex config.openbsd.rc.services.nix-daemon.daemon;
+      })
       (lib.mkIf config.services.nginx.enable {
         # nginx changes the master's process title after startup.
         nginx.shellVariables.pexp = "nginx: master process ${lib.escapeRegex (lib.getExe' config.services.nginx.package "nginx")}( .*)?";
