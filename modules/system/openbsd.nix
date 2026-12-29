@@ -170,9 +170,25 @@ in
         );
       };
     };
-    system = {
+    system.activationScripts = {
+      # Older installations have a real /bin. OpenBSD lacks mv --exchange,
+      # so preserve that directory and atomically update only its shell link.
+      binsh.text = lib.mkForce (
+        lib.optionalString config.environment.createBinSh ''
+          mkdir -p -m 0755 /usr/bin
+          ln -sfnT "${config.environment.binsh}" /usr/bin/.sh.tmp
+          mv -Tf /usr/bin/.sh.tmp /usr/bin/sh
+          if [ -d /bin ] && [ ! -L /bin ]; then
+            ln -sfnT /usr/bin/sh /bin/.sh.tmp
+            mv -Tf /bin/.sh.tmp /bin/sh
+          else
+            ln -sfnT usr/bin /.bin.tmp
+            mv -Tf /.bin.tmp /bin
+          fi
+        ''
+      );
       # rc handles editor recovery at boot. Prepare its directory on first activation too.
-      activationScripts.vi-recovery = {
+      vi-recovery = {
         deps = [ "tempfiles" ];
         text = ''
           if [ ! -d /tmp/vi.recover ] || [ ! -O /tmp/vi.recover ] || [ -L /tmp/vi.recover ]; then
@@ -181,13 +197,13 @@ in
         '';
       };
       # pwd_mkdb validates root's shell before the rest of /etc is activated.
-      activationScripts.users.text = lib.mkBefore ''
+      users.text = lib.mkBefore ''
         if [ "''${NIXOS_ACTION:-}" != dry-activate ]; then
           ln -sfn ${config.environment.etc."shells".source} /etc/shells
         fi
       '';
-      build.openbsdNetworkOptions = networkOptions;
     };
+    system.build.openbsdNetworkOptions = networkOptions;
     # Activation checks root before mounting it writable. rc must not fsck it again.
     fileSystems."/".noCheck = true;
     virtualisation.vmVariant.virtualisation.fileSystems."/".noCheck = true;

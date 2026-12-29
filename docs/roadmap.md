@@ -33,6 +33,12 @@ Keep the sandbox opt-in. Shared kernel state and routing domains impose
 
 ## Existing installations
 
+After the r5 upgrade, migrate the last managed host with a real `/bin`
+directory. Preserve any extra files and replace the directory with a
+symlink to `usr/bin` during maintenance. Before removing the
+[`binsh` override](../modules/system/openbsd.nix), verify that `/bin/sh`
+and `/usr/bin/sh` resolve to the same executable after reboot and rollback.
+
 Turn the [stock daemon trial](installation.md#experimental-daemon-trial)
 into a multi-user installer. Add selected-service activation using `rc.d`
 on the stock base. Develop and test an in-place conversion that preserves
