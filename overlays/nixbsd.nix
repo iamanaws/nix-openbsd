@@ -4,13 +4,18 @@ let
   openbsdVersion = final.openbsd.version;
 in
 {
-  boost189 =
-    if prev.stdenv.buildPlatform.isLinux && prev.stdenv.hostPlatform.system == "x86_64-openbsd" then
-      prev.boost189.overrideAttrs (old: {
-        patches = (old.patches or [ ]) ++ [ ../pkgs/openbsd/boost-context-ibt.patch ];
-      })
+  # Patch the Boost selected by Nix, even when its version changes.
+  nixDependencies =
+    if prev.stdenv.hostPlatform.system == "x86_64-openbsd" then
+      prev.nixDependencies.overrideScope (
+        _: deps: {
+          boost = deps.boost.overrideAttrs (old: {
+            patches = (old.patches or [ ]) ++ [ ../pkgs/openbsd/boost-context-ibt.patch ];
+          });
+        }
+      )
     else
-      prev.boost189;
+      prev.nixDependencies;
   onetbb =
     if prev.stdenv.hostPlatform.isOpenBSD then
       prev.onetbb.overrideAttrs (old: {
