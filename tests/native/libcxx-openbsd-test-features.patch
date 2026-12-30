@@ -57,3 +57,24 @@ does not limit threads. Keep unsupported features visible in lit results.
  
  // z/OS does not have mechanism to limit the number of threads
  // XFAIL: target={{.+}}-zos{{.*}}
+--- a/libcxx/test/std/thread/thread.condition/thread.condition.condvar/notify_one.pass.cpp
++++ b/libcxx/test/std/thread/thread.condition/thread.condition.condvar/notify_one.pass.cpp
+@@ -56,2 +56,4 @@
+ std::atomic_int ready(2);
++// A single signal can wake both waiters. Only one may claim the notification
++// under mut until main resets which and signals the other waiter.
+ std::atomic_int which(0);
+@@ -62,5 +64,5 @@
+   assert(test1 == 0);
+   --ready;
+-  while (test1 == 0)
++  while (test1 == 0 || which != 0)
+     cv.wait(lk);
+   which = 1;
+@@ -74,5 +76,5 @@
+   assert(test2 == 0);
+   --ready;
+-  while (test2 == 0)
++  while (test2 == 0 || which != 0)
+     cv.wait(lk);
+   which = 2;

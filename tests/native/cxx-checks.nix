@@ -6,6 +6,9 @@
 }:
 (libcxx.override { inherit python3; }).overrideAttrs (old: {
   doCheck = true;
+  # Offset hunks in the inherited locale patch leave a .orig file that the
+  # module map test mistakes for another header.
+  patchFlags = (old.patchFlags or [ "-p1" ]) ++ [ "--no-backup-if-mismatch" ];
   patches = (old.patches or [ ]) ++ [ ./libcxx-openbsd-test-features.patch ];
   postUnpack = (old.postUnpack or "") + ''
     # The ABI tests compare demanglers; Nixpkgs' source subset omits these files.
@@ -14,11 +17,27 @@
     cp -r ${llvmSrc}/llvm/include/llvm/Testing/Demangle "$sourceRoot/llvm/include/llvm/Testing/"
   '';
   postPatch = (old.postPatch or "") + ''
-    # Rapid thread creation can outrun OpenBSD's kernel reaper and fill its thread table.
-    # Serialize these stress tests; each test still exercises multiple threads.
-    cat > ../libcxx/test/std/atomics/atomics.types.generic/atomics.types.float/lit.local.cfg <<'EOF'
-    lit_config.parallelism_groups["openbsd-atomic-float"] = 1
-    config.parallelism_group = "openbsd-atomic-float"
+    # Both suites create threads faster than OpenBSD's reaper can reclaim them
+    # when run together. Share one lit slot, keeping each test multithreaded.
+    for suite in atomics.ref atomics.types.generic/atomics.types.float; do
+      cat > "../libcxx/test/std/atomics/$suite/lit.local.cfg" <<'EOF'
+    lit_config.parallelism_groups["openbsd-atomic-stress"] = 1
+    config.parallelism_group = "openbsd-atomic-stress"
+    EOF
+    done
+    # OpenBSD's polling fallback takes more than 30 minutes for all 20 runs.
+    # Give each pair its own lit timeout, keeping all eight waiters and 10,000
+    # iterations per run. Limit concurrent batches on the eight-CPU guest.
+    waitDir=../libcxx/test/std/atomics/atomics.types.operations/atomics.types.operations.wait
+    mkdir "$waitDir/lost_wakeup"
+    mv "$waitDir/lost_wakeup.pass.cpp" "$waitDir/lost_wakeup.cpp.in"
+    for first in {0..18..2}; do
+      substitute "$waitDir/lost_wakeup.cpp.in" "$waitDir/lost_wakeup/$first.pass.cpp" \
+        --replace-fail 'int run = 0; run < 20;' "int run = $first; run < $((first + 2));"
+    done
+    cat > "$waitDir/lost_wakeup/lit.local.cfg" <<'EOF'
+    lit_config.parallelism_groups["openbsd-lost-wakeup"] = 2
+    config.parallelism_group = "openbsd-lost-wakeup"
     EOF
     # OpenBSD accepts arbitrary bare locale names, but rejects unknown encodings.
     substituteInPlace ../libcxx/test/selftest/dsl/dsl.sh.py \
